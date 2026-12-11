@@ -73,7 +73,8 @@ already provides those):
 | Menus | Premiere menu order merged into KXMLGUI | done |
 | Keyboard | Premiere keys remapped where actions exist | done |
 | Tools | V/C/H/Z, Q/W ripple, E extend, Ctrl+K add-edit | done (gated) |
-| Workspaces | Assembly/Editing/Effects/Color/Audio geometry | done |
+| Workspaces | Assembly/Editing/Effects/Color/Audio/Text geometry + splitters | done |
+| Monitors | playback/paused resolution, safe margins, guides, loop | done (options) |
 | Theme | dark functional palette overlay | done |
 | Atomic saves / recovery | atomic writes + timestamped backups | done |
 

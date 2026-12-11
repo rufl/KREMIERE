@@ -17,7 +17,7 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-PATCHER_VERSION = "1.4.0"
+PATCHER_VERSION = "1.5.0"
 MARKER_ATTR = "kremiere_premiere"
 
 # Premiere Pro defaults -> Kdenlive action ids that already exist in a user's
@@ -53,6 +53,59 @@ PREMIERE_SHORTCUTS = {
     "ripple_trim_head_to_playhead": "Q",
     "ripple_trim_tail_to_playhead": "W",
     "extend_edit_to_playhead": "E",
+    # Navigation/selection (Premiere defaults, Windows Ctrl for Cmd)
+    "go_to_next_edit_point": "Down",
+    "go_to_previous_edit_point": "Up",
+    "go_to_next_edit_point_any_track": "Shift+Down",
+    "go_to_previous_edit_point_any_track": "Shift+Up",
+    "go_to_selected_clip_start": "Shift+Home",
+    "go_to_selected_clip_end": "Shift+End",
+    "select_clip_at_playhead": "D",
+    "select_next_clip": "Ctrl+Down",
+    "select_previous_clip": "Ctrl+Up",
+    "extend_prev_edit_to_playhead": "Shift+Q",
+    "extend_next_edit_to_playhead": "Shift+W",
+    # Nudge/slip/move selection; shuttle; track heights; work area
+    "nudge_selection_left": "Ctrl+Left",
+    "nudge_selection_right": "Ctrl+Right",
+    "nudge_selection_left_5": "Ctrl+Shift+Left",
+    "nudge_selection_right_5": "Ctrl+Shift+Right",
+    "move_selection_up_track": "Alt+Up",
+    "move_selection_down_track": "Alt+Down",
+    "slip_selection_left": "Ctrl+Alt+Left",
+    "slip_selection_right": "Ctrl+Alt+Right",
+    "shuttle_reverse": "J",
+    "shuttle_stop": "K",
+    "shuttle_forward": "L",
+    "increase_track_height": "Ctrl+=",
+    "decrease_track_height": "Ctrl+-",
+    "expand_all_tracks": "Shift+=",
+    "minimize_all_tracks": "Shift+-",
+    "set_work_area_in": "Alt+[",
+    "set_work_area_out": "Alt+]",
+    # Monitors (FilmCraft monitors.md table, Windows keys)
+    "zoom_monitor_fit": "Ctrl+Shift+0",
+    "zoom_monitor_100": "Ctrl+Shift+1",
+    "play_in_to_out": "Shift+Space",
+    "go_to_in_point": "Shift+I",
+    "go_to_out_point": "Shift+O",
+    "export_frame": "Shift+E",
+    "toggle_fullscreen_monitor": "Ctrl+`",
+    # Panels + workspaces
+    "maximize_active_panel": "Shift+`",
+    "focus_next_panel": "`",
+    "workspace_assembly": "Alt+Shift+1",
+    "workspace_editing": "Alt+Shift+2",
+    "workspace_effects": "Alt+Shift+3",
+    "workspace_color": "Alt+Shift+4",
+    "workspace_audio": "Alt+Shift+5",
+    "workspace_text": "Alt+Shift+6",
+    # Audio clip gain / scrub
+    "increase_clip_volume": "]",
+    "decrease_clip_volume": "[",
+    "increase_clip_volume_many": "Shift+]",
+    "decrease_clip_volume_many": "Shift+[",
+    "toggle_scrub_audio": "Shift+S",
     # Tools: Premiere single keys. Kdenlive action names vary by version;
     # applied only where the action id already exists in the user's config.
     "tool_selection": "V",
@@ -75,14 +128,20 @@ PREMIERE_MENUS = [
     ("help", "&Help"),
 ]
 MENUBAR_ACTIONS = {
-    "file": ["file_new", "file_open", "file_save", "file_save_as", "file_quit"],
-    "edit": ["edit_undo", "edit_redo", "edit_cut", "edit_copy", "edit_paste", "edit_preferences"],
-    "clip": ["clip_modify", "clip_speed_duration", "clip_properties"],
-    "sequence": ["sequence_settings", "timeline_render_in_out"],
-    "markers": ["add_marker", "next_marker", "previous_marker"],
-    "graphics": ["new_title", "graphics_templates"],
-    "view": ["view_zoom_in", "view_zoom_out"],
-    "window": ["window_timeline", "window_effects", "window_project"],
+    "file": ["file_new", "file_open", "file_save", "file_save_as",
+             "file_import", "file_export_media", "file_quit"],
+    "edit": ["edit_undo", "edit_redo", "edit_cut", "edit_copy", "edit_paste",
+             "edit_duplicate", "edit_find", "edit_preferences"],
+    "clip": ["clip_modify", "clip_speed_duration", "clip_properties",
+             "clip_enable", "clip_make_subclip"],
+    "sequence": ["sequence_settings", "sequence_nest",
+                 "timeline_render_in_out", "sequence_render_entire"],
+    "markers": ["add_marker", "add_clip_marker", "next_marker", "previous_marker"],
+    "graphics": ["new_title", "graphics_new_layer", "graphics_templates"],
+    "view": ["view_zoom_in", "view_zoom_out", "view_safe_margins",
+             "view_show_guides", "view_playback_resolution"],
+    "window": ["window_timeline", "window_effects", "window_project",
+               "window_audio_mixer", "window_history"],
     "help": ["help_contents", "help_about"],
 }
 PREMIERE_ORDER = [name for name, _ in PREMIERE_MENUS]
@@ -333,18 +392,40 @@ BASE_MAPPING = {
     "history": "History",
     "audio_mixer": "Audio Mixer",
     "markers": "Timeline guides/markers (partial)",
+    "text_transcript": "Subtitles dock (partial; no text-based editing)",
+    "scopes": "unmapped: Kdenlive has no waveform/vectorscope dock",
+    "lumetri_color": "unmapped: use Effects/Composite (no color panel)",
+    "essential_graphics": "unmapped: use Subtitles/Titles (partial)",
+    "audio_clip_mixer": "Audio Parameters (partial)"
 }
 
 
-def premiere_layout(wid, name, panels, unmapped=(), reference=""):
+def premiere_layout(wid, name, panels, unmapped=(), reference="", splitter=None):
     """One Premiere-named workspace: panel geometry + Kdenlive dock mapping."""
     return {"id": wid, "name": name, "kremiere_version": PATCHER_VERSION,
             "reference_geometry": reference, "panels": panels,
+            "splitter": splitter or {"top_row_height_pct": 55,
+                                     "left_column_width_pct": 25,
+                                     "right_column_width_pct": 20},
             "kdenlive_mapping": dict(BASE_MAPPING),
             "unmapped_panels": list(unmapped),
+            "monitor_options": {"playback_resolution": "Full",
+                                "paused_resolution": "Full",
+                                "high_quality_playback": True,
+                                "display_mode": "composite",
+                                "magnification": "Fit",
+                                "show_safe_margins": True,
+                                "show_guides": False,
+                                "snap_in_program_monitor": True,
+                                "transparency_grid": False,
+                                "loop_playback": False},
             "timeline_options": {"show_audio_waveforms": True,
                                  "show_video_thumbnails": True, "snap_to_playhead": True,
-                                 "linked_selection": True},
+                                 "linked_selection": True,
+                                 "track_height": "medium",
+                                 "scroll_with_playhead": "page",
+                                 "show_work_area_bar": True,
+                                 "sync_lock_by_default": False},
             "shortcuts_mode": "premiere", "theme": "premiere_dark"}
 
 
@@ -385,6 +466,15 @@ LAYOUTS = [
         "bottom": ["timeline", "audio_mixer"]},
         unmapped=("audio_clip_mixer",),
         reference="Clip mixer top-left; Program Monitor top-right; track mixer right; timeline bottom"),
+    premiere_layout("premiere_text", "Premiere Pro — Text", {
+        "left": ["text_transcript"],
+        "top_right": ["program_monitor"],
+        "right": ["project_bin"],
+        "bottom": ["timeline"]},
+        unmapped=("text_transcript",),
+        splitter={"top_row_height_pct": 60, "left_column_width_pct": 35,
+                  "right_column_width_pct": 20},
+        reference="Transcript panel left; Program Monitor top-right; timeline bottom"),
 ]
 
 

@@ -142,7 +142,7 @@ class CycleTest(unittest.TestCase):
     def test_five_named_workspaces_with_geometry_and_mapping(self):
         self.assertEqual(self.run_apply(), 0)
         ids = ["premiere_assembly", "premiere_editing", "premiere_effects",
-               "premiere_color", "premiere_audio"]
+               "premiere_color", "premiere_audio", "premiere_text"]
         for wid in ids:
             p = self.cfg / "layouts" / f"{wid}.json"
             self.assertTrue(p.is_file(), wid)
@@ -164,6 +164,20 @@ class CycleTest(unittest.TestCase):
         self.assertEqual(ref["lift"], ";")
         self.assertEqual(ref["ripple_trim_head_to_playhead"], "Q")
         self.assertEqual(ref["extend_edit_to_playhead"], "E")
+        self.assertEqual(ref["select_clip_at_playhead"], "D")
+        self.assertEqual(ref["export_frame"], "Shift+E")
+        self.assertEqual(ref["workspace_text"], "Alt+Shift+6")
+        self.assertGreaterEqual(len(ref), 40)
+
+    def test_layout_monitor_and_splitter_options(self):
+        self.assertEqual(self.run_apply(), 0)
+        data = json.loads((self.cfg / "layouts" / "premiere_editing.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["monitor_options"]["playback_resolution"], "Full")
+        self.assertTrue(data["monitor_options"]["show_safe_margins"])
+        self.assertIn("top_row_height_pct", data["splitter"])
+        self.assertEqual(data["timeline_options"]["scroll_with_playhead"], "page")
+        text = json.loads((self.cfg / "layouts" / "premiere_text.json").read_text(encoding="utf-8"))
+        self.assertIn("text_transcript", text["unmapped_panels"])
 
 if __name__ == "__main__":
     unittest.main()
