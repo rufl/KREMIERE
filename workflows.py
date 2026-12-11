@@ -222,6 +222,12 @@ def show_hub(root, state_dir, media=None):
             else:
                 ttk.Button(row, text="Not installed — website", command=lambda url=info["url"]:webbrowser.open(url)).pack(side="right")
     refresh()
+    from ffmpeg_tools import find_ffmpeg as _find_ffmpeg
+    ttk.Label(frame, text=f"Media tools (FFmpeg) — loudness, silence trim, scene chapters: {_find_ffmpeg() or 'FFmpeg not found'}", font=("TkDefaultFont", 14)).pack(anchor="w", pady=(12, 4))
+    def media_tools():
+        from ffmpeg_tools import show_media_tools
+        show_media_tools(root, selected.get() or None)
+    ttk.Button(frame, text="Open media tools", command=media_tools).pack(anchor="w", pady=6)
     controls={}
     ttk.Separator(frame).pack(fill="x", pady=14)
     ttk.Label(frame, text="Creative Look → .cube LUT", font=("TkDefaultFont", 14)).pack(anchor="w")

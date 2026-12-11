@@ -306,3 +306,19 @@ dark skin and clean-exit persistence; the other four modes are
 geometry-validated at five screen sizes (92 tests), not individually
 live-captured (custom-drawn workspace tabs expose no UIA names and the
 Alt+Shift workspace shortcuts are unbound). See VISUAL_REVIEW.md Addendum 2.
+
+## v1.16.0 — 2026-12-11 — Built-in FFmpeg media tools
+
+Hub Media tools (`ffmpeg_tools.py`) bridge missing Premiere features with the
+ffmpeg Kdenlive already ships (PATH, then the Kdenlive install directory;
+verified filters/encoders in bundled ffmpeg 8.1 and system ffmpeg 9.1 — no
+downloads, nothing bundled): loudness measurement and two-pass loudnorm
+normalization to LUFS presets (new WAV beside the source, sources never
+overwritten), silence-detect trimmed renders (WAV/MKV; the no-install
+rough-cut option next to Auto-Editor's editable project), and scene-cut
+chapter SRT/CSV files. Implementation notes: ffmpeg 9 dropped
+`-filter_complex_script`, so graphs are inline argv; generated-media tests
+caught a concat pad-ordering bug in the video trim path before release.
+Candidate small CLIs for the remaining gaps (whisper.cpp captions, Piper
+TTS, RNNoise denoise, optical-flow slow motion, ducking/remix, Auto Reframe,
+AI upscale) are assessed in WORKFLOW_GAPS.md with deferral reasons. 102 tests.

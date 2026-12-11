@@ -74,6 +74,24 @@ gyro-based stabilization. Work on duplicates or new output files; editing source
 media in an external editor can affect every project referencing that source.
 The Hub does not automatically render, replace timeline items or infer edit ranges.
 
+## Built-in FFmpeg media tools (no extra apps)
+
+The Hub's **Open media tools** window uses the ffmpeg Kdenlive already ships
+(next to `kdenlive.exe`) or one on PATH — nothing is downloaded or bundled:
+
+- **Measure loudness** — integrated LUFS, true peak and loudness range.
+- **Normalize loudness** — Streaming −14, Podcast −16 or EBU R128 −23 LUFS
+  presets rendered to a new `<name>_loudnorm.wav` (the Essential Sound
+  loudness analogue). Import it beside the source clip.
+- **Remove silences** — renders a trimmed copy (`<name>_trimmed.wav/.mkv`):
+  the no-install rough-cut option. It is one rendered file, not an editable
+  project; Auto-Editor below remains the editable-project route.
+- **Scene chapters** — writes `<name>_chapters.srt` and `<name>_cuts.csv`
+  beside the source for review and marker planning.
+
+Sources are never overwritten. These are whole-file round trips: no current
+timeline selection, range or track routing is visible to them.
+
 ## Text and captions: correcting an older limitation
 
 Kdenlive does have partial text-based editing. Its

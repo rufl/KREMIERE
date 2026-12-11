@@ -59,6 +59,9 @@ provided in this release.
   The Hub includes task recipes, an editable SVG lower-third generator and an
   optional Auto-Editor CLI action that exports a separate editable rough-cut project.
   Existing external-editor choices are preserved unless replacement is selected.
+- **FFmpeg media tools (no extra installs):** the Hub reuses the ffmpeg Kdenlive
+  ships to measure/normalize loudness (LUFS presets), render a silence-trimmed
+  copy, and write scene-chapter files. New files only; import results into the bin.
 - **Small creative LUT builder:** export an original `.cube` look from exposure,
   contrast, saturation and warm-tint controls; apply it with native Apply LUT.
   It is a display-referred creative transform, not log/HDR color management.
