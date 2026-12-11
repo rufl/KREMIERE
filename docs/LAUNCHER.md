@@ -1,4 +1,7 @@
-> v1.15 adds the original "Kremiere Dark" KDE color scheme, per-type timeline
+> v1.17 adds Hub FFmpeg media tools (loudness, silence trim, denoise/dehum,
+> static reframe, scene markers into a project copy), a whisper.cpp transcribe
+> panel and multicam audio sync. v1.16 added the first FFmpeg media tools;
+> v1.15 added the original "Kremiere Dark" KDE color scheme, per-type timeline
 > clip colors and screenshot-verified workspace layouts. v1.14 added workspace
 > selection, Preview changes, companion setup and the packaged Workflow Hub.
 > Linux defaults to mandatory settings-only backup and supports a user-local
@@ -141,7 +144,7 @@ The GUI diagnostic initializes a withdrawn window and reports font/license
 availability without detecting, patching or launching Kdenlive. Supply `--output`
 for the windowed executable, which has no console.
 
-91 tests pass, including fake-installation backup, exact unpatch, reapply,
+119 tests pass, including fake-installation backup, exact unpatch, reapply,
 write-failure recovery, running-process refusal, installation changes, backup
 corruption, profile isolation, metadata preservation, official-feed parsing,
 404 source fallback, network errors, font integrity and GUI initialization.

@@ -91,11 +91,13 @@ back when a tool has no native round-trip format.
 | Workspace positions | Generated KDDockWidgets layouts and startup setting, live-launched on Kdenlive 26.08.3 (Windows) | Native minimum sizes/DPI and multi-size behavior can still change the result |
 | Color | Native effects/scopes, Apply LUT, bundled LUT builder, optional Natron | No Lumetri panel replica or automatic HDR/log pipeline |
 | Titles/motion | Native titles, editable SVG generator/Inkscape, Glaxnimate `.rawr` integration | No `.mogrt`, Essential Graphics or Dynamic Link compatibility |
-| Text editing | Native Speech Editor inserts selected source-transcript ranges | Models must be configured; not sequence-wide text deletion |
-| Rough cuts | Optional Auto-Editor CLI exports a new `.kdenlive` project | Whole-source loudness cuts; installed CLI/project acceptance still pending |
+| Text editing | Native Speech Editor inserts selected source-transcript ranges; Hub transcribe panel (user whisper.cpp binary/model) exports SRT, previews transcript ranges and writes clip markers | Models must be configured/supplied; not sequence-wide text deletion |
+| Rough cuts | Optional Auto-Editor CLI exports a new `.kdenlive` project; built-in silence-trim render needs no extra install | Whole-source loudness/silence cuts; installed CLI/project acceptance still pending |
+| Audio tools | Loudness measure/normalize (LUFS presets), afftdn denoise with 50/60 Hz hum notches via Hub FFmpeg tools | Rendered WAV copies, no timeline-track automation; RNNoise model path deferred |
+| Markers and sync | Scene cuts as timeline guides in a project copy; multicam audio sync offsets (CSV/JSON) by cross-correlation | Copy-project/report only; clips are nudged manually in Kdenlive |
 | Source / Program | Kdenlive Clip / Project Monitor | Independent native widgets and behavior |
 | Menu/theme overlays | Original configuration/reference files; KDE color scheme verified live in Kdenlive 26.08.3 | Custom-painted surfaces (timeline ruler/playhead, monitor overlays) are not recolorable via config |
-| Release validation | 91 unit tests and native frozen smoke checks on both OSes | Not a side-by-side Premiere test or a certification of native Kdenlive integration |
+| Release validation | 119 unit tests and native frozen smoke checks on both OSes | Not a side-by-side Premiere test or a certification of native Kdenlive integration |
 
 See the [capability map and prioritized integration work](docs/WORKFLOW_GAPS.md) for
 color, graphics, transcript editing, audio, stabilization and interchange.
@@ -107,11 +109,12 @@ flowchart LR
     A[Reversible launcher] --> B[Image-grounded workspaces]
     B --> C[Native companion connections]
     C --> D[Windows and Linux packages]
-    D --> E[Real Kdenlive integration tests]
+    D --> G[FFmpeg media tools, transcribe panel, project markers, multicam sync]
+    G --> E[Real-media/live acceptance]
     E --> F[Optional licensed icon theme]
     classDef done fill:#1f6f43,color:#fff,stroke:none
     classDef next fill:#9c6c11,color:#fff,stroke:none
-    class A,B,C,D done
+    class A,B,C,D,G done
     class E,F next
 ```
 

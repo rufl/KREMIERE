@@ -88,6 +88,15 @@ The Hub's **Open media tools** window uses the ffmpeg Kdenlive already ships
   project; Auto-Editor below remains the editable-project route.
 - **Scene chapters** — writes `<name>_chapters.srt` and `<name>_cuts.csv`
   beside the source for review and marker planning.
+- **Denoise / dehum** — `afftdn` noise-floor presets (Light/Standard/Strong)
+  plus optional 50 Hz or 60 Hz hum-notch harmonics, to a new `<name>_denoised.wav`.
+- **Static reframe** — center crop or cropdetect crop (letterbox removal) to
+  9:16, 1:1, 4:5 or 21:9, rendered to a new MKV. Motion-tracked reframing is
+  not included.
+- **Scene markers into project** — writes detected scene cuts as timeline
+  guide markers into a new `<name>_marked.kdenlive` copy beside the project
+  (Kdenlive Gen ≥1.1 sequence guides; legacy main_bin guides also supported).
+  The source project is never modified.
 
 Sources are never overwritten. These are whole-file round trips: no current
 timeline selection, range or track routing is visible to them.
@@ -106,7 +115,12 @@ deletion across an already assembled sequence.
 installed companion for correcting/timing SRT/ASS/VTT files. The Hub opens supported
 subtitle files; import corrected subtitles into Kdenlive. Its platform/package
 requirements are those of Subtitle Edit, not requirements imposed on all Kremiere
-users. A whisper.cpp runner remains a candidate; no model runner is claimed.
+users. Since v1.17.0 the Hub **Transcribe / captions panel** drives a
+user-installed whisper.cpp `whisper-cli` plus a user-chosen model file: it
+exports SRT captions, lists clickable segments/words with ffplay preview,
+renders selected ranges, and writes transcript markers onto the bin clip in
+a project copy. Nothing is downloaded or bundled; Kdenlive's own Speech
+Editor remains the native source-transcript workflow.
 
 ## Editable automatic rough cuts (v1.14.1)
 
@@ -123,10 +137,22 @@ Closing the job window lets the external process continue. If the Hub exits too,
 the recorded status may remain `running`; inspect the log/output manually. Export
 success means a zero exit and an MLT XML root, not verified live Kdenlive loading.
 
+## Multicam audio sync (v1.17.0)
+
+The Hub **Multicam audio sync** window picks a reference clip and other
+camera/audio files. Each file's first three minutes are decoded to 8 kHz mono
+audio and cross-correlated (pure-standard-library FFT over a 10 ms RMS
+envelope, then waveform refinement), reporting each clip's delay relative to
+the reference plus a correlation coefficient. **Save offsets** writes
+`<reference>_sync_offsets.csv/.json` beside the reference. Apply the delay by
+nudging each clip in Kdenlive; the tool does not move timeline clips itself.
+
 ## Boundaries
 
 - Calls are source-file round trips, not access to Kdenlive's selected timeline
-  range, current effects, proxy state or unsaved sequence.
+  range, current effects, proxy state or unsaved sequence. The exception is
+  marker writing, which edits a copy of the project XML — never the original
+  project or media.
 - Missing programs are shown with website links; there is no silent installer.
 - Unsupported media types open a tool without pretending it can load that file.
 - Flatpak Kdenlive uses sandbox-specific/hardcoded external-app behavior. The native

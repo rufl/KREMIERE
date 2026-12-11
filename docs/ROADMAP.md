@@ -1,6 +1,6 @@
 # Roadmap and completion
 
-Updated 2026-12-11 for v1.15.0. Completion here describes delivered work, not a
+Updated 2026-12-11 for v1.17.0. Completion here describes delivered work, not a
 percentage of Premiere fidelity. Historical config-file counts are not a measure
 of working UI features.
 
@@ -34,7 +34,7 @@ flowchart TB
 | Dark skin: original KDE scheme, clip colors, monitor surround | Delivered in v1.15, live-verified | Windows live launch on Kdenlive 26.08.3, measured panel/header tokens; custom-painted timeline/monitor surfaces are outside config reach |
 | Screenshot-verified workspace geometry | Delivered in v1.15 | Layouts checked against recent Adobe workspace, Color Mode and Audio screenshots; Text workspace renamed Captions and Graphics |
 | Installed Kdenlive validation | Partially delivered (Windows) | Done: live launch, skin + plain workspace tabs, clean-exit settings persistence. Remaining first priority: populated-timeline clip-color capture, 1366x768/4K-DPI layouts, Linux live run, and companion dispatch (Video Edit Clip, SVG reload, .rawr background, rough-cut project loading) |
-| Durable job/output return | Planned | Track cancellation/completion and explicit import; preserve timing/channel metadata |
+| Durable job/output return | Partially delivered | Offset/report files exist (multicam CSV/JSON, rough-cut job.json); cancellation/completion tracking still planned |
 | Unified color controls | Native engineering needed | Validate native effect presets first; live dock needs parameter/keyframe API access |
 | Sequence-wide transcript editing | Native engineering needed | Word/source/sequence timing, ripple edits, linked audio and undo; source-transcript editing already exists |
 | Reusable parameterized graphics | Planned | Original native title/graphics templates; no promise of .mogrt compatibility |
