@@ -289,3 +289,20 @@ Project/mixer/Program/right-rail, Effects and Assembly corrected, and the
 Text workspace renamed Captions and Graphics (layout ID unchanged). See
 REFINEMENTS.md for the verification table. Remaining visual acceptance:
 populated-timeline clip colors, other screen sizes/DPI, Linux.
+
+## Unreleased — 2026-12-11 — Mode-by-mode geometry audit
+
+All six workspace geometries were re-measured mode-by-mode against recent
+Adobe captures (Premiere 27 Color Mode, annotated Captions and Graphics,
+Essential Sound Audio) and FilmCraft's public reference images. Corrections:
+Color's controls rail is no longer full-height (Program 66%, rail 34% in the
+top zone, full-width bottom strip with the timeline as native analogue);
+Captions and Graphics rebuilt to Adobe's capture (Text 29% top-left, Project
+bottom-left, full-height Clip Properties/Effect Stack rail 29%); Audio rail
+widened 20%→29% with a narrower mixer column; Assembly Project Bin enlarged
+to 40%; Effects top row rebalanced 30/40/30; Editing bottom bin narrowed to
+20%. Live re-apply on Kdenlive 26.08.3 rendered Editing and Effects with the
+dark skin and clean-exit persistence; the other four modes are
+geometry-validated at five screen sizes (92 tests), not individually
+live-captured (custom-drawn workspace tabs expose no UIA names and the
+Alt+Shift workspace shortcuts are unbound). See VISUAL_REVIEW.md Addendum 2.

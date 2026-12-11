@@ -30,11 +30,11 @@ approximated by Editing). Verdicts and fixes applied in v1.15:
 | Mode | Recent reference | Verdict / fix |
 |---|---|---|
 | Editing | Source \| Effect Controls \| Lumetri Scopes tabs top-left, Program top-right, Project bottom-left, timeline bottom | Mostly correct; History tab replaced by scopes tabs |
-| Assembly | Large Project panel + largest monitors, timeline bottom | Correct except a stale effects-browser entry; monitors widened |
-| Effects | Enlarged Effect Controls, Program, Effects browser right, taller timeline | Source Monitor entry removed; Effect Controls widened to 40%, top row shortened |
-| Color | Premiere 27 Color Mode: maximized monitor, Color Management/Properties rail right, controls strip + clip grid bottom | Redesigned: Program dominant, Effect Stack + scopes in full-height right rail, timeline bottom |
-| Audio | Project top-left, clip/track mixers left-center, Program center, Essential Sound full-height right, timeline bottom | Restructured: mixers no longer split left/right or duplicated; right rail is Effect Stack |
-| Captions and Graphics | Text panel left, Program top-right, timeline bottom | Renamed from "Text" (layout ID unchanged); transcript widened |
+| Assembly | Large Project panel + largest monitors, timeline bottom | Correct except a stale effects-browser entry; Project Bin widened to 40% |
+| Effects | Enlarged Effect Controls, Program, Effects browser right, taller timeline | Source Monitor entry removed; top row rebalanced 30/40/30 (Effect Controls/Program/browser), top row shortened |
+| Color | Premiere 27 Color Mode: maximized monitor, Color Management/Properties rail right, controls strip + clip grid bottom | Redesigned: Program dominant (66%), Effect Stack + scopes in a 34% right rail within the top zone only, timeline full-width below |
+| Audio | Project top-left, clip/track mixers left-center, Program center, Essential Sound full-height right, timeline bottom | Restructured: mixers no longer split left/right or duplicated; narrow mixer column (17%), right rail widened to 29% (Effect Stack) |
+| Captions and Graphics | Adobe annotated capture: Text panel top-left 29%, Program center 42%, Properties/Graphics Templates rail full-height right 29%, Project bottom-left, timeline bottom-center | Renamed from "Text" (layout ID unchanged); rebuilt to the capture: Speech Editor/Subtitles top-left, Project Bin bottom-left, Clip Properties/Effect Stack full-height right rail |
 
 Limit: Kdenlive has one mixer dock and separate monitor docks, so single-panel
 monitor toggling (Essentials/Vertical) and Color Mode's dial strip/clip grid

@@ -390,20 +390,37 @@ class CycleTest(unittest.TestCase):
         self.assertEqual(len([f for f in frames.values() if f["geometry"]["y"] == 0]), 2)
         self.assertLess(by_widget["mixer"]["geometry"]["width"], 0.1 * 1914)
 
-    def test_color_right_rail_spans_both_rows(self):
+    def test_color_rail_top_zone_and_full_width_strip(self):
         d = patcher.build_kddock_layout("premiere_color")
         split = d["mainWindows"][0]["multiSplitterLayout"]
         frames = split["frames"]
         by_widget = {widget: frame["geometry"] for frame in frames.values() for widget in frame["dockWidgets"]}
         rail, timeline = by_widget["effect_stack"], by_widget["timeline"]
         self.assertEqual(rail["y"], 0)
-        self.assertEqual(rail["height"], split["layout"]["sizingInfo"]["geometry"]["height"])
+        self.assertEqual(rail["height"] + timeline["height"], split["layout"]["sizingInfo"]["geometry"]["height"])
         self.assertEqual(rail["x"] + rail["width"], 1914)
-        self.assertLessEqual(timeline["x"] + timeline["width"], rail["x"])
+        self.assertEqual((timeline["x"], timeline["width"]), (0, 1914))
         self.assertEqual(by_widget["waveform"], rail)
         self.assertEqual(by_widget["projectmonitor"]["x"], 0)
         self.assertGreater(by_widget["projectmonitor"]["width"], 0.6 * 1914)
+        self.assertLess(by_widget["projectmonitor"]["width"], 0.7 * 1914)
         self.assertTrue(patcher.valid_kddock_layout(d))
+
+    def test_workspace_fractions_match_adobe_captures(self):
+        def widths(wid):
+            d = patcher.build_kddock_layout(wid)
+            frames = d["mainWindows"][0]["multiSplitterLayout"]["frames"]
+            return {w: f["geometry"] for f in frames.values() for w in f["dockWidgets"]}
+        text = widths("premiere_text")
+        self.assertEqual(text["textedit"]["y"], 0)
+        self.assertEqual(text["project_bin"]["x"], 0)
+        self.assertGreater(text["project_bin"]["y"], 0)
+        self.assertEqual(text["clip_properties"]["height"], text["textedit"]["height"] + text["timeline"]["height"])
+        audio = widths("premiere_audio")
+        self.assertLess(audio["mixer"]["width"], 0.15 * 1914)
+        self.assertGreater(audio["effect_stack"]["width"], 0.25 * 1914)
+        assembly = widths("premiere_assembly")
+        self.assertGreater(assembly["project_bin"]["width"], 0.35 * 1914)
 
     def test_layout_screen_sizes_fit_window_and_partition(self):
         for size in [(1024, 720), (1366, 768), (1920, 1080), (2560, 1440), (3840, 2160)]:
@@ -422,7 +439,8 @@ class CycleTest(unittest.TestCase):
     def test_bad_split_offsets_fail_validation(self):
         d = patcher.build_kddock_layout("premiere_color")
         root=d["mainWindows"][0]["multiSplitterLayout"]["layout"]
-        root["children"][1]["sizingInfo"]["geometry"]["x"] = 0
+        top = root["children"][0]["children"][0]
+        top["children"][1]["sizingInfo"]["geometry"]["x"] = 0
         self.assertFalse(patcher.valid_kddock_layout(d))
 
     def test_apply_cli_screen_size_and_dry_run(self):

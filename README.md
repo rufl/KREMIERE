@@ -45,7 +45,8 @@ provided in this release.
 - **Six workspaces:** Editing, Assembly, Effects, Color, Audio and Captions
   and Graphics. Editing groups Source/Effect Controls/Scopes together, keeps
   Program beside them and puts bins/timeline/mixer below. Color maximizes the
-  Program monitor with a full-height controls rail.
+  Program monitor (66%) with a controls rail in the top zone and a
+  full-width bottom strip.
 - **Real settings handling:** settings file and layout/data paths are separate.
   The selected workspace is requested through Kdenlive's native startup setting.
 - **Reversible patching:** exact settings snapshots, optional installation copy,

@@ -118,3 +118,32 @@ the generated Editing layout loading with the dark skin: plain workspace tabs
 header surfaces, and clean-exit persistence. Remaining visual acceptance:
 populated-timeline clip colors, other screen sizes/DPI, and Linux. Unit test
 count at time of writing: 91.
+
+## Addendum 2 — 2026-12-11: mode-by-mode re-measure against Adobe captures
+
+Every workspace geometry was re-measured against Adobe's own captures
+(Premiere 27 Color Mode screenshot, the annotated Captions and Graphics
+workspace image, and the Essential Sound Audio screenshot) plus FilmCraft's
+public Assembly/Effects/Color/Editorial reference images:
+
+- **Color:** the controls rail is *not* full-height in Premiere 27 — Program
+  dominates (66%), the rail (34%) sits in the top zone only, and the bottom
+  strip (controls + filmstrip) spans full width. Our earlier full-height
+  rail was wrong; the timeline is the native analogue of the bottom strip.
+- **Captions and Graphics:** Text panel top-left (29%), Program center
+  (42%), Properties/Graphics Templates rail full-height right (29%),
+  Project bottom-left, timeline bottom-center. Ours previously had the bin
+  top-right and no right rail beyond tabs; rebuilt to the capture.
+- **Audio:** Essential Sound rail is 29% (ours was 20%); clip-mixer column
+  narrowed to 17%. **Assembly:** Project Bin enlarged to 40%.
+  **Effects:** top row 30/40/30. **Editing:** bottom bin narrowed to 20%.
+
+Live verification on Kdenlive 26.08.3 (Windows): generated Editing and
+Effects layouts rendered with the dark skin after re-applying the patch;
+skin rc keys (`ColorScheme=KremiereDark`, `#1d1d1d` monitor surrounds,
+timeline clip colors) persisted through a clean exit. The remaining four
+modes are geometry-validated only (all six layouts partition correctly at
+five screen sizes in unit tests): Kdenlive's workspace tabs are
+custom-drawn (no UIA names) and the Alt+Shift workspace shortcuts are not
+bound to layout switching, so automated per-mode capture was not reliable
+this session. Unit tests: 92.

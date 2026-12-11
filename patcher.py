@@ -544,12 +544,12 @@ LAYOUTS = [
         reference="Effect Controls top-left enlarged; Program Monitor center; Effects/Transitions browser right; taller timeline"),
     premiere_layout("premiere_color", "Color", {
         "top_left": ["program_monitor"],
-        "right_full_height": ["lumetri_color", "scopes"],
+        "top_right": ["lumetri_color", "scopes"],
         "bottom": ["timeline"]},
         unmapped=("lumetri_color",),
-        splitter={"top_row_height_pct": 58, "left_column_width_pct": 72,
-                  "right_column_width_pct": 28},
-        reference="Color Mode (Premiere 27): maximized Program/Color Monitor, full-height right controls rail (Color Management/Properties) mapped to native Effect Stack + scopes tabs, timeline bottom as clip-grid analogue"),
+        splitter={"top_row_height_pct": 59, "left_column_width_pct": 66,
+                  "right_column_width_pct": 34},
+        reference="Color Mode (Premiere 27): maximized Program/Color Monitor (66%), right controls rail in the top zone (Color Management/Properties) mapped to native Effect Stack + scopes tabs, full-width bottom strip (controls + clip filmstrip; timeline is the native analogue)"),
     premiere_layout("premiere_audio", "Audio", {
         "top_left": ["project_bin"],
         "top_center": ["audio_clip_mixer", "audio_mixer"],
@@ -557,18 +557,19 @@ LAYOUTS = [
         "right_full_height": ["essential_sound"],
         "bottom": ["timeline"]},
         unmapped=("audio_clip_mixer", "essential_sound"),
-        splitter={"top_row_height_pct": 62, "left_column_width_pct": 46,
-                  "right_column_width_pct": 20},
+        splitter={"top_row_height_pct": 62, "left_column_width_pct": 29,
+                  "right_column_width_pct": 29},
         reference="Project top-left; clip/track mixer column left-center; Program Monitor center; full-height right rail (Essential Sound) mapped to native Effect Stack; timeline bottom"),
     premiere_layout("premiere_text", "Captions and Graphics", {
         "left": ["text_transcript"],
         "top_right": ["program_monitor"],
-        "right": ["project_bin"],
+        "right_full_height": ["properties", "essential_graphics"],
+        "bottom_left": ["project_bin"],
         "bottom": ["timeline"]},
-        unmapped=("text_transcript",),
-        splitter={"top_row_height_pct": 60, "left_column_width_pct": 36,
-                  "right_column_width_pct": 22},
-        reference="Captions and Graphics workspace: Text/transcript panel left; Program Monitor top-right; Project bin right; timeline bottom"),
+        unmapped=("text_transcript", "properties", "essential_graphics"),
+        splitter={"top_row_height_pct": 59, "left_column_width_pct": 29,
+                  "right_column_width_pct": 29},
+        reference="Captions and Graphics workspace (Adobe annotated capture): Text/transcript panel top-left (29%), Program Monitor center (42%), Properties/Graphics Templates rail full-height right (29%) mapped to native Clip Properties/Effect Stack tabs, Project panel bottom-left, timeline bottom-center")
 ]
 
 # Real Kdenlive dock layouts (KDDockWidgets serialization v3, as written by
@@ -585,34 +586,39 @@ REAL_LAYOUTS = {
     # Effect Controls and Lumetri scopes share its tab group (no History tab).
     "premiere_editing": {"top": [(["clipmonitor", "effect_stack", "clip_properties", "waveform", "vectorscope", "rgb_parade", "histogram"], .50),
                                  (["projectmonitor"], .50)],
-                         "bottom": [(["project_bin", "media_browser", "effect_list", "transition_list", "markers"], .26),
-                                    (["timeline"], .66), (["mixer"], .08)]},
-    "premiere_assembly": {"top": [(["project_bin", "media_browser"], .32),
-                                  (["clipmonitor"], .34), (["projectmonitor"], .34)],
+                        "bottom": [(["project_bin", "media_browser", "effect_list", "transition_list", "markers"], .20),
+                                   (["timeline"], .72), (["mixer"], .08)]},
+    "premiere_assembly": {"top": [(["project_bin", "media_browser"], .40),
+                                  (["clipmonitor"], .30), (["projectmonitor"], .30)],
                           "bottom": [(["timeline"], 1.0)]},
-    "premiere_effects": {"top": [(["effect_stack", "clip_properties"], .40),
-                                 (["projectmonitor"], .35),
-                                 (["effect_list", "transition_list"], .25)],
+    "premiere_effects": {"top": [(["effect_stack", "clip_properties"], .30),
+                                 (["projectmonitor"], .40),
+                                 (["effect_list", "transition_list"], .30)],
                          "bottom": [(["project_bin", "media_browser"], .26),
                                     (["timeline"], .66), (["mixer"], .08)]},
-    # Premiere 27 Color Mode screenshot: maximized monitor, full-height
-    # right controls rail, bottom strip. Scopes tab inside the rail here;
+    # Premiere 27 Color Mode screenshot: Program monitor 66% top-left,
+    # controls rail 34% in the top zone only, full-width bottom strip
+    # (controls + filmstrip; timeline is the native analogue).
     # Effect Stack is the Color Management/Properties analogue, not Lumetri.
-    "premiere_color": {"top": [(["projectmonitor"], 1.0)],
-                       "bottom": [(["timeline"], 1.0)],
-                       "right_sidebar": {"tabs": ["effect_stack", "clip_properties", "waveform",
-                                                  "vectorscope", "rgb_parade", "histogram"],
-                                         "width_pct": 28}},
+    "premiere_color": {"top": [(["projectmonitor"], .66),
+                               (["effect_stack", "clip_properties", "waveform",
+                                 "vectorscope", "rgb_parade", "histogram"], .34)],
+                       "bottom": [(["timeline"], 1.0)]},
     # Recent Audio workspace screenshot: Project top-left, mixer column
     # left-center, Program center, Essential Sound full-height right rail,
     # timeline bottom. Effect Stack is the Essential Sound analogue.
-    "premiere_audio": {"top": [(["project_bin", "media_browser"], .22),
-                               (["mixer"], .24), (["projectmonitor"], .54)],
+    "premiere_audio": {"top": [(["project_bin", "media_browser"], .25),
+                               (["mixer"], .17), (["projectmonitor"], .58)],
                        "bottom": [(["timeline"], 1.0)],
-                       "right_sidebar": {"tabs": ["effect_stack", "clip_properties"], "width_pct": 20}},
-    "premiere_text": {"top": [(["textedit", "subtitles"], .36),
-                              (["projectmonitor"], .42), (["project_bin"], .22)],
-                      "bottom": [(["timeline"], 1.0)]},
+                       "right_sidebar": {"tabs": ["effect_stack", "clip_properties"], "width_pct": 29}},
+    # Adobe Captions and Graphics capture: Text panel top-left (29%),
+    # Program center (42%), Properties/Graphics rail full-height right
+    # (29%, Clip Properties/Effect Stack analogue), Project bottom-left,
+    # timeline bottom-center.
+    "premiere_text": {"top": [(["textedit", "subtitles"], .41),
+                              (["projectmonitor"], .59)],
+                      "bottom": [(["project_bin"], .41), (["timeline"], .59)],
+                      "right_sidebar": {"tabs": ["clip_properties", "effect_stack"], "width_pct": 29}},
 }
 
 def _sizing(w, h, pct, x=0, y=0):
