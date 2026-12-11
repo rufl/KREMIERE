@@ -214,5 +214,35 @@ class CycleTest(unittest.TestCase):
                           "--kxmlgui-dir", str(self.gui), "detect"])
         self.assertIn("kdenlive_cfg", json.loads(buf.getvalue()))
 
+    def test_parity_command_and_new_options(self):
+        import contextlib
+        import io
+        self.assertEqual(self.run_apply(), 0)
+        data = json.loads((self.cfg / "layouts" / "premiere_editing.json").read_text(encoding="utf-8"))
+        self.assertTrue(data["monitor_options"]["button_editor"])
+        self.assertTrue(data["timeline_options"]["middle_mouse_pan"])
+        self.assertIn("freeform", data["project_options"]["views_available"])
+        self.assertTrue(data["effect_controls_options"]["draggable_divider"])
+        self.assertTrue(data["transition_options"]["drag_to_slide_resize"])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = patcher.main(["--json", "--config-dir", str(self.cfg),
+                               "--kxmlgui-dir", str(self.gui), "parity", "--min", "50"])
+        self.assertEqual(rc, 0)
+        report = json.loads(buf.getvalue())
+        self.assertTrue(report["ok"])
+        self.assertEqual(set(report["areas"]), {"menus", "shortcuts", "workspaces", "themes"})
+
+    def test_parity_min_gate_fails(self):
+        import contextlib
+        import io
+        self.assertEqual(self.run_apply(), 0)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = patcher.main(["--config-dir", str(self.cfg),
+                               "--kxmlgui-dir", str(self.gui), "parity", "--min", "101"])
+        self.assertEqual(rc, 1)
+        self.assertIn("BELOW MINIMUM", buf.getvalue())
+
 if __name__ == "__main__":
     unittest.main()

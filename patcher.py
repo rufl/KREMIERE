@@ -17,7 +17,7 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-PATCHER_VERSION = "1.6.0"
+PATCHER_VERSION = "1.7.0"
 MARKER_ATTR = "kremiere_premiere"
 
 # Premiere Pro defaults -> Kdenlive action ids that already exist in a user's
@@ -412,6 +412,7 @@ def premiere_layout(wid, name, panels, unmapped=(), reference="", splitter=None,
             "kdenlive_mapping": dict(BASE_MAPPING),
             "unmapped_panels": list(unmapped),
             "project_options": {"view": project_view, "hover_scrub": True,
+                                "views_available": ["list", "icon", "freeform"],
                                 "thumbnail_size": "medium"},
             "monitor_options": {"playback_resolution": "Full",
                                 "paused_resolution": "Full",
@@ -422,7 +423,7 @@ def premiere_layout(wid, name, panels, unmapped=(), reference="", splitter=None,
                                 "show_guides": False,
                                 "snap_in_program_monitor": True,
                                 "transparency_grid": False,
-                                "loop_playback": False},
+                                "loop_playback": False, "button_editor": True},
             "timeline_options": {"show_audio_waveforms": True,
                                  "show_video_thumbnails": True, "snap_to_playhead": True,
                                  "linked_selection": True,
@@ -430,7 +431,14 @@ def premiere_layout(wid, name, panels, unmapped=(), reference="", splitter=None,
                                  "scroll_with_playhead": "page",
                                  "show_work_area_bar": True,
                                  "sync_lock_by_default": False,
-                                 "filmstrip_thumbnails": True},
+                                 "filmstrip_thumbnails": True,
+                                 "middle_mouse_pan": True},
+            "effect_controls_options": {"draggable_divider": True,
+                                        "show_row_lines": True,
+                                        "keyframe_indicators": True},
+            "transition_options": {"drag_to_slide_resize": True,
+                                   "drag_cut_moves_both": True,
+                                   "ab_preview_sliders": True},
             "shortcuts_mode": "premiere", "theme": "premiere_dark"}
 
 
@@ -720,13 +728,67 @@ def list_backups(cfg_override=None, kxmlgui_override=None, keep=None, as_json=Fa
         print(f"Pruned: {name}")
     return 0
 
+def parity(cfg_override=None, kxmlgui_override=None, min_score=0.0, as_json=False):
+    cfg, gui = resolve_dirs(cfg_override, kxmlgui_override)
+    areas = {}
+
+    def area(name, present, total, missing):
+        areas[name] = {"present": present, "total": total,
+                       "percent": round(100 * present / total, 1) if total else 0.0,
+                       "missing": missing}
+
+    target = next((gui / n for n in ("kdenliveui.rc", "menubar.xml") if (gui / n).is_file()), None)
+    root = _parse_ok_xml(target) if target else None
+    menus = []
+    if root is not None and root.find("Menubar") is not None:
+        menus = [m.get("name") for m in root.find("Menubar").findall("Menu")]
+    miss = [m for m in PREMIERE_ORDER if m not in menus]
+    area("menus", len(PREMIERE_ORDER) - len(miss), len(PREMIERE_ORDER), miss)
+    got = {}
+    rc = cfg / "kdenliverc"
+    if rc.is_file():
+        cp = configparser.ConfigParser(strict=False)
+        try:
+            cp.read(str(rc), encoding="utf-8")
+            if cp.has_section("Shortcuts"):
+                got.update(dict(cp.items("Shortcuts")))
+        except Exception:
+            pass
+    sx = cfg / "shortcuts.xml"
+    if sx.is_file():
+        r = _parse_ok_xml(sx)
+        if r is not None:
+            for sc in r.iter("shortcut"):
+                key = sc.find("key")
+                if sc.get("name") and key is not None and key.get("sequence"):
+                    got.setdefault(sc.get("name"), key.get("sequence"))
+    miss = [a for a, s in PREMIERE_SHORTCUTS.items() if got.get(a) != s]
+    area("shortcuts", len(PREMIERE_SHORTCUTS) - len(miss), len(PREMIERE_SHORTCUTS), miss)
+    miss = [d["id"] for d in LAYOUTS if not (cfg / "layouts" / f"{d['id']}.json").is_file()]
+    area("workspaces", len(LAYOUTS) - len(miss), len(LAYOUTS), miss)
+    tnames = ["premiere.kxmltheme", "premiere_light.kxmltheme"]
+    miss = [t for t in tnames if not (cfg / "themes" / t).is_file()]
+    area("themes", len(tnames) - len(miss), len(tnames), miss)
+    overall = round(sum(a["percent"] for a in areas.values()) / len(areas), 1)
+    ok = overall >= min_score
+    if as_json:
+        print(json.dumps({"areas": areas, "overall_percent": overall,
+                          "min": min_score, "ok": ok}))
+    else:
+        for name, a in areas.items():
+            print(f"  {name}: {a['present']}/{a['total']} ({a['percent']}%)")
+            if a["missing"]:
+                print(f"    missing: {', '.join(a['missing'][:12])}")
+        print(f"Parity: {overall}% (min {min_score}%) {'OK' if ok else 'BELOW MINIMUM'}")
+    return 0 if ok else 1
+
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="kremiere", description=__doc__)
     ap.add_argument("--config-dir", help="override Kdenlive config dir")
     ap.add_argument("--kxmlgui-dir", help="override kxmlgui5/kdenlive dir")
     ap.add_argument("--json", action="store_true", dest="as_json",
-                    help="machine-readable JSON output (detect/verify/backups)")
+                    help="machine-readable JSON output (detect/verify/backups/parity)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("detect")
     sub.add_parser("backup")
@@ -736,6 +798,7 @@ def main(argv=None):
     sub.add_parser("rollback")
     sub.add_parser("uninstall")
     b = sub.add_parser("backups"); b.add_argument("--keep", type=int, default=None)
+    pp = sub.add_parser("parity"); pp.add_argument("--min", type=float, default=0.0)
     a = ap.parse_args(argv)
     kw = {"cfg_override": a.config_dir, "kxmlgui_override": a.kxmlgui_dir}
     if a.cmd == "detect":
@@ -754,6 +817,8 @@ def main(argv=None):
         return rollback(**kw)
     if a.cmd == "backups":
         return list_backups(keep=a.keep, as_json=a.as_json, **kw)
+    if a.cmd == "parity":
+        return parity(min_score=a.min, as_json=a.as_json, **kw)
     return 2
 
 

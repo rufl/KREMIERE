@@ -34,13 +34,14 @@ kremiere.exe verify     REM check menubar/layouts/theme/shortcuts
 kremiere.exe rollback   REM restore latest backup, remove created files
 kremiere.exe backups [--keep N]  REM list backups; prune all but newest N
 kremiere.exe uninstall  REM alias for rollback
+kremiere.exe parity [--min N]  REM score installed config vs Premiere references
 ```
 
 Options (before the subcommand): `--config-dir PATH`, `--kxmlgui-dir PATH`
 override auto-detection (also `KREMIERE_KDENLIVE_CFG` / `KREMIERE_KXMLGUI_DIR`).
 `apply --dry-run` prints intent without writing; `apply --force` re-merges.
 `--json` (before the subcommand) emits machine-readable output for
-`detect` / `verify` / `backups`, for scripts and agents.
+`detect` / `verify` / `backups` / `parity`, for scripts and agents.
 
 Backups live in a `.kremiere_backups` folder next to your Kdenlive config
 folder (never inside it), timestamped, with a `manifest.json`.

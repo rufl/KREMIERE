@@ -19,14 +19,17 @@ engine/codec/plugin work outside a config patcher.
 | All trim tools + Trim/Slip monitors | shortcuts + tools reference; Kdenlive trim UI is native | partial/native |
 | Monitor view options (resolutions, safe margins, guides, loop, magnification) | `monitor_options` in every layout JSON | done (as documented targets) |
 | Timeline display: filmstrip, waveforms, heights, scroll | `timeline_options` incl. `filmstrip_thumbnails`, page-scroll | done (options) / partial (Kdenlive rendering native) |
-| Project panel views (list/icon/freeform), hover scrub | `project_options.view` (Assembly = icon), hover scrub flag | partial |
-| Effect Controls rows/keyframes/graphs | mapped to Kdenlive Effect Stack dock | partial/native |
+| Project panel views (list/icon/freeform), hover scrub | `project_options.view` (Assembly = icon) + `views_available` incl. freeform | partial |
+| Effect Controls rows/keyframes/graphs, draggable divider (#640-643) | `effect_controls_options` (divider, row lines, keyframe indicators); dock = Effect Stack | partial/native |
+| Transition editing controls (#577) | `transition_options` (drag slide/resize, drag cut, A/B sliders) as documented targets | partial |
 | Transform handles on Program monitor (their #639 gap) | Kdenlive Composite/Transform effects via Effect Stack | native/partial |
+| Program monitor Button Editor (#431), middle-mouse pan (#579) | `monitor_options.button_editor`, `timeline_options.middle_mouse_pan` flags | done (options) |
 | Docking rearrangement, floating/multi-monitor (#493/#466) | Qt docking is native; layouts document target geometry | native |
 | Context menus per panel | existing KXMLGUI `ContextMenu` nodes preserved through merges (tested) | partial (preserved, not authored) |
 | Theme dark/light | `premiere_dark` + `premiere_light` overlays | done |
 | Atomic saves, auto-save versions, crash recovery | atomic writes + timestamped backups + rollback | done |
-| Agent surface: CLI/control channel/MCP, 650+ commands | CLI with `--json` (detect/verify/backups) for scripts/agents | partial |
+| Measured parity tool in CI (their G7) + agent surface | `kremiere parity [--min N] [--json]` scores menus/shortcuts/workspaces/themes on the installed config; CLI `--json` for scripts/agents | partial |
+| Agent surface: CLI/control channel/MCP, 650+ commands | config-layer CLI only (no engine commands to expose) | partial |
 | Own codecs, GPU compositor, exact integer time | Kdenlive/MLT provides engine | n/a |
 | Interchange (FCP7 XML, FCPXML, AAF/OMF, EDL, OTIO), `.prproj` import | not config-layer; depends on Kdenlive version's native import/export | n/a (verify in your Kdenlive) |
 | Plugins (VST3/OpenFX/UXP), AI features, localization | Kdenlive native plugin hosts where present; patcher adds none | n/a |
