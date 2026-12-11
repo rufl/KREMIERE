@@ -72,6 +72,10 @@ provided in this release.
   written as Kdenlive's native effect into a project copy (`*_graded.kdenlive`,
   with ffmpeg signalstats frame readback); a background melt render queue for
   projects/media; and B-roll suggestions from scene cuts + transcript keywords.
+- **Media review:** source-based QC for black/frozen frames, silence and
+  loudness, with searchable ranges from a matching SRT, previews, and a
+  timecoded JSON report. It reads source media without changing the open
+  Kdenlive timeline.
 - **Small creative LUT builder:** export an original `.cube` look from exposure,
   contrast, saturation and warm-tint controls; apply it with native Apply LUT.
   It is a display-referred creative transform, not log/HDR color management.

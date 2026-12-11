@@ -248,6 +248,10 @@ def show_hub(root, state_dir, media=None):
         from broll import show_broll
         show_broll(root, None, selected.get() or None)
     ttk.Button(frame, text="B-roll suggestions", command=broll_tools).pack(anchor="w", pady=2)
+    def media_review():
+        from media_review import show_media_review
+        show_media_review(root, selected.get() or None)
+    ttk.Button(frame, text="Media QC and range search", command=media_review).pack(anchor="w", pady=2)
     controls={}
     ttk.Separator(frame).pack(fill="x", pady=14)
     ttk.Label(frame, text="Creative Look → .cube LUT", font=("TkDefaultFont", 14)).pack(anchor="w")

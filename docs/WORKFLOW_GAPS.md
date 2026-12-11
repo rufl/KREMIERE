@@ -147,6 +147,10 @@ apps, nothing downloaded or bundled):
 - **B-roll suggestions** (`broll.py`, v1.18.0): scene-cut windows plus SRT
   segments matching user keywords, listed for preview/range render. No
   automatic timeline placement (that needs native timeline APIs).
+- **Media review** (`media_review.py`): source-based FFmpeg QC for black/frozen
+  frames, silence and loudness. Matching SRT text and QC events form a
+  searchable timecoded review list with preview and a new JSON report.
+  This does not inspect unsaved timeline state or silently change clips.
 
 ## Candidate small CLIs — assessed, not yet onboard
 
