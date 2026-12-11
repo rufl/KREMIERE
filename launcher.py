@@ -74,6 +74,8 @@ class LauncherApp:
         self.backups = tk.StringVar(value=self.settings.get("backups", str(self.service.state_dir / "backups")))
         self.size = tk.StringVar(value=self.settings.get("screen_size", "1920x1080"))
         self.workspace = tk.StringVar(value=active.get("workspace", self.settings.get("workspace", "premiere_editing")))
+        self.workspace_choices={"Editing":"premiere_editing", "Assembly":"premiere_assembly", "Effects":"premiere_effects", "Color":"premiere_color", "Audio":"premiere_audio", "Text / captions":"premiere_text"}
+        self.workspace_label=tk.StringVar(value=next((label for label,wid in self.workspace_choices.items() if wid==self.workspace.get()),"Editing"))
         self.full_copy = tk.BooleanVar(value=self.settings.get("full_backup", sys.platform == "win32"))
         self.breeze = tk.BooleanVar(value=self.settings.get("breeze", True))
         self.auto_updates = tk.BooleanVar(value=self.settings.get("auto_updates", True))
@@ -118,7 +120,9 @@ class LauncherApp:
         ttk.Label(options, text="logical pixels", style="Muted.TLabel").pack(side="left", padx=10)
         workspaces=ttk.Frame(outer); workspaces.pack(fill="x", pady=(8, 0))
         ttk.Label(workspaces, text="Start workspace").pack(side="left")
-        ttk.Combobox(workspaces, textvariable=self.workspace, values=list(patcher.REAL_LAYOUTS), state="readonly", width=24).pack(side="left", padx=12)
+        self.workspace_chooser=ttk.Combobox(workspaces, textvariable=self.workspace_label, values=list(self.workspace_choices), state="readonly", width=20)
+        self.workspace_chooser.pack(side="left", padx=12)
+        self.workspace_chooser.bind("<<ComboboxSelected>>", lambda _:self.workspace.set(self.workspace_choices[self.workspace_label.get()]))
         self.button(workspaces, "Preview changes", self.preview_changes).pack(side="left")
         self.button(workspaces, "Companion tools", self.companion_setup).pack(side="left", padx=8)
         ttk.Checkbutton(outer, text="Keep a full installation copy as well as a settings backup", variable=self.full_copy).pack(anchor="w", pady=(10, 4))
@@ -170,7 +174,7 @@ class LauncherApp:
         text=self.tk.Text(window, wrap="word", padx=18, pady=18, bg="#17191d", fg="#e8eaed", font=(self.font_family,11))
         text.pack(fill="both", expand=True)
         text.insert("end", "No files changed by this preview.\n\n")
-        text.insert("end", f"Workspace: {self.workspace.get()}\nReference screen: {self.size.get()}\nSettings backup: mandatory\nInstallation copy: {self.full_copy.get()}\n\nManaged files (existing copies are saved first):\n")
+        text.insert("end", f"Workspace: {self.workspace_label.get()}\nReference screen: {self.size.get()}\nSettings backup: mandatory\nInstallation copy: {self.full_copy.get()}\n\nManaged files (existing copies are saved first):\n")
         for path in managed_files(profile):
             text.insert("end", str(path) + "\n")
         hub=sys.executable if getattr(sys, "frozen", False) else None
