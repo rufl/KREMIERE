@@ -78,13 +78,13 @@ already provides those):
 | Tools | V/C/H/Z, Q/W ripple, E extend, Ctrl+K add-edit | done (gated) |
 | Workspaces | Assembly/Editing/Effects/Color/Audio/Text geometry + splitters | done |
 | Monitors | playback/paused resolution, safe margins, guides, loop | done (options) |
-| Theme | dark + light functional palette overlays | done |
+| Theme | dark + light + black functional palette overlays | done |
 | Atomic saves / recovery | atomic writes + timestamped backups | done |
 
-Hard limits (recorded per-layout in `unmapped_panels`): Kdenlive has one
-Monitor widget (no Source/Program split), no Lumetri-equivalent color
-panel or scopes dock, no Essential Graphics equivalent. Layouts document
-the target geometry regardless, so the mapping is explicit, not implied.
+Hard limits (recorded per-layout in `unmapped_panels`): no Lumetri-equivalent
+color panel or scopes dock, no Essential Graphics equivalent, no text-based
+editing. Source/Program map to Kdenlive's Clip/Project Monitor widgets.
+Layouts document the target geometry regardless, so mapping is explicit.
 
 This project is not affiliated with Adobe, KDE, or FilmCraft — see
 `NOTICE.md`. Only functional conventions (names, positions, keys) are

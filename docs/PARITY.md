@@ -28,7 +28,7 @@ engine/codec/plugin work outside a config patcher.
 | Program monitor Button Editor (#431), middle-mouse pan (#579) | `monitor_options.button_editor`, `timeline_options.middle_mouse_pan` flags | done (options) |
 | Docking rearrangement, floating/multi-monitor (#493/#466) | Qt docking is native; layouts document target geometry | native |
 | Context menus per panel | existing KXMLGUI `ContextMenu` nodes preserved through merges (tested) | partial (preserved, not authored) |
-| Theme dark/light | `premiere_dark` + `premiere_light` overlays | done |
+| Theme dark/light/black | `premiere_dark` + `premiere_light` + `premiere_black` overlays (Premiere brightness range) | done |
 | Atomic saves, auto-save versions, crash recovery | atomic writes + timestamped backups + rollback | done |
 | Measured parity tool in CI (their G7) + agent surface | `kremiere parity [--min N] [--json]` scores menus/shortcuts/workspaces/themes on the installed config; CLI `--json` for scripts/agents | partial |
 | Agent surface: CLI/control channel/MCP, 650+ commands | config-layer CLI only (no engine commands to expose) | partial |
@@ -36,6 +36,31 @@ engine/codec/plugin work outside a config patcher.
 | Interchange (FCP7 XML, FCPXML, AAF/OMF, EDL, OTIO), `.prproj` import | not config-layer; depends on Kdenlive version's native import/export | n/a (verify in your Kdenlive) |
 | Plugins (VST3/OpenFX/UXP), AI features, localization | Kdenlive native plugin hosts where present; patcher adds none | n/a |
 | Accessibility (automation ids) | Qt widget names native; patcher adds no widgets | native |
+
+## Ecosystem survey (round 9)
+
+Other projects chasing the same Premiere interface, and what was taken from each:
+
+- **Wabcut** (sorsama/wabcut, Qt6 NLE with Premiere shortcuts; `docs/premiere-parity.md`
+  scores 109 feature areas Equal/Better/Partial/Missing): confirms the same menu order
+  (File/Edit/Clip/Sequence/Markers/Graphics/View/Window/Help) and workspace keys. Its
+  *Square timeline corners* appearance option → `timeline_options.clip_corners: square`;
+  workspace Reset/Save/Lock rows → `workspace_options` (reset `Alt+Shift+0`, lockable).
+  Its other rows (auditions, track groups, clip lock, background rendering) are engine
+  features — n/a here.
+- **FilmCraft forks/mirrors** (filmcraft-desktop, artcraft-android): same upstream docs
+  already mined in rounds 4–8; no new config-layer surface.
+- **CakeDev4k/premiere-pro-theme** (Windhawk mod recoloring Premiere itself, choice of
+  very dark palettes): multiple-dark-palettes idea → new `premiere_black` overlay.
+  (Recoloring Adobe's binary is their approach; KREMIERE only writes Kdenlive config.)
+- **Kdenlive 26.08 manual** (Customizing the Interface): saved layouts live in the
+  project file and export/import via Manage Layouts (first 8 in View menu, 4 in the
+  menu-bar layout switcher); Clip Monitor and Project Monitor are separate widgets —
+  `BASE_MAPPING` corrected to those names. Qt docking/undocking/auto-hide is native.
+- **Community Kdenlive shortcut presets** (e.g. zahntron's DaVinci-Resolve-for-Kdenlive):
+  precedent for gated remaps of existing actions only — the same rule KREMIERE uses.
+- **Velo / Kadro** (modern friendly NLEs): different (non-Premiere) UX direction;
+  nothing transferable to a Premiere-parity patcher.
 
 ## Legal basis
 

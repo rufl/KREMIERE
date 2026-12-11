@@ -252,6 +252,20 @@ class CycleTest(unittest.TestCase):
             self.assertEqual(data["timecode_options"]["audio_time_units"], "samples")
             self.assertTrue(data["export_options"]["preview_frame_stepping"])
             self.assertTrue(data["export_options"]["match_source"])
+            self.assertEqual(data["timeline_options"]["clip_corners"], "square")
+            self.assertEqual(data["workspace_options"]["reset_key"], "Alt+Shift+0")
+            self.assertEqual(data["kdenlive_mapping"]["source_monitor"], "Clip Monitor widget")
+            self.assertEqual(data["kdenlive_mapping"]["program_monitor"], "Project Monitor widget")
+
+    def test_black_theme_written_and_valid(self):
+        self.assertEqual(self.run_apply(), 0)
+        black = self.cfg / "themes" / "premiere_black.kxmltheme"
+        self.assertTrue(black.is_file())
+        root = ET.parse(str(black)).getroot()
+        style = root.find("style")
+        self.assertEqual(style.get("name"), "premiere_black")
+        window = [c for c in style.find("palette").findall("color") if c.get("name") == "window"][0]
+        self.assertEqual(window.text, "#141414")
 
 if __name__ == "__main__":
     unittest.main()

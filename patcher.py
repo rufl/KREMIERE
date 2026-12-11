@@ -17,7 +17,7 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-PATCHER_VERSION = "1.8.0"
+PATCHER_VERSION = "1.9.0"
 MARKER_ATTR = "kremiere_premiere"
 
 # Premiere Pro defaults -> Kdenlive action ids that already exist in a user's
@@ -386,8 +386,8 @@ def patch_shortcuts_xml(cfg):
 BASE_MAPPING = {
     "project_bin": "Project Bin",
     "effect_controls": "Effect Stack",
-    "source_monitor": "Monitor widget, source tab (Kdenlive: single Monitor, no dual split)",
-    "program_monitor": "Monitor widget, timeline/program tab",
+    "source_monitor": "Clip Monitor widget",
+    "program_monitor": "Project Monitor widget",
     "timeline": "Timeline",
     "effects": "Effects",
     "transitions": "Transitions",
@@ -432,7 +432,7 @@ def premiere_layout(wid, name, panels, unmapped=(), reference="", splitter=None,
                                  "show_work_area_bar": True,
                                  "sync_lock_by_default": False,
                                  "filmstrip_thumbnails": True,
-                                 "middle_mouse_pan": True},
+                                 "middle_mouse_pan": True, "clip_corners": "square"},
             "effect_controls_options": {"draggable_divider": True,
                                         "show_row_lines": True,
                                         "keyframe_indicators": True},
@@ -449,6 +449,8 @@ def premiere_layout(wid, name, panels, unmapped=(), reference="", splitter=None,
                                "preview_audio": True,
                                "match_source": True,
                                "render_at_maximum_depth": False},
+            "workspace_options": {"reset_key": "Alt+Shift+0",
+                                  "lockable": True, "save_changes": True},
             "shortcuts_mode": "premiere", "theme": "premiere_dark"}
 
 
@@ -515,6 +517,12 @@ THEME_PALETTES = {
         ("highlight", "#0078d7"), ("highlighted-text", "#ffffff"),
         ("link", "#0066cc"), ("button", "#e0e0e0"), ("light", "#ffffff"),
         ("mid", "#c8c8c8"), ("dark", "#a0a0a0"), ("shadow", "#000000")],
+    "premiere_black": [("window", "#141414"), ("base", "#0e0e0e"),
+        ("alternate-base", "#1c1c1c"), ("window-text", "#cccccc"),
+        ("text", "#dcdcdc"), ("button-text", "#cccccc"),
+        ("highlight", "#0078d7"), ("highlighted-text", "#ffffff"),
+        ("link", "#4da6ff"), ("button", "#262626"), ("light", "#333333"),
+        ("mid", "#1f1f1f"), ("dark", "#121212"), ("shadow", "#000000")],
 }
 
 
@@ -540,7 +548,8 @@ def patch_layouts_and_theme(cfg, created):
         write_text_atomic(p, payload); changed += 1
     themes = cfg / "themes"; themes.mkdir(exist_ok=True)
     for fname, style in (("premiere.kxmltheme", "premiere_dark"),
-                         ("premiere_light.kxmltheme", "premiere_light")):
+                         ("premiere_light.kxmltheme", "premiere_light"),
+                         ("premiere_black.kxmltheme", "premiere_black")):
         theme = themes / fname
         if not theme.exists():
             write_xml(build_theme_tree(style), theme)
@@ -650,6 +659,8 @@ def verify(cfg_override=None, kxmlgui_override=None, as_json=False):
     check("theme valid XML", theme.is_file() and _parse_ok_xml(theme) is not None)
     light = cfg / "themes" / "premiere_light.kxmltheme"
     check("light theme valid XML", light.is_file() and _parse_ok_xml(light) is not None)
+    black = cfg / "themes" / "premiere_black.kxmltheme"
+    check("black theme valid XML", black.is_file() and _parse_ok_xml(black) is not None)
 
     ref = cfg / "premiere_shortcuts.json"
     ok = ref.is_file()
@@ -776,7 +787,7 @@ def parity(cfg_override=None, kxmlgui_override=None, min_score=0.0, as_json=Fals
     area("shortcuts", len(PREMIERE_SHORTCUTS) - len(miss), len(PREMIERE_SHORTCUTS), miss)
     miss = [d["id"] for d in LAYOUTS if not (cfg / "layouts" / f"{d['id']}.json").is_file()]
     area("workspaces", len(LAYOUTS) - len(miss), len(LAYOUTS), miss)
-    tnames = ["premiere.kxmltheme", "premiere_light.kxmltheme"]
+    tnames = ["premiere.kxmltheme", "premiere_light.kxmltheme", "premiere_black.kxmltheme"]
     miss = [t for t in tnames if not (cfg / "themes" / t).is_file()]
     area("themes", len(tnames) - len(miss), len(tnames), miss)
     overall = round(sum(a["percent"] for a in areas.values()) / len(areas), 1)
