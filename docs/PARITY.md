@@ -12,7 +12,7 @@ engine/codec/plugin work outside a config patcher.
 | FilmCraft aim (per its docs) | KREMIERE translation | Status |
 |---|---|---|
 | Same panels/workspaces, hands know where things are | 6 workspaces (Assembly/Editing/Effects/Color/Audio/Text) with panel geometry + splitter ratios | done |
-| Editing workspace: Project+Effect Controls TL, Source/Program monitors, timeline bottom | `premiere_editing` layout, Kdenlive single-Monitor mapping noted | done (geometry), partial (dual monitors impossible) |
+| Editing workspace: Project+Effect Controls TL, Source/Program monitors, timeline bottom | `premiere_editing` documented layout + real `premiere_editing_kddock.json` (Kdenlive Manage Layouts format, serialization v3) | done (geometry), partial (verify dock load in your Kdenlive) |
 | 17 Premiere workspaces; FilmCraft ships 11 | 6 mapped above; legacy Essentials/Metalogging/Prelude/Starter have no modern/Kdenlive equivalent | partial (documented, unmapped) |
 | Menu parity ~92% of 366 items | Premiere menu order merged into KXMLGUI; core actions per menu | partial (Kdenlive action set bounds it) |
 | Keyboard preset (143 commands) | 76 gated remaps incl. Q/W/E, J/K/L, nudge/slip, `]`/`[` gain, workspace keys | partial (only existing actions remapped) |
@@ -27,6 +27,7 @@ engine/codec/plugin work outside a config patcher.
 | Transform handles on Program monitor (their #639 gap) | Kdenlive Composite/Transform effects via Effect Stack | native/partial |
 | Program monitor Button Editor (#431), middle-mouse pan (#579) | `monitor_options.button_editor`, `timeline_options.middle_mouse_pan` flags | done (options) |
 | Docking rearrangement, floating/multi-monitor (#493/#466) | Qt docking is native; layouts document target geometry | native |
+| Real saved dock layouts (Kdenlive 26.08 Manage Layouts export/import) | `*_kddock.json` for all 6 workspaces: KDDockWidgets v3 tree, frames↔guestId bijection, tabs+closed = all 24 widget uniqueNames; row heights from splitter ratios | done (structural parity vs upstream `editing.json`; load unverified without a Kdenlive install) |
 | Context menus per panel | existing KXMLGUI `ContextMenu` nodes preserved through merges (tested) | partial (preserved, not authored) |
 | Theme dark/light/black | `premiere_dark` + `premiere_light` + `premiere_black` overlays (Premiere brightness range) | done |
 | Atomic saves, auto-save versions, crash recovery | atomic writes + timestamped backups + rollback | done |

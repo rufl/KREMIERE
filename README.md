@@ -76,14 +76,14 @@ already provides those):
 | Menus | Premiere menu order merged into KXMLGUI | done |
 | Keyboard | Premiere keys remapped where actions exist | done |
 | Tools | V/C/H/Z, Q/W ripple, E extend, Ctrl+K add-edit | done (gated) |
-| Workspaces | Assembly/Editing/Effects/Color/Audio/Text geometry + splitters | done |
+| Workspaces | Assembly/Editing/Effects/Color/Audio/Text geometry + splitters; real Kdenlive dock layouts (`*_kddock.json`, Manage Layouts format) | done |
 | Monitors | playback/paused resolution, safe margins, guides, loop | done (options) |
 | Theme | dark + light + black functional palette overlays | done |
 | Atomic saves / recovery | atomic writes + timestamped backups | done |
 
 Hard limits (recorded per-layout in `unmapped_panels`): no Lumetri-equivalent
-color panel or scopes dock, no Essential Graphics equivalent, no text-based
-editing. Source/Program map to Kdenlive's Clip/Project Monitor widgets.
+color panel, no Essential Graphics equivalent, no text-based editing.
+Source/Program map to Kdenlive's Clip/Project Monitor widgets.
 Layouts document the target geometry regardless, so mapping is explicit.
 
 This project is not affiliated with Adobe, KDE, or FilmCraft — see

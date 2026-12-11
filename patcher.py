@@ -17,7 +17,7 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-PATCHER_VERSION = "1.9.0"
+PATCHER_VERSION = "1.10.0"
 MARKER_ATTR = "kremiere_premiere"
 
 # Premiere Pro defaults -> Kdenlive action ids that already exist in a user's
@@ -395,7 +395,7 @@ BASE_MAPPING = {
     "audio_mixer": "Audio Mixer",
     "markers": "Timeline guides/markers (partial)",
     "text_transcript": "Subtitles dock (partial; no text-based editing)",
-    "scopes": "unmapped: Kdenlive has no waveform/vectorscope dock",
+    "scopes": "Waveform/Vectorscope/RGB Parade/Histogram widgets",
     "lumetri_color": "unmapped: use Effects/Composite (no color panel)",
     "essential_graphics": "unmapped: use Subtitles/Titles (partial)",
     "audio_clip_mixer": "Audio Parameters (partial)"
@@ -483,7 +483,7 @@ LAYOUTS = [
         "top_right": ["program_monitor"],
         "right": ["lumetri_color"],
         "bottom": ["project_bin", "timeline"]},
-        unmapped=("lumetri_color", "scopes"),
+        unmapped=("lumetri_color",),
         reference="Scopes left of Program Monitor; Lumetri panel right; bins+timeline below"),
     premiere_layout("premiere_audio", "Premiere Pro — Audio", {
         "top_left": ["audio_clip_mixer"],
@@ -502,6 +502,107 @@ LAYOUTS = [
                   "right_column_width_pct": 20},
         reference="Transcript panel left; Program Monitor top-right; timeline bottom"),
 ]
+
+# Real Kdenlive dock layouts (KDDockWidgets serialization v3, as written by
+# Kdenlive's Manage Layouts export; widget uniqueNames per KDE/kdenlive
+# data/layouts/editing.json). Rows: (tabbed dock widgets, width fraction).
+KDENLIVE_WIDGETS = ["clip_properties", "timeline", "project_bin", "library",
+    "subtitles", "textedit", "timeremap", "markers", "screengrab",
+    "audiospectrum", "clipmonitor", "projectmonitor", "notes_widget",
+    "media_browser", "onlineresources", "effect_stack", "effect_list",
+    "transition_list", "undo_history", "mixer", "vectorscope", "waveform",
+    "rgb_parade", "histogram"]
+REAL_LAYOUTS = {
+    "premiere_editing": {"top": [(["project_bin", "effect_stack", "undo_history"], .30),
+                                 (["clipmonitor"], .33), (["projectmonitor"], .22),
+                                 (["effect_list", "transition_list", "markers"], .15)],
+                         "bottom": [(["timeline"], 1.0)]},
+    "premiere_assembly": {"top": [(["project_bin", "media_browser"], .35),
+                                  (["clipmonitor"], .30), (["projectmonitor"], .35)],
+                          "bottom": [(["timeline"], 1.0)]},
+    "premiere_effects": {"top": [(["effect_stack", "clip_properties"], .35),
+                                 (["projectmonitor"], .35),
+                                 (["effect_list", "transition_list"], .30)],
+                         "bottom": [(["timeline"], 1.0)]},
+    "premiere_color": {"top": [(["waveform", "vectorscope", "rgb_parade", "histogram"], .25),
+                               (["projectmonitor"], .45),
+                               (["effect_stack", "clip_properties", "project_bin"], .30)],
+                       "bottom": [(["timeline"], 1.0)]},
+    "premiere_audio": {"top": [(["clip_properties", "effect_stack"], .30),
+                               (["projectmonitor"], .40), (["mixer"], .30)],
+                       "bottom": [(["timeline"], 1.0)]},
+    "premiere_text": {"top": [(["subtitles", "textedit"], .35),
+                              (["projectmonitor"], .40), (["project_bin"], .25)],
+                      "bottom": [(["timeline"], 1.0)]},
+}
+
+def _sizing(w, h, pct):
+    return {"geometry": {"height": h, "width": w, "x": 0, "y": 0},
+            "maxSizeHint": {"height": 524317, "width": 524327},
+            "minSize": {"height": 60, "width": 80},
+            "percentageWithinParent": pct}
+
+
+def build_kddock_layout(wid):
+    spec = REAL_LAYOUTS[wid]
+    data = next(d for d in LAYOUTS if d["id"] == wid)
+    top_pct = data["splitter"]["top_row_height_pct"] / 100.0
+    W, H = 1914, 1049
+    frames, visible = {}, []
+    next_id = [2000]
+
+    def row(frames_spec, y, h):
+        leaves, x = [], 0
+        for tabs, frac in frames_spec:
+            fid = str(next_id[0]); next_id[0] += 1
+            w = int(round(W * frac))
+            frames[fid] = {"currentTabIndex": 0, "dockWidgets": list(tabs),
+                           "geometry": {"height": h, "width": w, "x": x, "y": y},
+                           "id": fid, "isNull": False,
+                           "mainWindowUniqueName": "KdenliveKDDock",
+                           "objectName": tabs[0], "options": 0}
+            visible.extend(tabs)
+            leaves.append({"guestId": fid, "isContainer": False, "isVisible": True,
+                           "sizingInfo": _sizing(w, h, frac)})
+            x += w
+        return leaves
+
+    top_h = int(round(H * top_pct))
+    top = {"children": row(spec["top"], 0, top_h), "isContainer": True,
+           "isVisible": False, "orientation": 1,
+           "sizingInfo": _sizing(W, top_h, top_pct)}
+    bot_h = H - top_h
+    bot = {"children": row(spec["bottom"], top_h, bot_h), "isContainer": True,
+           "isVisible": False, "orientation": 1,
+           "sizingInfo": _sizing(W, bot_h, 1.0 - top_pct)}
+    vbox = {"children": [top, bot], "isContainer": True, "isVisible": False,
+            "orientation": 2, "sizingInfo": _sizing(W, H, 1.0)}
+    root = {"children": [vbox], "isContainer": True, "isVisible": False,
+            "orientation": 1, "sizingInfo": _sizing(W, H, 0.0)}
+    all_docks = [{"lastCloseReason": 0,
+                  "lastPosition": {"lastFloatingGeometry": {"height": 0, "width": 0, "x": 0, "y": 0},
+                                   "lastOverlayedGeometries": [],
+                                   "placeholders": [{"isFloatingWindow": False, "itemIndex": 0,
+                                                     "mainWindowUniqueName": "KdenliveKDDock"}],
+                                   "tabIndex": 0, "wasFloating": False},
+                  "uniqueName": n} for n in KDENLIVE_WIDGETS]
+    return {"kdenliveInfo": [{"layoutVersion": 1, "displayName": data["name"],
+                              "id": wid + "_kddock", "default": False, "vertical": False}],
+            "allDockWidgets": all_docks,
+            "closedDockWidgets": [n for n in KDENLIVE_WIDGETS if n not in visible],
+            "floatingWindows": [],
+            "mainWindows": [{"affinities": None,
+                             "geometry": {"height": 1119, "width": 1916, "x": 1, "y": 31},
+                             "isVisible": True,
+                             "multiSplitterLayout": {"frames": frames, "layout": root},
+                             "normalGeometry": {"height": 0, "width": 0, "x": 0, "y": 0},
+                             "options": 0, "screenIndex": 0,
+                             "screenSize": {"height": 1200, "width": 1920},
+                             "uniqueName": "KdenliveKDDock", "windowState": 0}],
+            "screenInfo": [{"devicePixelRatio": 1.0,
+                            "geometry": {"height": 1200, "width": 1920, "x": 0, "y": 0},
+                            "index": 0, "name": ""}],
+            "serializationVersion": 3}
 
 
 THEME_PALETTES = {
@@ -541,6 +642,14 @@ def patch_layouts_and_theme(cfg, created):
     for data in LAYOUTS:
         p = layouts / f"{data['id']}.json"
         payload = json.dumps(data, indent=2) + "\n"
+        if p.is_file() and p.read_text(encoding="utf-8") == payload:
+            continue
+        if not p.exists():
+            created.append(p)
+        write_text_atomic(p, payload); changed += 1
+    for wid in REAL_LAYOUTS:
+        p = layouts / f"{wid}_kddock.json"
+        payload = json.dumps(build_kddock_layout(wid), indent=1) + "\n"
         if p.is_file() and p.read_text(encoding="utf-8") == payload:
             continue
         if not p.exists():
@@ -661,6 +770,17 @@ def verify(cfg_override=None, kxmlgui_override=None, as_json=False):
     check("light theme valid XML", light.is_file() and _parse_ok_xml(light) is not None)
     black = cfg / "themes" / "premiere_black.kxmltheme"
     check("black theme valid XML", black.is_file() and _parse_ok_xml(black) is not None)
+
+    for wid in REAL_LAYOUTS:
+        p = cfg / "layouts" / f"{wid}_kddock.json"
+        ok = False
+        if p.is_file():
+            try:
+                d = json.loads(p.read_text(encoding="utf-8"))
+                ok = d["kdenliveInfo"][0]["id"] == wid + "_kddock" and "timeline" in str(d["mainWindows"][0]["multiSplitterLayout"]["frames"])
+            except Exception:
+                ok = False
+        check(f"real Kdenlive layout {wid}_kddock.json", ok)
 
     ref = cfg / "premiere_shortcuts.json"
     ok = ref.is_file()
@@ -786,7 +906,8 @@ def parity(cfg_override=None, kxmlgui_override=None, min_score=0.0, as_json=Fals
     miss = [a for a, s in PREMIERE_SHORTCUTS.items() if got.get(a) != s]
     area("shortcuts", len(PREMIERE_SHORTCUTS) - len(miss), len(PREMIERE_SHORTCUTS), miss)
     miss = [d["id"] for d in LAYOUTS if not (cfg / "layouts" / f"{d['id']}.json").is_file()]
-    area("workspaces", len(LAYOUTS) - len(miss), len(LAYOUTS), miss)
+    miss += [w + "_kddock" for w in REAL_LAYOUTS if not (cfg / "layouts" / f"{w}_kddock.json").is_file()]
+    area("workspaces", len(LAYOUTS) + len(REAL_LAYOUTS) - len(miss), len(LAYOUTS) + len(REAL_LAYOUTS), miss)
     tnames = ["premiere.kxmltheme", "premiere_light.kxmltheme", "premiere_black.kxmltheme"]
     miss = [t for t in tnames if not (cfg / "themes" / t).is_file()]
     area("themes", len(tnames) - len(miss), len(tnames), miss)

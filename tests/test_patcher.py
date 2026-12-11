@@ -267,5 +267,20 @@ class CycleTest(unittest.TestCase):
         window = [c for c in style.find("palette").findall("color") if c.get("name") == "window"][0]
         self.assertEqual(window.text, "#141414")
 
+    def test_real_kddock_layouts_loadable_shape(self):
+        self.assertEqual(self.run_apply(), 0)
+        for wid in patcher.REAL_LAYOUTS:
+            p = self.cfg / "layouts" / f"{wid}_kddock.json"
+            self.assertTrue(p.is_file(), wid)
+            d = json.loads(p.read_text(encoding="utf-8"))
+            self.assertEqual(d["serializationVersion"], 3)
+            self.assertEqual(d["kdenliveInfo"][0]["id"], wid + "_kddock")
+            frames = d["mainWindows"][0]["multiSplitterLayout"]["frames"]
+            tabs = [t for v in frames.values() for t in v["dockWidgets"]]
+            self.assertIn("timeline", tabs)
+            self.assertEqual(len(tabs), len(set(tabs)), wid)
+            self.assertFalse(set(tabs) & set(d["closedDockWidgets"]), wid)
+            self.assertEqual(set(tabs) | set(d["closedDockWidgets"]), set(patcher.KDENLIVE_WIDGETS), wid)
+
 if __name__ == "__main__":
     unittest.main()
