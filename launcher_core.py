@@ -148,7 +148,8 @@ def detect_installations(preferred=None):
 
 def quiet_run(args, **kwargs):
     flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
-    return subprocess.run(args, capture_output=True, text=True, timeout=8,
+    from processes import run_external
+    return run_external(args, capture_output=True, text=True, timeout=8,
                           creationflags=flags, **kwargs)
 
 

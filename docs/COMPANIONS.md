@@ -95,3 +95,8 @@ transcription tools; no automatic timeline conversion or model runner is claimed
 No companion code or binaries are redistributed. Glaxnimate, Inkscape, Audacity,
 Gyroflow, Natron and Subtitle Edit retain their own licenses. Follow each upstream
 project's license when obtaining or redistributing it independently.
+
+Frozen launches restore host library search paths before starting Kdenlive or a
+companion (and then restore the launcher's own Windows DLL context). This follows
+[PyInstaller's external-program guidance](https://pyinstaller.org/en/stable/common-issues-and-pitfalls.html#launching-external-programs-from-the-frozen-application)
+to avoid leaking bundled Tk/Python libraries into unrelated Qt/media programs.

@@ -205,7 +205,8 @@ def show_hub(root, state_dir, media=None):
             if found[key]:
                 def launch(tool=key, exe=found[key]):
                     try:
-                        subprocess.Popen(tool_command(tool, exe, selected.get() or None), close_fds=True)
+                        from processes import spawn_external
+                        spawn_external(tool_command(tool, exe, selected.get() or None), close_fds=True)
                     except (OSError, ValueError) as exc:
                         messagebox.showerror("Companion", str(exc), parent=root)
                 ttk.Button(row, text="Open tool", command=launch).pack(side="right")

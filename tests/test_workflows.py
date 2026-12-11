@@ -79,3 +79,27 @@ class WorkflowTest(unittest.TestCase):
         install_desktop([str(self.exe)],self.root/'share')
         self.assertEqual(path.with_suffix('.desktop.previous').read_text(encoding='utf-8'),text)
         with self.assertRaises(ValueError): desktop_entry(['bad\npath'])
+
+
+class FrozenEnvironmentTest(unittest.TestCase):
+    def test_frozen_child_restores_host_libraries_and_removes_bundle_path(self):
+        import os, processes
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            source={"LD_LIBRARY_PATH":str(root), "LD_LIBRARY_PATH_ORIG":"host-libraries", "PATH":str(root/"bin")+os.pathsep+str(root.parent/"system-bin")}
+            with patch.object(processes.sys,"frozen",True,create=True), patch.object(processes.sys,"_MEIPASS",str(root),create=True):
+                cleaned=processes.clean_environment(source)
+            self.assertEqual(cleaned["LD_LIBRARY_PATH"],"host-libraries")
+            self.assertEqual(cleaned["PATH"],str(root.parent/"system-bin"))
+            self.assertEqual(source["LD_LIBRARY_PATH"],str(root))
+
+    def test_frozen_child_unsets_loader_path_when_no_original_exists(self):
+        import processes
+        with patch.object(processes.sys,"frozen",True,create=True):
+            self.assertNotIn("LD_LIBRARY_PATH",processes.clean_environment({"LD_LIBRARY_PATH":"bundle"}))
+
+    def test_source_mode_keeps_user_environment(self):
+        import processes
+        source={"LD_LIBRARY_PATH":"custom", "PATH":"custom-path"}
+        with patch.object(processes.sys,"frozen",False,create=True):
+            self.assertEqual(processes.clean_environment(source),source)

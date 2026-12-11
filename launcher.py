@@ -318,7 +318,8 @@ class LauncherApp:
             messagebox.showerror("Kdenlive", "Detect or select Kdenlive first.", parent=self.root); return
         if self.service.installation_changed(exe):
             messagebox.showwarning("Installation changed", "Kdenlive changed since this profile was patched. Unpatch or back up & patch again before launching it.", parent=self.root); return
-        subprocess.Popen([str(exe)], close_fds=True)
+        from processes import spawn_external
+        spawn_external([str(exe)], close_fds=True)
         self.status.set("Opened Kdenlive.")
 
     def updates(self):
