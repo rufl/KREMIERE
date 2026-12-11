@@ -252,6 +252,10 @@ def show_hub(root, state_dir, media=None):
         from media_review import show_media_review
         show_media_review(root, selected.get() or None)
     ttk.Button(frame, text="Media QC and range search", command=media_review).pack(anchor="w", pady=2)
+    def dialogue_duck():
+        from audio_duck import show_audio_duck
+        show_audio_duck(root, selected.get() or None)
+    ttk.Button(frame, text="Dialogue ducking (music WAV)", command=dialogue_duck).pack(anchor="w", pady=2)
     controls={}
     ttk.Separator(frame).pack(fill="x", pady=14)
     ttk.Label(frame, text="Creative Look → .cube LUT", font=("TkDefaultFont", 14)).pack(anchor="w")

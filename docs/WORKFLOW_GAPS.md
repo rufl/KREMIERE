@@ -29,7 +29,7 @@ native bridge, and Flatpak external-app dispatch is not certified.
 | Interview / transcript assembly | Native Speech Editor in Captions and Graphics workspace | Configured Whisper/Vosk; use native source-transcript controls | Existing assembled sequences are not automatically ripple-edited from text |
 | Automatic first-pass cuts | Hub action: Auto-Editor CLI (editable project); built-in Hub FFmpeg silence trim (rendered copy, no extra install) | `--export kdenlive` to a separate project, with log and job parameters | Loudness/silence-based, not semantic editing; actual installed CLI/Kdenlive acceptance pending |
 | Captions and correction | Native subtitle tracks and speech recognition; Hub transcribe panel (user whisper.cpp binary + model) for SRT files, clickable preview, range renders | Subtitle Edit, SRT/ASS/VTT | Caption text is not an edit-decision list; panel needs a user-installed whisper-cli and model |
-| Audio restoration and loudness | Native audio effects and mixer; Hub FFmpeg tools measure/normalize loudness to LUFS presets and render afftdn-denoised/dehummed WAV copies | Audacity, a separate WAV output | No shared track automation, ducking against dialogue, or automatic source/timeline replacement; RNNoise (arnndn) model path still deferred |
+| Audio restoration and loudness | Native audio effects and mixer; Hub FFmpeg tools measure/normalize loudness, render denoised/dehummed WAV copies and duck a separate music stem against dialogue | Audacity, a separate WAV output | No shared track automation or automatic source/timeline replacement; RNNoise (arnndn) model path still deferred |
 | Stabilization | Native stabilization where suitable | Gyroflow, new video render with compatible motion data/profile | Metadata dependent; inspect crop, timing and sync |
 | Advanced compositing | Native effects/compositions | Natron Read nodes, .ntp projects, new render or image sequence | Heavier optional app; no shared live effect graph |
 | Smooth playback / difficult media | Native proxies, preview rendering and edit-friendly transcodes | External FFmpeg only for a specific unsupported conversion | Do not add a second media pipeline merely to duplicate native functions |
@@ -147,10 +147,17 @@ apps, nothing downloaded or bundled):
 - **B-roll suggestions** (`broll.py`, v1.18.0): scene-cut windows plus SRT
   segments matching user keywords, listed for preview/range render. No
   automatic timeline placement (that needs native timeline APIs).
+
+## Work on the feature branch after v1.18.0
+
 - **Media review** (`media_review.py`): source-based FFmpeg QC for black/frozen
   frames, silence and loudness. Matching SRT text and QC events form a
   searchable timecoded review list with preview and a new JSON report.
   This does not inspect unsaved timeline state or silently change clips.
+- **Dialogue ducking** (`audio_duck.py`): FFmpeg sidechain compression renders
+  a new music-only WAV from separate dialogue and music stems aligned at
+  time zero. Threshold, ratio, attack and release are adjustable in the Hub.
+  It does not create live track-volume keyframes or follow timeline edits.
 
 ## Candidate small CLIs — assessed, not yet onboard
 
@@ -169,9 +176,10 @@ tools above need no new installs. Still missing, smallest viable bridge first:
   Deferred: model acceptance on real speech.
 - **Optical-flow slow motion** — ffmpeg `minterpolate` exists; render cost and
   artifacts on real footage unverified.
-- **Auto-ducking / Remix** — need dialogue/music routing and beat detection;
-  the filename handoff exposes neither timeline tracks nor a beat grid
-  (aubio is the small-CLI candidate for beats).
+- **Auto-ducking / Remix** — source-stem ducking is available in the Hub;
+  automatic timeline keyframes still need dialogue/music track routing.
+  Music Remix still needs beat and structure detection (aubio is a
+  small-CLI candidate for beats).
 - **Tracked Auto Reframe** — static center/cropdetect reframe shipped in
   v1.17.0; motion-tracked reframing is not available from ffmpeg filters alone.
 - **AI upscale** — realesrgan-ncnn single binary + models; heavyweight,

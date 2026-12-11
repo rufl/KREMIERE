@@ -76,6 +76,9 @@ provided in this release.
   loudness, with searchable ranges from a matching SRT, previews, and a
   timecoded JSON report. It reads source media without changing the open
   Kdenlive timeline.
+- **Dialogue ducking:** select music and dialogue stems aligned from time
+  zero; FFmpeg renders a new music-only WAV with sidechain compression.
+  Import the result explicitly. The Hub does not read timeline tracks.
 - **Small creative LUT builder:** export an original `.cube` look from exposure,
   contrast, saturation and warm-tint controls; apply it with native Apply LUT.
   It is a display-referred creative transform, not log/HDR color management.
@@ -106,7 +109,7 @@ back when a tool has no native round-trip format.
 | Markers and sync | Scene cuts as timeline guides in a project copy; multicam delays applied as source slips in a project copy (CSV/JSON reports retained) | Copy-project only; verify sync in Kdenlive before use |
 | Source / Program | Kdenlive Clip / Project Monitor | Independent native widgets and behavior |
 | Menu/theme overlays | Original configuration/reference files; KDE color scheme verified live in Kdenlive 26.08.3 | Custom-painted surfaces (timeline ruler/playhead, monitor overlays) are not recolorable via config |
-| Release validation | 130 unit tests and native frozen smoke checks on both OSes | Not a side-by-side Premiere test or a certification of native Kdenlive integration |
+| Release validation | 137 unit tests on this branch; native frozen smoke checks on both OSes for v1.18.0 | Not a side-by-side Premiere test or a certification of native Kdenlive integration |
 
 See the [capability map and prioritized integration work](docs/WORKFLOW_GAPS.md) for
 color, graphics, transcript editing, audio, stabilization and interchange.
