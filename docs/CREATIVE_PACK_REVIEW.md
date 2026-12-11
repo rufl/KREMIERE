@@ -23,17 +23,20 @@ it keeps custom actions/editor choices, previews its scope and retains a baselin
 - Optional companion path setup and a shared-style Workflow Hub, reachable from
   supported native video Edit Clip in packaged builds.
 - A small original creative LUT exporter using native Apply LUT as interchange.
-- Speech Editor first in Text, correcting the older blanket claim of no text-based
+- Speech Editor first in Captions and Graphics, correcting the older blanket claim of no text-based
   editing. The source-transcript/timeline distinction remains explicit.
 - Native/AppImage Linux detection, settings-only Linux default and a user-local
   desktop entry, alongside Windows portable executables.
 - Reproducible native build recipes, frozen GUI/Hub/CLI/rollback smoke checks,
   platform-labeled archives, source provenance and SHA-256 checksums.
+- Original dark skin (KDE scheme "Kremiere Dark", per-type clip colors, monitor
+  surround) and workspace layouts re-verified against recent Adobe screenshots
+  (see the verification table in REFINEMENTS.md).
 
 ## Still open
 
 Real Kdenlive/companion dispatch and rendering tests; broader DPI/accessibility
-checks; a supported real color-scheme selector; an optional public-license icon
-theme with per-action coverage; and deeper timeline behavior work upstream.
+checks; an optional public-license icon theme with per-action coverage; and
+deeper timeline behavior work upstream.
 A dedicated proprietary-style splash or copied product tile does not resolve
 these gaps and is not included.

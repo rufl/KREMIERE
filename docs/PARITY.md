@@ -1,4 +1,4 @@
-> Current v1.14.1 capability review: [WORKFLOW_GAPS.md](WORKFLOW_GAPS.md).
+> Current v1.15 capability review: [WORKFLOW_GAPS.md](WORKFLOW_GAPS.md).
 > The FilmCraft table below records historical targets, not measured runtime parity.
 > Native Speech Editor, Glaxnimate and OTIO cover substantial parts of older gaps.
 
@@ -19,11 +19,11 @@ engine/codec/plugin work outside a config patcher.
 
 | FilmCraft aim (per its docs) | KREMIERE translation | Status |
 |---|---|---|
-| Same panels/workspaces, hands know where things are | 6 workspaces (Assembly/Editing/Effects/Color/Audio/Text) with panel geometry + splitter ratios | done |
-| Editing workspace: Project+Effect Controls TL, Source/Program monitors, timeline bottom | `premiere_editing` documented layout + real `premiere_editing_kddock.json` (Kdenlive Manage Layouts format, serialization v3) | done (geometry), partial (verify dock load in your Kdenlive) |
-| 17 Premiere workspaces; FilmCraft ships 11 | 6 mapped above; legacy Essentials/Metalogging/Prelude/Starter have no modern/Kdenlive equivalent | partial (documented, unmapped) |
+| Same panels/workspaces, hands know where things are | 6 workspaces (Assembly/Editing/Effects/Color/Audio/Captions and Graphics) with panel geometry + splitter ratios | done |
+| Editing workspace: Project+Effect Controls TL, Source/Program monitors, timeline bottom | `premiere_editing` documented layout + real `premiere_editing_kddock.json` (Kdenlive Manage Layouts format, serialization v3) | done (geometry; live-launched on Windows 26.08.3) |
+| Current Premiere workspace list (16 defaults incl. Essentials, Vertical, Learning, Captions and Graphics) | 6 mapped above; Essentials single-screen default approximated by Editing; Starter/Vertical/Learning have no Kdenlive dock equivalent | partial (documented, unmapped) |
 | Menu parity ~92% of 366 items | Premiere menu order merged into KXMLGUI; core actions per menu | partial (Kdenlive action set bounds it) |
-| Keyboard preset (143 commands) | 76 gated remaps incl. Q/W/E, J/K/L, nudge/slip, `]`/`[` gain, workspace keys | partial (only existing actions remapped) |
+| Keyboard preset (143 commands) | 104-entry reference keymap; 27 gated native remaps incl. Q/W/E, J/K/L, nudge/slip, `]`/`[` gain, workspace keys (conflicts with stored bindings skipped) | partial (only existing actions remapped) |
 | All trim tools + Trim/Slip monitors | shortcuts + tools reference; Kdenlive trim UI is native | partial/native |
 | Monitor view options (resolutions, safe margins, guides, loop, magnification) | `monitor_options` in every layout JSON | done (as documented targets) |
 | Exact time formats (timecode / frames / audio samples) | `timecode_options` in every layout JSON | done (options) |
@@ -35,9 +35,9 @@ engine/codec/plugin work outside a config patcher.
 | Transform handles on Program monitor (their #639 gap) | Kdenlive Composite/Transform effects via Effect Stack | native/partial |
 | Program monitor Button Editor (#431), middle-mouse pan (#579) | `monitor_options.button_editor`, `timeline_options.middle_mouse_pan` flags | done (options) |
 | Docking rearrangement, floating/multi-monitor (#493/#466) | Qt docking is native; layouts document target geometry | native |
-| Real saved dock layouts (Kdenlive 26.08 Manage Layouts export/import) | `*_kddock.json` for all 6 workspaces: KDDockWidgets v3 tree, frames↔guestId bijection, tabs+closed = all 24 widget uniqueNames; row heights from splitter ratios | done (structural parity vs upstream `editing.json`; load unverified without a Kdenlive install) |
+| Real saved dock layouts (Kdenlive 26.08 Manage Layouts export/import) | `*_kddock.json` for all 6 workspaces: KDDockWidgets v3 tree, frames↔guestId bijection, tabs+closed = all 24 widget uniqueNames; row heights from splitter ratios | done (structural parity vs upstream `editing.json`; live-launched on Windows 26.08.3, other sizes/OS pending) |
 | Context menus per panel | existing KXMLGUI `ContextMenu` nodes preserved through merges (tested) | partial (preserved, not authored) |
-| Theme dark/light/black | `premiere_dark` + `premiere_light` + `premiere_black` overlays (Premiere brightness range) | done |
+| Theme dark/light/black | Original KDE scheme "Kremiere Dark" (live-verified) + `premiere_light`/`premiere_black` Qt palette overlays, one shared token set | done (dark live; light/black palette files) |
 | Atomic saves, auto-save versions, crash recovery | atomic writes + timestamped backups + rollback | done |
 | Measured parity tool in CI (their G7) + agent surface | `kremiere parity [--min N] [--json]` scores menus/shortcuts/workspaces/themes on the installed config; CLI `--json` for scripts/agents | partial |
 | Agent surface: CLI/control channel/MCP, 650+ commands | config-layer CLI only (no engine commands to expose) | partial |

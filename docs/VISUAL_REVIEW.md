@@ -100,3 +100,21 @@ All generated geometry and patcher changes are original Kremiere work.
 Standalone executable rebuilt with Python 3.13/PyInstaller. Frozen v1.12 smoke:
 1366x768 apply, full-height rail, repeated-apply idempotence, JSON verify 17/17,
 and exact-content rollback passed on a disposable config.
+
+## Addendum — 2026-12-11: recent Adobe screenshots supersede the classic target
+
+Adobe's current captures (helpx.adobe.com: Premiere 27 Color Mode, Audio
+workspace with Essential Sound, the Edit Workspaces list, and the default
+workspace) superseded the classic Lumetri Color target above: Color now
+maximizes the Program monitor with a full-height right controls rail (Effect
+Stack plus scopes tabs), Audio was restructured to
+Project/mixer-column/Program/right-rail, and the Text workspace was renamed
+Captions and Graphics. See the verification table in REFINEMENTS.md. The
+classic-image findings above remain the historical record for Editing geometry.
+
+Subsequent live launches on Kdenlive 26.08.3 (Windows, real profile) verified
+the generated Editing layout loading with the dark skin: plain workspace tabs
+(Editing/Assembly/Effects/Color/Audio), measured `#1d1d1d` panel and `#202020`
+header surfaces, and clean-exit persistence. Remaining visual acceptance:
+populated-timeline clip colors, other screen sizes/DPI, and Linux. Unit test
+count at time of writing: 91.

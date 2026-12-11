@@ -1,7 +1,9 @@
-> v1.14 adds workspace selection, Preview changes, companion setup and the
-> packaged Workflow Hub. Linux defaults to mandatory settings-only backup and
-> supports a user-local desktop entry. See the current README and COMPANIONS.md;
-> the v1.13 details below remain the baseline behavior unless superseded.
+> v1.15 adds the original "Kremiere Dark" KDE color scheme, per-type timeline
+> clip colors and screenshot-verified workspace layouts. v1.14 added workspace
+> selection, Preview changes, companion setup and the packaged Workflow Hub.
+> Linux defaults to mandatory settings-only backup and supports a user-local
+> desktop entry. See the current README and COMPANIONS.md; the v1.13 details
+> below remain the baseline behavior unless superseded.
 
 # Kremiere Launcher — v1.13.0
 
@@ -28,8 +30,9 @@ installation needs Tcl/Tk. The CLI remains available as `dist/kremiere.exe`.
    named for Kdenlive with a `share/` directory, and sufficient free space. For
    other packages, deselect full copy to retain the mandatory settings backup.
 5. Click **Open Kdenlive**. The launcher writes the source-verified startup
-   layout setting to request Kremiere Editing and puts its workspaces first in
-   the native layout order. Live layout loading still needs confirmation.
+   layout setting to request the selected workspace and puts its workspaces
+   first in the native layout order. Layout loading and the dark skin were
+   live-verified on Windows Kdenlive 26.08.3.
 6. Close Kdenlive and click **Unpatch / restore settings** to restore the baseline.
 
 An existing CLI patch is not silently adopted: use that patcher's `rollback`
@@ -84,8 +87,8 @@ Paths follow the [Kdenlive manual](https://docs.kdenlive.org/en/getting_started/
 Native startup layout activation uses `[unmanaged] kdockLayout` and `layoutsOrder`,
 verified against [26.08.3 settings](https://github.com/KDE/kdenlive/blob/v26.08.3/src/kdenlivesettings.kcfg)
 and the [startup reader](https://github.com/KDE/kdenlive/blob/v26.08.3/src/core.cpp).
-The launcher still inherits the existing patcher's KXMLGUI/menu and theme limits:
-file generation does not prove that every menu/theme override is consumed.
+A later live check confirmed the KDE color scheme is consumed (see
+[APPEARANCE.md](APPEARANCE.md)); menu XML uses Kdenlive's native `<MenuBar>` form.
 
 ## Update notices
 
@@ -138,17 +141,19 @@ The GUI diagnostic initializes a withdrawn window and reports font/license
 availability without detecting, patching or launching Kdenlive. Supply `--output`
 for the windowed executable, which has no console.
 
-57 tests pass, including fake-installation backup, exact unpatch, reapply,
+91 tests pass, including fake-installation backup, exact unpatch, reapply,
 write-failure recovery, running-process refusal, installation changes, backup
 corruption, profile isolation, metadata preservation, official-feed parsing,
 404 source fallback, network errors, font integrity and GUI initialization.
 The real feeds were checked: Kdenlive 26.08.3 and published Kremiere source 1.10.0
 on 2026-12-11. These are dated observations, not hardcoded release numbers.
 
-No real Kdenlive installation is present on the development machine. End-to-end
-native rendering/activation, real installation copying and upgrade testing remain
-acceptance work on an installed supported version. The UI initialized successfully;
-the native screenshot helpers were unavailable, so no visual screenshot QA is claimed.
+A real Kdenlive 26.08.3 installation is present on the Windows development
+machine: live launches verified layout loading, the KDE color scheme and
+plain workspace tabs, with clean-exit settings persistence. Still open:
+populated-timeline clip-color capture, other screen sizes/DPI, Linux live
+acceptance, and end-to-end native rendering/companion dispatch. Live
+screenshots are kept outside the repository.
 
 Packaged validation (v1.13): standalone GUI diagnostic initialized Source Sans 3
 and found its license; frozen status/update checks passed against live official

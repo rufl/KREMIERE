@@ -7,7 +7,7 @@ no Adobe branding or proprietary application resources are included.
 
 **[Download Windows and Linux releases](https://github.com/rufl/KREMIERE/releases)** ·
 [Launcher guide](docs/LAUNCHER.md) · [Companion workflows](docs/COMPANIONS.md) ·
-[Remaining gaps and mitigations](docs/WORKFLOW_GAPS.md) ? [History and credits](docs/HISTORY.md)
+[Remaining gaps and mitigations](docs/WORKFLOW_GAPS.md) · [History and credits](docs/HISTORY.md)
 
 ## Start editing
 
@@ -42,9 +42,10 @@ provided in this release.
 
 ## Included
 
-- **Six workspaces:** Editing, Assembly, Effects, classic Color, Audio and Text.
-  Editing groups Source/Effect Controls together, keeps Program beside them and
-  puts bins/timeline/mixer below. Color has a full-height control rail.
+- **Six workspaces:** Editing, Assembly, Effects, Color, Audio and Captions
+  and Graphics. Editing groups Source/Effect Controls/Scopes together, keeps
+  Program beside them and puts bins/timeline/mixer below. Color maximizes the
+  Program monitor with a full-height controls rail.
 - **Real settings handling:** settings file and layout/data paths are separate.
   The selected workspace is requested through Kdenlive's native startup setting.
 - **Reversible patching:** exact settings snapshots, optional installation copy,
@@ -60,12 +61,15 @@ provided in this release.
 - **Small creative LUT builder:** export an original `.cube` look from exposure,
   contrast, saturation and warm-tint controls; apply it with native Apply LUT.
   It is a display-referred creative transform, not log/HDR color management.
-- **Native transcript workflow:** Text opens Speech Editor first. Kdenlive can
-  build source ranges from a transcript after configuring Whisper/Vosk models.
+- **Native transcript workflow:** Captions and Graphics opens Speech Editor
+  first. Kdenlive can build source ranges from a transcript after configuring
+  Whisper/Vosk models.
 - **Update notices:** official KDE/GitHub checks on startup, manually and every
   24 hours while open; changed Kdenlive executables are detected too.
-- **Licensed appearance:** Source Sans 3 in the Windows launcher; optional native
-  Breeze icons in Kdenlive. No proprietary Adobe Clean or extracted icons.
+- **Licensed appearance:** Source Sans 3 in the Windows launcher; optional
+  native Breeze icons and an original dark skin ("Kremiere Dark" KDE color
+  scheme, timeline clip colors, monitor surround) in Kdenlive. No proprietary
+  Adobe Clean or extracted icons.
 
 No companion applications or speech models are silently installed. External
 workflows open source media, not timeline state. Save a new output and import it
@@ -75,14 +79,14 @@ back when a tool has no native round-trip format.
 
 | Area | Available | Boundary |
 |---|---|---|
-| Workspace positions | Generated KDDockWidgets layouts and startup setting | Native minimum sizes/DPI can change the result; real installed-app validation remains open |
+| Workspace positions | Generated KDDockWidgets layouts and startup setting, live-launched on Kdenlive 26.08.3 (Windows) | Native minimum sizes/DPI and multi-size behavior can still change the result |
 | Color | Native effects/scopes, Apply LUT, bundled LUT builder, optional Natron | No Lumetri panel replica or automatic HDR/log pipeline |
 | Titles/motion | Native titles, editable SVG generator/Inkscape, Glaxnimate `.rawr` integration | No `.mogrt`, Essential Graphics or Dynamic Link compatibility |
 | Text editing | Native Speech Editor inserts selected source-transcript ranges | Models must be configured; not sequence-wide text deletion |
 | Rough cuts | Optional Auto-Editor CLI exports a new `.kdenlive` project | Whole-source loudness cuts; installed CLI/project acceptance still pending |
 | Source / Program | Kdenlive Clip / Project Monitor | Independent native widgets and behavior |
-| Menu/theme overlays | Original configuration/reference files | File presence does not prove runtime menu/theme activation |
-| Release validation | Unit/GUI tests and native frozen smoke checks on both OSes | Not a side-by-side Premiere test or a certification of native Kdenlive integration |
+| Menu/theme overlays | Original configuration/reference files; KDE color scheme verified live in Kdenlive 26.08.3 | Custom-painted surfaces (timeline ruler/playhead, monitor overlays) are not recolorable via config |
+| Release validation | 91 unit tests and native frozen smoke checks on both OSes | Not a side-by-side Premiere test or a certification of native Kdenlive integration |
 
 See the [capability map and prioritized integration work](docs/WORKFLOW_GAPS.md) for
 color, graphics, transcript editing, audio, stabilization and interchange.

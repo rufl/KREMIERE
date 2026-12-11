@@ -1,6 +1,6 @@
 # Roadmap and completion
 
-Updated 2026-12-11 for v1.14.1. Completion here describes delivered work, not a
+Updated 2026-12-11 for v1.15.0. Completion here describes delivered work, not a
 percentage of Premiere fidelity. Historical config-file counts are not a measure
 of working UI features.
 
@@ -10,7 +10,7 @@ flowchart TB
     B --> C[Native companion hooks and packaged Workflow Hub]
     C --> D[Windows and Linux native builds]
     D --> E[Task recipes, SVG titles and editable rough-cut export]
-    E --> F[Installed Kdenlive and companion acceptance]
+    E --> F[Installed acceptance: Windows live launch done, companions pending]
     F --> G[Durable jobs, output return and native workflow refinements]
     G --> H[Native API work for synchronized color and sequence text editing]
     classDef done fill:#1f6f43,color:#fff,stroke:none
@@ -22,13 +22,15 @@ flowchart TB
 | Work | State | Evidence / remaining work |
 |---|---|---|
 | Reversible settings patching and installation detection | Delivered | Unit/transaction recovery tests; real upgrade/install acceptance remains useful |
-| Workspace geometry and native action remaps | Delivered, runtime acceptance pending | Source-grounded KDDockWidgets geometry; reference specs are not proof of runtime behavior |
+| Workspace geometry and native action remaps | Delivered; Windows live acceptance done | Source-grounded KDDockWidgets geometry, live-launched on Kdenlive 26.08.3; DPI/populated-timeline acceptance pending |
 | Launcher font and native Breeze preference | Delivered | Licensed Source Sans 3; optional independent icon pack still pending |
 | Windows/Linux native distribution | Delivered in v1.14.0 preview | Both OS build/frozen smoke checks; live Kdenlive dispatch not certified |
 | Native companion hooks and creative LUT builder | Delivered in v1.14.0 preview | Backed-up Default Apps settings; small display-referred transform |
 | Task recipes and original SVG title builder | Implemented in v1.14.1 | GUI initialization and escaped/validated output tests; native SVG reload acceptance pending |
 | Editable Auto-Editor handoff | Implemented in v1.14.1 | Explicit command/output/log contract tested with test doubles; live export/load acceptance pending |
-| Installed Kdenlive validation | Pending, first priority | Video Edit Clip, actual dock positions/DPI, SVG reload, .rawr background and rough-cut project loading on Windows/Linux |
+| Dark skin: original KDE scheme, clip colors, monitor surround | Delivered in v1.15, live-verified | Windows live launch on Kdenlive 26.08.3, measured panel/header tokens; custom-painted timeline/monitor surfaces are outside config reach |
+| Screenshot-verified workspace geometry | Delivered in v1.15 | Layouts checked against recent Adobe workspace, Color Mode and Audio screenshots; Text workspace renamed Captions and Graphics |
+| Installed Kdenlive validation | Partially delivered (Windows) | Done: live launch, skin + plain workspace tabs, clean-exit settings persistence. Remaining first priority: populated-timeline clip-color capture, 1366x768/4K-DPI layouts, Linux live run, and companion dispatch (Video Edit Clip, SVG reload, .rawr background, rough-cut project loading) |
 | Durable job/output return | Planned | Track cancellation/completion and explicit import; preserve timing/channel metadata |
 | Unified color controls | Native engineering needed | Validate native effect presets first; live dock needs parameter/keyframe API access |
 | Sequence-wide transcript editing | Native engineering needed | Word/source/sequence timing, ripple edits, linked audio and undo; source-transcript editing already exists |
@@ -39,7 +41,7 @@ flowchart TB
 
 Color and motion-design needs can be partially covered by native effects, LUTCalc,
 Glaxnimate, Inkscape and original SVG titles. They are no longer treated as
-unapproachable ?n/a? rows. Kdenlive already supplies source-transcript editing,
+unapproachable "not applicable" rows. Kdenlive already supplies source-transcript editing,
 subtitles and OpenTimelineIO interchange. Clip/Project Monitor are already two
 separate native viewers; another external player does not improve synchronization.
 

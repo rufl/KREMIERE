@@ -1,6 +1,6 @@
 # Bridging the remaining editing gaps
 
-Reviewed 2026-12-11. Kremiere v1.14.1 source refinements. Companion applications
+Reviewed 2026-12-11. Kremiere v1.15.0 refinements. Companion applications
 remain optional and separately installed. This is a practical capability map,
 not a claim of Premiere compatibility or a measured fidelity percentage.
 
@@ -114,6 +114,6 @@ solving sequence-wide text editing, so no runner is claimed here.
    manifest can expose text/color/duration. Implement it with original templates;
    avoid claiming .mogrt/After Effects expression compatibility.
 
-These are engineering requirements, not closed ?n/a? items. The config patcher
+These are engineering requirements, not closed "not applicable" items. The config patcher
 can organize and launch tools now; synchronized live panels and timeline mutation
 need a supported native API or narrowly scoped Kdenlive code changes.

@@ -236,7 +236,7 @@ credits; no code/assets were copied. See CREATIVE_PACK_REVIEW.md, COMPANIONS.md
 and RELEASE-v1.14.0.md for implementation, distribution and remaining limits.
 
 
-## v1.14.1 ? 2026-12-11 ? Practical gap mitigation
+## v1.14.1 — 2026-12-11 — Practical gap mitigation
 
 Added eight task recipes, an original editable SVG lower-third generator and
 an optional Auto-Editor CLI rough-cut export with isolated output, recorded
@@ -274,7 +274,18 @@ monitor-surround and `[unmanaged]` timeline clip colors, and the launcher's
 own Tk theme — all sharing one palette measured from Premiere 26's darkest UI
 (FilmCraft public tokens, credited). User-set clip/monitor colors are never
 overwritten; deselecting the skin (or unpatching) restores baseline values.
-Icons remain native Breeze and no Adobe assets are used. Live Kdenlive
-screenshots across all surfaces remain pending; see APPEARANCE.md limits.
+Icons remain native Breeze and no Adobe assets are used.
 
 See REFINEMENTS.md for the clone-project review and remaining P1 checks.
+
+Subsequent live launches on the real Windows profile verified the skin and
+generated layouts in Kdenlive 26.08.3: plain workspace tabs (user-visible
+labels carry no product name), measured `#202020` header surfaces, and
+clean-exit rc persistence. Workspace geometry was then re-verified against
+recent Adobe screenshots (Premiere 27 Color Mode, Audio workspace, current
+workspace list): Color redesigned around a dominant Program monitor with a
+full-height controls rail, Audio restructured to
+Project/mixer/Program/right-rail, Effects and Assembly corrected, and the
+Text workspace renamed Captions and Graphics (layout ID unchanged). See
+REFINEMENTS.md for the verification table. Remaining visual acceptance:
+populated-timeline clip colors, other screen sizes/DPI, Linux.
