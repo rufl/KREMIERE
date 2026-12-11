@@ -1,6 +1,6 @@
 # Roadmap and completion
 
-Updated 2026-12-11 for v1.18.0 plus the unreleased feature branch (media review, dialogue ducking). Completion here describes delivered work, not a
+Updated 2026-12-11 for v1.19.0. Completion here describes delivered work, not a
 percentage of Premiere fidelity. Historical config-file counts are not a measure
 of working UI features.
 
@@ -31,7 +31,7 @@ flowchart TB
 | Built-in FFmpeg media tools (loudness, silence trim, scene chapters, denoise/dehum, static reframe, scene markers into project copy) | Implemented in v1.16.0, extended in v1.17.0 | Discovered Kdenlive-bundled/PATH ffmpeg only; generated-media tests pass, skipped without ffmpeg; real-footage acceptance pending |
 | Transcribe panel (user whisper.cpp + model) and multicam audio sync | Implemented in v1.17.0 | Stdlib FFT correlation; whisper binary/model user-supplied, live transcription acceptance pending |
 | Color presets into project copy, melt render queue, B-roll suggestions | Implemented in v1.18.0 | Native lift/gamma/gain filters (service verified against Kdenlive effect XML; graded sample rendered by melt); melt job integration on generated media; suggestions panel generates no timeline placement |
-| Media QC, transcript range search, and source-stem ducking | Feature branch after v1.18.0 | Generated-audio/video tests (137 tests on this branch) and Hub construction checks pass; live Kdenlive return and real-media acceptance remain |
+| Media QC, transcript range search, and source-stem ducking | Implemented in v1.19.0 | Generated-audio/video tests (137 tests) and Hub construction checks pass; live Kdenlive return and real-media acceptance remain |
 | Remaining candidate CLIs (Piper TTS, RNNoise denoise, optical-flow, music Remix, tracked reframe, AI upscale) | Assessed, deferred | Source-stem dialogue ducking now uses FFmpeg; other candidates need additional models, analysis or real-media acceptance |
 | Dark skin: original KDE scheme, clip colors, monitor surround | Delivered in v1.15, live-verified | Windows live launch on Kdenlive 26.08.3, measured panel/header tokens; custom-painted timeline/monitor surfaces are outside config reach |
 | Screenshot-verified workspace geometry | Delivered in v1.15 | Layouts checked against recent Adobe workspace, Color Mode and Audio screenshots; Text workspace renamed Captions and Graphics |

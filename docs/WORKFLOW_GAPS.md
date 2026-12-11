@@ -1,9 +1,9 @@
 # Bridging the remaining editing gaps
 
-Reviewed 2026-12-11. Kremiere post-v1.18.0 feature branch (v1.18.0 is the
-latest released version). Companion applications remain optional and
-separately installed. This is a practical capability map, not a claim of
-Premiere compatibility or a measured fidelity percentage.
+Reviewed 2026-12-11. Kremiere v1.19.0 (first GitHub release since v1.14.1;
+v1.15.0–v1.18.0 were on `main` but unreleased). Companion applications
+remain optional and separately installed. This is a practical capability
+map, not a claim of Premiere compatibility or a measured fidelity percentage.
 
 ## What the main UI can actually call
 
@@ -150,7 +150,7 @@ apps, nothing downloaded or bundled):
   segments matching user keywords, listed for preview/range render. No
   automatic timeline placement (that needs native timeline APIs).
 
-## Work on the feature branch after v1.18.0
+## Changes implemented in v1.19.0
 
 - **Media review** (`media_review.py`): source-based FFmpeg QC for black/frozen
   frames, silence and loudness. Matching SRT text and QC events form a
@@ -160,7 +160,7 @@ apps, nothing downloaded or bundled):
   a new music-only WAV from separate dialogue and music stems aligned at
   time zero. Threshold, ratio, attack and release are adjustable in the Hub.
   It does not create live track-volume keyframes or follow timeline edits.
-  Generated-media tests cover both tools (137 tests on this branch); live
+  Generated-media tests cover both tools (137 tests); live
   Kdenlive return and real-footage acceptance remain pending.
 
 ## Candidate small CLIs — assessed, not yet onboard

@@ -1,6 +1,6 @@
-> The unreleased feature branch after v1.18 adds Hub source-media QC and
-> transcript range search (media review panel, JSON report) and source-stem
-> dialogue ducking (FFmpeg sidechain render to a new WAV). v1.18 adds multicam XML slips, lift/gamma/gain color presets into a project
+> v1.19 adds Hub source-media QC and transcript range search (media review
+> panel, JSON report) and source-stem dialogue ducking (FFmpeg sidechain
+> render to a new WAV). v1.18 adds multicam XML slips, lift/gamma/gain color presets into a project
 > copy, a melt render queue and B-roll suggestions. v1.17 adds Hub FFmpeg media tools (loudness, silence trim, denoise/dehum,
 > static reframe, scene markers into a project copy), a whisper.cpp transcribe
 > v1.15 added the original "Kremiere Dark" KDE color scheme, per-type timeline

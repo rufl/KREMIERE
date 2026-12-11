@@ -149,7 +149,7 @@ project copy** (v1.18.0) instead writes a `*_synced.kdenlive` with each
 clip's timeline entries slipped in source time by its delay (refusing slips
 before source start or past source end); verify sync in Kdenlive before use.
 
-## Media review (feature branch after v1.18.0)
+## Media review (v1.19.0)
 
 The Hub **Media review** window picks one source file and, optionally, an SRT
 whose timings describe that same source. **Analyze** runs FFmpeg
@@ -161,7 +161,7 @@ a new `<source>_review.json` beside the source (unique name; never
 overwrites). This is a single-source review, not a project-wide index and
 not timeline inspection.
 
-## Dialogue ducking (feature branch after v1.18.0)
+## Dialogue ducking (v1.19.0)
 
 The Hub **Dialogue ducking** window takes a music file and a dialogue file
 aligned from the same start time (time zero). FFmpeg `sidechaincompress`

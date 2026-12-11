@@ -347,7 +347,12 @@ effect XML; graded sample rendered by melt) with signalstats readback.
 per job); `broll.py` lists scene-cut/keyword B-roll suggestions for preview
 and range render, without automatic timeline placement. 130 tests.
 
-## Unreleased (feature branch after v1.18.0) — 2026-12-11 — Media review QC and dialogue ducking
+## v1.19.0 — 2026-12-11 — Media review QC and dialogue ducking (first GitHub release since v1.14.1)
+
+Includes v1.15.0–v1.18.0, previously on `main` but never released on GitHub
+(dark skin and workspace geometry, FFmpeg media tools, transcribe panel,
+project markers, multicam sync/slips, color presets, melt render queue,
+B-roll suggestions), plus the media review and ducking work below.
 
 `media_review.py` adds a read-only Hub **Media review** panel: FFmpeg
 `blackdetect` (0.25 s / `pix_th=0.10`), `freezedetect` (−50 dB / 1.5 s) and
@@ -366,5 +371,5 @@ to a new `<music>_ducked.wav`. The dialogue is the sidechain only and is not
 mixed into the output; inputs are never overwritten and an existing output
 path is refused. The result is imported into Kdenlive explicitly — no live
 volume keyframes and no following of timeline edits. Generated-audio/video
-tests and Hub construction checks pass (137 tests on this branch); live
+tests and Hub construction checks pass (137 tests); live
 Kdenlive return and real-media acceptance remain pending.
