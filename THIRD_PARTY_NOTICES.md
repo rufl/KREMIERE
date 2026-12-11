@@ -1,4 +1,4 @@
-﻿# Third-party runtime notices
+# Third-party runtime notices
 
 Kremiere code is MIT. Source Sans 3 remains under SIL OFL 1.1 in
 `assets/fonts/LICENSE.md`. Binary bundles also contain CPython, Tcl/Tk and the
@@ -17,7 +17,6 @@ under its own license; its full COPYING notice is included.
 - Tcl: https://github.com/tcltk/tcl/blob/core-8-6-branch/license.terms
 - Tk: https://github.com/tcltk/tk/blob/core-8-6-branch/license.terms
 - OpenSSL: https://github.com/openssl/openssl/blob/openssl-3.0/LICENSE.txt
-- OpenSSL notices: https://github.com/openssl/openssl/blob/openssl-3.0/NOTICE.md
 - zlib: https://github.com/madler/zlib/blob/master/LICENSE
 - PyInstaller: https://github.com/pyinstaller/pyinstaller/blob/v6.22.3/COPYING.txt
 

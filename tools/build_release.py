@@ -60,6 +60,8 @@ def main():
             data=json.loads(report.read_text(encoding='utf-8')); assert data[key]
             assert data['patcher_version']==patcher.PATCHER_VERSION
             if flag=='--verify-ui' and sys.platform=='win32': assert data['font_family']=='Source Sans 3'
+            if flag=='--verify-ui':
+                assert {'Python-LICENSE.txt','PyInstaller-COPYING.txt','Tcl-license.terms','Tk-license.terms'}.issubset(data['runtime_licenses'])
         cfg=temp/'data'; cfg.mkdir(); gui=temp/'gui'; gui.mkdir()
         rc=cfg/'kdenliverc'; original=b'[Shortcuts]\nselect_tool=X\n'; rc.write_bytes(original)
         cli=ROOT/'dist'/('kremiere'+suffix)

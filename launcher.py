@@ -427,7 +427,8 @@ def main(argv=None):
         else:
             app=LauncherApp(root, auto_start=False)
             result={"patcher_version":patcher.PATCHER_VERSION, "gui_initialized":True,
-                    "font_family":app.font_family, "font_license":(resource_dir() / "assets/fonts/LICENSE.md").is_file()}
+                    "font_family":app.font_family, "font_license":(resource_dir() / "assets/fonts/LICENSE.md").is_file(),
+                    "runtime_licenses":[path.name for path in (resource_dir()/"runtime-licenses").glob("*") if path.is_file()]}
         root.update(); report(result)
         for pending in root.tk.call("after", "info"):
             root.after_cancel(pending)
