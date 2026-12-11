@@ -151,7 +151,8 @@ class CycleTest(unittest.TestCase):
             self.assertIn("kdenlive_mapping", data)
             self.assertIn("unmapped_panels", data)
         editing = json.loads((self.cfg / "layouts" / "premiere_editing.json").read_text(encoding="utf-8"))
-        self.assertEqual(editing["panels"]["top_center"], ["source_monitor"])
+        self.assertEqual(editing["panels"]["top_left"][0], "source_monitor")
+        self.assertIn("effect_controls", editing["panels"]["top_left"])
         self.assertEqual(editing["panels"]["top_right"], ["program_monitor"])
         self.assertEqual(editing["panels"]["bottom"], ["timeline"])
         self.assertIn("lumetri_color", editing["unmapped_panels"])
@@ -281,6 +282,148 @@ class CycleTest(unittest.TestCase):
             self.assertEqual(len(tabs), len(set(tabs)), wid)
             self.assertFalse(set(tabs) & set(d["closedDockWidgets"]), wid)
             self.assertEqual(set(tabs) | set(d["closedDockWidgets"]), set(patcher.KDENLIVE_WIDGETS), wid)
+
+    def test_native_display_applied_and_rollback_restored(self):
+        rc = self.cfg / "kdenliverc"
+        original = self.rc_orig + "\n[bin]\nhoverPreview=false\ncustomPreference=keep\n\n[timeline]\nautoscroll=false\n"
+        rc.write_text(original, encoding="utf-8")
+        self.assertEqual(self.run_apply(), 0)
+        cp = configparser.ConfigParser(); cp.optionxform = str
+        cp.read(rc, encoding="utf-8")
+        self.assertTrue(cp.getboolean("bin", "hoverPreview"))
+        self.assertEqual(cp.get("bin", "customPreference"), "keep")
+        self.assertTrue(cp.getboolean("timeline", "autoscroll"))
+        self.assertTrue(cp.getboolean("timeline", "audiothumbnails"))
+        self.assertEqual(patcher.rollback(str(self.cfg), str(self.gui)), 0)
+        self.assertEqual(rc.read_text(encoding="utf-8"), original)
+
+    def test_editing_panel_positions_and_row_coverage(self):
+        d = patcher.build_kddock_layout("premiere_editing")
+        self.assertTrue(patcher.valid_kddock_layout(d))
+        frames = d["mainWindows"][0]["multiSplitterLayout"]["frames"]
+        by_widget = {widget: frame["geometry"] for frame in frames.values() for widget in frame["dockWidgets"]}
+        self.assertGreater(by_widget["project_bin"]["y"], by_widget["clipmonitor"]["y"])
+        self.assertLess(by_widget["project_bin"]["x"], by_widget["timeline"]["x"])
+        self.assertGreater(by_widget["mixer"]["x"], by_widget["timeline"]["x"])
+        for wid in patcher.REAL_LAYOUTS:
+            layout = patcher.build_kddock_layout(wid)
+            self.assertTrue(patcher.valid_kddock_layout(layout), wid)
+            rects = [f["geometry"] for f in layout["mainWindows"][0]["multiSplitterLayout"]["frames"].values()]
+            self.assertEqual(sum(r["width"] * r["height"] for r in rects), 1914 * 929)
+            for i, r in enumerate(rects):
+                self.assertGreaterEqual(r["x"], 0)
+                self.assertGreaterEqual(r["y"], 0)
+                self.assertLessEqual(r["x"] + r["width"], 1914)
+                self.assertLessEqual(r["y"] + r["height"], 929)
+                for other in rects[i + 1:]:
+                    overlap_w = min(r["x"] + r["width"], other["x"] + other["width"]) - max(r["x"], other["x"])
+                    overlap_h = min(r["y"] + r["height"], other["y"] + other["height"]) - max(r["y"], other["y"])
+                    self.assertFalse(overlap_w > 0 and overlap_h > 0, wid)
+
+    def test_corrupt_real_layout_fails_verify_and_parity(self):
+        import contextlib, io
+        self.assertEqual(self.run_apply(), 0)
+        path = self.cfg / "layouts" / "premiere_editing_kddock.json"
+        d=json.loads(path.read_text(encoding="utf-8"))
+        frames=d["mainWindows"][0]["multiSplitterLayout"]["frames"]
+        del frames[next(iter(frames))]
+        self.assertFalse(patcher.valid_kddock_layout(d))
+        path.write_text(json.dumps(d), encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(patcher.verify(str(self.cfg), str(self.gui)), 1)
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            patcher.parity(str(self.cfg), str(self.gui), as_json=True)
+        report=json.loads(out.getvalue())
+        self.assertIn("premiere_editing_kddock", report["areas"]["workspaces"]["missing"])
+        self.assertIn("not visual", report["measurement"])
+
+    def test_duplicate_widget_rejected(self):
+        d=patcher.build_kddock_layout("premiere_editing")
+        frames=d["mainWindows"][0]["multiSplitterLayout"]["frames"]
+        next(iter(frames.values()))["dockWidgets"].append("timeline")
+        self.assertFalse(patcher.valid_kddock_layout(d))
+
+    def test_native_action_ids_and_exported_shortcut_schema(self):
+        rc=self.cfg / "kdenliverc"
+        rc.write_text(self.rc_orig.replace("tool_selection=X", "tool_selection=X\nselect_tool=X\nmonitor_play=P"), encoding="utf-8")
+        scheme=self.cfg / "shortcuts.xml"
+        scheme.write_text('<gui><ActionProperties><Action name="razor_tool" shortcut="X"/><Action name="custom" shortcut="Ctrl+9"/></ActionProperties></gui>', encoding="utf-8")
+        self.assertEqual(self.run_apply(), 0)
+        cp=configparser.ConfigParser(); cp.read(rc, encoding="utf-8")
+        self.assertEqual(cp.get("Shortcuts", "select_tool"), "V")
+        self.assertEqual(cp.get("Shortcuts", "monitor_play"), "Space")
+        self.assertFalse(cp.has_option("Shortcuts", "mark_in"))
+        actions=ET.parse(scheme).getroot().findall(".//Action")
+        self.assertEqual(actions[0].get("shortcut"), "C")
+        self.assertEqual(actions[1].get("shortcut"), "Ctrl+9")
+        self.assertEqual(patcher.patch_shortcuts_xml(self.cfg)[1], 0)
+
+    def test_editing_matches_two_monitor_reference(self):
+        d = patcher.build_kddock_layout("premiere_editing")
+        frames = d["mainWindows"][0]["multiSplitterLayout"]["frames"]
+        by_widget = {widget: frame for frame in frames.values() for widget in frame["dockWidgets"]}
+        source, program = by_widget["clipmonitor"], by_widget["projectmonitor"]
+        self.assertIs(source, by_widget["effect_stack"])
+        self.assertEqual(source["dockWidgets"][source["currentTabIndex"]], "clipmonitor")
+        self.assertLessEqual(abs(source["geometry"]["width"] - program["geometry"]["width"]), 1)
+        self.assertEqual(len([f for f in frames.values() if f["geometry"]["y"] == 0]), 2)
+        self.assertLess(by_widget["mixer"]["geometry"]["width"], 0.1 * 1914)
+
+    def test_color_right_rail_spans_both_rows(self):
+        d = patcher.build_kddock_layout("premiere_color")
+        split = d["mainWindows"][0]["multiSplitterLayout"]
+        frames = split["frames"]
+        by_widget = {widget: frame["geometry"] for frame in frames.values() for widget in frame["dockWidgets"]}
+        rail, timeline = by_widget["effect_stack"], by_widget["timeline"]
+        self.assertEqual(rail["y"], 0)
+        self.assertEqual(rail["height"], split["layout"]["sizingInfo"]["geometry"]["height"])
+        self.assertEqual(rail["x"] + rail["width"], 1914)
+        self.assertLessEqual(timeline["x"] + timeline["width"], rail["x"])
+        self.assertLess(by_widget["waveform"]["x"], by_widget["projectmonitor"]["x"])
+        self.assertTrue(patcher.valid_kddock_layout(d))
+
+    def test_layout_screen_sizes_fit_window_and_partition(self):
+        for size in [(1024, 720), (1366, 768), (1920, 1080), (2560, 1440), (3840, 2160)]:
+            for wid in patcher.REAL_LAYOUTS:
+                with self.subTest(size=size, workspace=wid):
+                    d = patcher.build_kddock_layout(wid, screen_size=size)
+                    window=d["mainWindows"][0]
+                    self.assertEqual(window["screenSize"], {"width":size[0], "height":size[1]})
+                    g=window["geometry"]
+                    self.assertLessEqual(g["x"] + g["width"], size[0])
+                    self.assertLessEqual(g["y"] + g["height"], size[1])
+                    self.assertTrue(patcher.valid_kddock_layout(d))
+                    for frame in window["multiSplitterLayout"]["frames"].values():
+                        self.assertGreaterEqual(frame["geometry"]["width"], 80)
+
+    def test_bad_split_offsets_fail_validation(self):
+        d = patcher.build_kddock_layout("premiere_color")
+        root=d["mainWindows"][0]["multiSplitterLayout"]["layout"]
+        root["children"][1]["sizingInfo"]["geometry"]["x"] = 0
+        self.assertFalse(patcher.valid_kddock_layout(d))
+
+    def test_apply_cli_screen_size_and_dry_run(self):
+        import contextlib, io
+        args=["--config-dir", str(self.cfg), "--kxmlgui-dir", str(self.gui), "apply", "--screen-size", "1366x768"]
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(patcher.main(args + ["--dry-run"]), 0)
+        self.assertFalse((self.cfg / "layouts").exists())
+        self.assertEqual(patcher.main(args), 0)
+        path=self.cfg / "layouts" / "premiere_color_kddock.json"
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["screenInfo"][0]["geometry"]["width"], 1366)
+        snapshot=path.read_bytes()
+        self.assertEqual(patcher.main(args), 0)
+        self.assertEqual(path.read_bytes(), snapshot)
+
+    def test_invalid_screen_size_rejected_before_writes(self):
+        import contextlib, io
+        for value in ["bad", "1920", "800x600", "1366x0", "1920x1080x2"]:
+            with self.subTest(value=value), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as caught:
+                    patcher.main(["--config-dir", str(self.cfg), "apply", "--screen-size", value])
+                self.assertEqual(caught.exception.code, 2)
+        self.assertFalse((self.cfg / "layouts").exists())
 
 if __name__ == "__main__":
     unittest.main()

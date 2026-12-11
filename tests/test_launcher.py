@@ -1,0 +1,328 @@
+"""Launcher regressions use disposable fake installations; never patch a real app."""
+import configparser
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
+
+import launcher_core as core
+import patcher
+
+
+class LauncherCycleTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="kremiere-launcher-tests-")
+        self.root = Path(self.temp.name).resolve()
+        self.install = self.root / "kdenlive-test"
+        (self.install / "bin").mkdir(parents=True)
+        (self.install / "share").mkdir()
+        self.exe = self.install / "bin/kdenlive.exe"
+        self.exe.write_bytes(b"fake Kdenlive binary for tests")
+        (self.install / "share/resource.txt").write_text("original resource", encoding="utf-8")
+        self.data, self.gui = self.root / "data", self.root / "gui"
+        self.data.mkdir(); self.gui.mkdir()
+        self.rc = self.root / "kdenliverc"
+        self.original = b"# preserve comments exactly\r\n[Shortcuts]\r\nselect_tool=X\r\ncustom_action=Ctrl+9\r\n[General]\r\ncustom=keep\r\n"
+        self.rc.write_bytes(self.original)
+        self.profile = {"rc":str(self.rc), "data":str(self.data), "gui":str(self.gui)}
+        self.service = core.LauncherService(self.root / "state", running_check=lambda:False, version_reader=lambda _:"26.08.3")
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def apply(self, **kwargs):
+        return self.service.patch(self.exe, self.profile, **kwargs)
+
+    def test_full_backup_patch_and_exact_unpatch(self):
+        record = self.apply(screen_size=(1366, 768))
+        copy = Path(record["installation_copy"])
+        self.assertEqual((copy / "files/bin/kdenlive.exe").read_bytes(), self.exe.read_bytes())
+        self.assertEqual((copy / "files/share/resource.txt").read_text(), "original resource")
+        self.assertEqual(self.exe.read_bytes(), b"fake Kdenlive binary for tests")
+        cp=configparser.ConfigParser(interpolation=None); cp.optionxform=str; cp.read(self.rc, encoding="utf-8")
+        self.assertEqual(cp["Shortcuts"]["select_tool"], "V")
+        self.assertEqual(cp["Shortcuts"]["custom_action"], "Ctrl+9")
+        self.assertTrue(cp.getboolean("startup", "force_breeze"))
+        startup=json.loads(cp["unmanaged"]["kdockLayout"])
+        self.assertTrue(patcher.valid_kddock_layout(startup))
+        self.assertEqual(startup["screenInfo"][0]["geometry"]["width"], 1366)
+        self.assertEqual(cp["unmanaged"]["layoutsOrder"].split(",")[0], "premiere_editing_kddock")
+        safety=self.service.unpatch()
+        self.assertTrue((Path(safety) / "snapshot.json").is_file())
+        self.assertEqual(self.rc.read_bytes(), self.original)
+        self.assertFalse((self.data / "layouts/premiere_editing_kddock.json").exists())
+        self.assertNotIn("active", self.service.state)
+        self.assertTrue(copy.is_dir())
+
+    def test_reapply_preserves_first_baseline_and_original_resources(self):
+        existing=self.data / "themes/premiere.kxmltheme"; existing.parent.mkdir()
+        existing.write_bytes(b"custom original theme")
+        a=self.apply(full_backup=False)
+        b=self.apply(full_backup=False)
+        self.assertEqual(a["baseline"], b["baseline"])
+        self.assertNotEqual(a["last_snapshot"], b["last_snapshot"])
+        self.service.unpatch()
+        self.assertEqual(self.rc.read_bytes(), self.original)
+        self.assertEqual(existing.read_bytes(), b"custom original theme")
+
+    def test_failure_after_live_write_restores_baseline(self):
+        with patch.object(patcher, "patch_layouts_and_theme", side_effect=OSError("disk write failed")):
+            with self.assertRaisesRegex(OSError, "disk write failed"):
+                self.apply(full_backup=False)
+        self.assertEqual(self.rc.read_bytes(), self.original)
+        self.assertFalse((self.gui / "menubar.xml").exists())
+        self.assertNotIn("active", self.service.state)
+
+    def test_failed_upgrade_restores_previous_patch_and_record(self):
+        active=self.apply(full_backup=False)
+        before=self.rc.read_bytes()
+        with patch.object(patcher, "patch_layouts_and_theme", side_effect=OSError("write failed")):
+            with self.assertRaises(OSError):
+                self.apply(full_backup=False)
+        self.assertEqual(self.rc.read_bytes(), before)
+        self.assertEqual(self.service.state["active"], active)
+        self.service.unpatch()
+        self.assertEqual(self.rc.read_bytes(), self.original)
+
+    def test_breeze_choice_can_be_disabled_on_reapply(self):
+        self.apply(full_backup=False, breeze=True)
+        self.apply(full_backup=False, breeze=False)
+        cp=configparser.ConfigParser(); cp.read(self.rc, encoding="utf-8")
+        self.assertFalse(cp.getboolean("startup", "force_breeze"))
+        self.assertFalse(cp.getboolean("startup", "use_dark_breeze"))
+        self.service.unpatch()
+        self.assertEqual(self.rc.read_bytes(), self.original)
+
+    def test_gui_patch_and_unpatch_callbacks_complete_on_fake_install(self):
+        import time
+        try:
+            import tkinter as tk
+        except ImportError:
+            self.skipTest("Tcl/Tk is not installed")
+        import launcher
+        root=tk.Tk(); root.withdraw()
+        try:
+            app=launcher.LauncherApp(root, self.service, auto_start=False)
+            app.exe.set(str(self.exe)); app.rc.set(str(self.rc))
+            app.data.set(str(self.data)); app.gui.set(str(self.gui))
+            app.backups.set(str(self.root / "gui-backups"))
+            def drain():
+                deadline=time.monotonic() + 10
+                while app.busy and time.monotonic() < deadline:
+                    root.update(); time.sleep(0.02)
+                self.assertFalse(app.busy)
+            with patch("tkinter.messagebox.showerror") as error:
+                app.apply_patch(); drain()
+                self.assertIn("active", self.service.state)
+                self.assertIn("Patch applied", app.status.get())
+                app.unpatch(); drain()
+                self.assertNotIn("active", self.service.state)
+                self.assertEqual(self.rc.read_bytes(), self.original)
+                error.assert_not_called()
+        finally:
+            for pending in root.tk.call("after", "info"):
+                root.after_cancel(pending)
+            root.destroy()
+
+    def test_companion_paths_and_selected_workspace_are_rolled_back(self):
+        companion=self.install / "bin/glaxnimate.exe"; companion.write_bytes(b"fake companion")
+        hub=self.install / "bin/kremiere-launcher.exe"; hub.write_bytes(b"fake hub")
+        record=self.service.patch(self.exe,self.profile,full_backup=False,workspace="premiere_color",
+                                  companion_config={"paths":{"glaxnimate":str(companion)}},hub_executable=hub)
+        self.assertIn("glaxnimatePath",record["companion_bindings"])
+        self.assertEqual(record["workspace"],"premiere_color")
+        cp=configparser.ConfigParser(interpolation=None); cp.optionxform=str; cp.read(self.rc,encoding="utf-8")
+        self.assertEqual(json.loads(cp["unmanaged"]["kdockLayout"])["kdenliveInfo"][0]["id"],"premiere_color_kddock")
+        self.service.unpatch(); self.assertEqual(self.rc.read_bytes(),self.original)
+
+    def test_running_app_blocks_patch_and_unpatch(self):
+        self.service.running_check=lambda:True
+        with self.assertRaisesRegex(RuntimeError, "Close Kdenlive"):
+            self.apply(full_backup=False)
+        self.assertEqual(self.rc.read_bytes(), self.original)
+        self.service.running_check=lambda:False; self.apply(full_backup=False)
+        self.service.running_check=lambda:True
+        with self.assertRaisesRegex(RuntimeError, "Close Kdenlive"):
+            self.service.unpatch()
+        self.assertIn("active", self.service.state)
+
+    def test_changed_installation_warns_and_repatch_updates_identity(self):
+        self.apply(full_backup=False)
+        self.assertFalse(self.service.installation_changed(self.exe))
+        self.exe.write_bytes(b"new Kdenlive binary")
+        self.assertTrue(self.service.installation_changed(self.exe))
+        self.apply(full_backup=False)
+        self.assertFalse(self.service.installation_changed(self.exe))
+        self.service.unpatch()
+        self.assertEqual(self.exe.read_bytes(), b"new Kdenlive binary")
+
+    def test_corrupt_backup_prevents_restore_without_partial_changes(self):
+        active=self.apply(full_backup=False)
+        baseline=Path(active["baseline"])
+        manifest=core.read_json(baseline / "snapshot.json")
+        saved=next(item for item in manifest["entries"] if item["existed"])
+        (baseline / saved["file"]).write_bytes(b"corrupt")
+        before=self.rc.read_bytes()
+        with self.assertRaisesRegex(RuntimeError, "integrity"):
+            self.service.unpatch()
+        self.assertEqual(self.rc.read_bytes(), before)
+        self.assertIn("active", self.service.state)
+
+    def test_backup_manifest_cannot_restore_an_unrelated_file(self):
+        active=self.apply(full_backup=False)
+        manifest_path=Path(active["baseline"]) / "snapshot.json"
+        manifest=core.read_json(manifest_path)
+        unrelated=self.root / "unrelated.txt"; unrelated.write_text("keep")
+        manifest["entries"][0]["target"]=str(unrelated)
+        core.save_json(manifest_path, manifest)
+        with self.assertRaisesRegex(RuntimeError, "target list"):
+            self.service.unpatch()
+        self.assertEqual(unrelated.read_text(), "keep")
+
+    def test_unrecognized_install_root_does_not_copy_parent(self):
+        exe=self.root / "kdenlive.exe"; exe.write_bytes(b"fake")
+        with self.assertRaisesRegex(RuntimeError, "recognized"):
+            self.service.patch(exe, self.profile)
+        self.assertEqual(self.rc.read_bytes(), self.original)
+
+    def test_old_or_unidentified_kdenlive_is_rejected(self):
+        for version in (None, "25.12.3", "27.0.0-beta1"):
+            self.service.version_reader=lambda _, value=version:value
+            with self.subTest(version=version), self.assertRaisesRegex(RuntimeError, "stable Kdenlive"):
+                self.apply(full_backup=False)
+        self.assertEqual(self.rc.read_bytes(), self.original)
+
+    def test_existing_cli_patch_requires_its_own_rollback(self):
+        (self.data / "kremiere.json").write_text('{}')
+        with self.assertRaisesRegex(RuntimeError, "older CLI patch"):
+            self.apply(full_backup=False)
+        self.assertEqual(self.rc.read_bytes(), self.original)
+
+    def test_profile_switch_is_blocked_while_active(self):
+        self.apply(full_backup=False)
+        other=self.root / "other"; other.mkdir(); (other / "kdenliverc").write_bytes(self.original)
+        profile=dict(self.profile, rc=str(other / "kdenliverc"))
+        with self.assertRaisesRegex(RuntimeError, "current profile"):
+            self.service.patch(self.exe, profile, full_backup=False)
+
+    def test_operation_lock_prevents_second_writer(self):
+        self.service._enter_operation()
+        try:
+            other=core.LauncherService(self.service.state_dir, running_check=lambda:False)
+            with self.assertRaisesRegex(RuntimeError, "already running"):
+                other.unpatch()
+        finally:
+            self.service._leave_operation()
+
+    def test_native_paths_separate_settings_from_data(self):
+        windows=core.native_profile("win32", {"LOCALAPPDATA":str(self.root)}, self.root)
+        self.assertEqual(Path(windows["rc"]), self.root / "kdenliverc")
+        self.assertEqual(Path(windows["data"]), self.root / "kdenlive")
+        linux=core.native_profile("linux", {"XDG_CONFIG_HOME":str(self.root / "cfg"), "XDG_DATA_HOME":str(self.root / "share")}, self.root)
+        self.assertEqual(Path(linux["rc"]), self.root / "cfg/kdenliverc")
+        self.assertEqual(Path(linux["data"]), self.root / "share/kdenlive")
+
+    def test_preferred_portable_executable_is_detected(self):
+        with patch.object(core, "_registry_paths", return_value=[]), patch.object(core.shutil, "which", return_value=None):
+            self.assertEqual(core.detect_installations(self.exe)[0], str(self.exe.resolve()))
+
+    def test_metadata_updates_preserve_active_restore_record(self):
+        active=self.apply(full_backup=False)
+        self.service.update_metadata(updates={"checked":True}, preferences={"auto_updates":False})
+        self.assertEqual(self.service.state["active"], active)
+        self.service.unpatch()
+        self.assertEqual(self.rc.read_bytes(), self.original)
+
+    def test_corrupt_state_cannot_silently_create_another_baseline(self):
+        self.service.state_dir.mkdir()
+        (self.service.state_dir / "state.json").write_text("not JSON", encoding="utf-8")
+        with self.assertRaisesRegex(RuntimeError, "state is unreadable"):
+            self.apply(full_backup=False)
+        self.assertEqual(self.rc.read_bytes(), self.original)
+
+
+class UpdateTest(unittest.TestCase):
+    def test_numeric_version_order_and_prerelease_exclusion(self):
+        self.assertTrue(core.newer("26.08.10", "26.08.3"))
+        self.assertFalse(core.newer("27.0.0-beta1", "26.08.3"))
+        self.assertFalse(core.newer("26.08.3", None))
+
+    def test_independent_official_release_checks(self):
+        def fetch(url):
+            if url == core.KDENLIVE_DOWNLOAD:
+                return '<h2>26.08.10</h2><h2>Windows</h2>'
+            return json.dumps({"tag_name":"v99.0.0", "draft":False, "prerelease":False})
+        report=core.check_updates("26.08.3", fetch=fetch)
+        self.assertTrue(report["kdenlive"]["newer"])
+        self.assertTrue(report["kremiere"]["newer"])
+        self.assertEqual(report["kdenlive"]["url"], core.KDENLIVE_DOWNLOAD)
+        self.assertEqual(report["kremiere"]["channel"], "release")
+
+    def test_no_github_release_uses_source_version_without_executing_code(self):
+        def fetch(url):
+            if url == core.KDENLIVE_DOWNLOAD:
+                return '<h2>26.08.3</h2>'
+            if url == core.KREMIERE_LATEST:
+                raise HTTPError(url, 404, "not found", {}, None)
+            return 'PATCHER_VERSION = "99.0.0"\nraise RuntimeError("never executed")'
+        report=core.check_updates("26.08.3", fetch=fetch)
+        self.assertEqual(report["kremiere"]["channel"], "source")
+        self.assertTrue(report["kremiere"]["newer"])
+
+    def test_network_failure_is_not_reported_as_up_to_date(self):
+        def fetch(_):
+            raise TimeoutError("offline")
+        report=core.check_updates("26.08.3", fetch=fetch)
+        self.assertIn("error", report["kdenlive"])
+        self.assertIn("error", report["kremiere"])
+        self.assertNotIn("newer", report["kdenlive"])
+
+    def test_changed_html_and_rate_limits_remain_explicit_errors(self):
+        def fetch(url):
+            if url == core.KDENLIVE_DOWNLOAD:
+                return '<h2>Windows</h2><h2>27.0.0-beta1</h2>'
+            raise HTTPError(url, 403, "rate limited", {}, None)
+        report=core.check_updates(fetch=fetch)
+        self.assertIn("error", report["kdenlive"])
+        self.assertIn("error", report["kremiere"])
+
+
+class LauncherAssetsTest(unittest.TestCase):
+    def test_font_matches_provenance_and_keeps_original_license(self):
+        import base64, hashlib
+        assets=Path(__file__).resolve().parents[1] / "assets/fonts"
+        manifest=json.loads((assets / "PROVENANCE.json").read_text(encoding="utf-8-sig"))
+        raw=base64.b64decode((assets / "SourceSans3-Regular.ttf.b64").read_text(encoding="ascii"), validate=True)
+        self.assertEqual(hashlib.sha256(raw).hexdigest(), manifest["font_sha256"])
+        self.assertEqual(hashlib.sha256((assets / "LICENSE.md").read_bytes()).hexdigest(), manifest["license_sha256"])
+        self.assertIn("SIL OPEN FONT LICENSE", (assets / "LICENSE.md").read_text(encoding="utf-8"))
+
+    def test_gui_initializes_and_advanced_paths_remain_scrollable(self):
+        try:
+            import tkinter as tk
+        except ImportError:
+            self.skipTest("Tcl/Tk is not installed in this Python")
+        import launcher
+        launcher.register_private_font()
+        with tempfile.TemporaryDirectory(prefix="kremiere-gui-test-") as temp:
+            root=tk.Tk(); root.withdraw()
+            try:
+                app=launcher.LauncherApp(root, core.LauncherService(temp), auto_start=False)
+                root.update()
+                self.assertEqual(app.full_copy.get(), core.sys.platform == "win32")
+                self.assertTrue(app.auto_updates.get())
+                app.advanced.set(True); app.toggle_advanced(); root.update()
+                self.assertEqual(app.path_frame.winfo_manager(), "pack")
+                self.assertTrue(app.canvas.cget("scrollregion"))
+                if core.sys.platform == "win32":
+                    self.assertEqual(app.font_family, "Source Sans 3")
+            finally:
+                for pending in root.tk.call("after", "info"):
+                    root.after_cancel(pending)
+                root.destroy()
+
+
+if __name__ == "__main__":
+    unittest.main()

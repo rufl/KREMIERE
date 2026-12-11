@@ -160,3 +160,77 @@ project (see `../NOTICE.md`). Ideas taken, with provenance:
   in-app); documented hard limits (no Lumetri/Essential-Graphics/
   text-based editing equivalents) are recorded per-layout in
   `unmapped_panels` and in `PARITY.md`
+
+## v1.11.0 — 2026-12-11 (working changes)
+
+Revisited FilmCraft, Wabcut, CakeDev4k's theme project, Olive and Adobe's public
+workspace docs. Editing gains bottom-left Project bin, center timeline and right
+mixer; Color/Audio retain bins. Five source-grounded native display preferences
+replace part of the previously descriptive options. Dock verification now checks
+widget uniqueness/coverage and frame/tree references; coverage output identifies
+its measurement limits. No external code/assets copied. See REFINEMENTS.md for
+sources, credits, remaining work and legal limitations. Live Kdenlive validation
+and theme activation remain open.
+
+Review correction: Velo currently documents a Premiere-style layout; the earlier
+blanket rejection as non-Premiere is superseded by docs/REFINEMENTS.md.
+
+Validation: 25/25 tests; rebuilt dist/kremiere.exe; frozen apply/verify (17/17)/
+JSON verify/rollback smoke passed. Changes are local and not published yet.
+
+## v1.12.0 — 2026-12-11 (working changes)
+
+Inspected public Premiere interface images from Adobe, University of Wisconsin
+and Iowa State. Editing now has two broad upper monitor groups with Effect Stack
+tabbed alongside Source. Classic Color gains a full-height right controls rail.
+Corrected parent-relative splitter offsets; validation rejects split overlaps and
+incomplete extents. Added `apply --screen-size WIDTHxHEIGHT` for all six layouts;
+default reference is 1920x1080 rather than 1920x1200. Source images are linked,
+not redistributed. See VISUAL_REVIEW.md for image-specific findings and limits.
+31 tests pass, including five screen sizes. Live Kdenlive validation remains open.
+
+Rebuilt dist/kremiere.exe for v1.12. Frozen 1366x768 apply/reapply, JSON verify
+17/17 and exact rollback smoke passed. Changes remain local and unpushed.
+
+## v1.13.0 — 2026-12-11 (working changes)
+
+Added the native launcher (`launcher.py`, `launcher_core.py`) with installed/
+portable detection, real settings/data path separation, optional full installation
+copy enabled by default, hashed per-file snapshots, persistent original baseline,
+transaction recovery and unpatch with a pre-restore safety snapshot. A native
+startup-layout key, verified against Kdenlive 26.08.3, requests Kremiere Editing.
+Kdenlive-running checks, an OS operation lock and executable-identity checks
+protect the patch/restore flow. Startup/manual/24-hour-while-open update checks
+use official KDE/GitHub sources; a missing GitHub release falls back to parsing
+only the public source version. No update binaries are automatically installed.
+
+Bundled unchanged Source Sans 3 under OFL with provenance and a readable UI
+license. Added native Breeze selection and a source-backed assessment of public
+Spectrum workflow icons (Apache 2.0), Lucide and Material alternatives; no icon
+pack is redistributed. Build script now produces CLI and windowed launcher.
+57 tests pass including rollback, simulated write failures, update-feed failures,
+font integrity and GUI initialization. See LAUNCHER.md and APPEARANCE.md. Real
+installed-Kdenlive integration remains unverified. Local work is not published.
+
+Packaged validation (v1.13): standalone GUI diagnostic initialized Source Sans 3
+and found its license; frozen status/update checks passed against live official
+feeds; frozen CLI apply/verify/rollback passed on a disposable config. The GUI
+patch/unpatch callback cycle also passed against a fake installation in tests.
+
+## v1.14.0 — 2026-12-11 — Companion Workflows preview
+
+Studied PhotoGIMP, Blender Industry Compatible defaults and Bforartists. Added
+workspace selection, change preview, shared styling, supported native companion
+connections and a Workflow Hub. Glaxnimate/Inkscape/Audacity settings use real [env]
+keys; native video Edit Clip can call the packaged launcher with source media.
+Added optional Gyroflow/Natron/Subtitle Edit discovery, an original creative LUT
+exporter, and Speech Editor-first Text workspace. Existing custom editor choices
+are kept; owned hub paths can follow later launcher updates. Companion changes
+are included in the exact settings baseline/rollback.
+
+Added Linux native/AppImage detection, settings-only Linux defaults, user desktop
+entry, pinned native Windows/Linux build jobs, platform-specific archives and
+frozen GUI/Hub/CLI checks. First public packaged release includes the previously
+local v1.11–v1.13 work. PhotoGIMP/Diolinux, Blender and Bforartists receive idea
+credits; no code/assets were copied. See CREATIVE_PACK_REVIEW.md, COMPANIONS.md
+and RELEASE-v1.14.0.md for implementation, distribution and remaining limits.

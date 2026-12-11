@@ -1,0 +1,102 @@
+# Image-grounded workspace review — v1.12.0
+
+Reviewed 2026-12-11. Scope: classic Premiere Editing and classic Lumetri Color
+workspaces, translated to existing Kdenlive docks. This is a public-image study
+and generated-geometry check, not a live application audit or measured 1:1 score.
+
+## Images inspected
+
+| ID | Publisher and image | Visible evidence |
+|---|---|---|
+| E1 | [University of Wisconsin training manual](https://sts.doit.wisc.edu/manuals/premiere-pro/), [interface image](https://sts.doit.wisc.edu/manuals/premiere-pro/images/interface-map.png) | Two similarly sized monitors above; Project lower-left, timeline lower-center/right, narrow level meter at far right; tools between Project and timeline |
+| E2 | [Iowa State teaching chapter](https://iastate.pressbooks.pub/visualgraphiccomm2/chapter/chapter-23-premiere-video-pro-production/), [annotated image](https://iastate.pressbooks.pub/app/uploads/sites/53/2021/07/12-24-1-04-User-interface.jpg) | Source is the active upper-left tab, with Effect Controls in that same group; Program occupies the upper-right half |
+| C1 | [Adobe classic color overview](https://helpx.adobe.com/premiere/desktop/correct-color/color-correction-fundamentals/about-color-grading.html), [workspace image](https://helpx-prod.scene7.com/is/image/HelpxProd/image807165?wid=1920&fmt=png-alpha) | Scopes left of Program; bins and timeline below those; color controls span the full height at the right |
+
+All three original images were downloaded to a temporary research folder and
+opened for direct inspection. The Vancouver Public Library image was blocked
+by a challenge page and was not accepted as evidence. Adobe's page HTML was
+blocked to the local downloader; its published screenshot was obtained directly
+from the image URL exposed by its help page. Source screenshots are not bundled
+or modified in the repository. Links identify the exact visual references.
+
+## Findings and changes
+
+1. **Editing — monitor space restored.** v1.11 put Effect Controls in a separate
+   third column, making Source and Program too narrow. The generated top row now
+   has two 50% groups. Clip Monitor is the initial tab in the left group; Effect
+   Stack, Clip Properties and History remain accessible as adjacent native tabs.
+   This follows E1/E2. The reference description now describes that same grouping.
+2. **Editing — lower row hierarchy.** Project/media/effects tabs receive 26% of
+   width, timeline 66%, native mixer 8%. This approximates the broad bins/timeline
+   and narrow meter relationship in E1/E2. Kdenlive's mixer is a full native track
+   mixer, not Premiere's dedicated master meter; native minimum widths can expand
+   it at runtime. No fictional Tools dock was introduced: Kdenlive's native
+   timeline toolbar retains that role.
+3. **Color — full-height controls.** v1.11 placed Effect Stack in the top row only.
+   The generator now supports an independent right sidebar. Color gives it 28%
+   of total width, spanning both rows. In the remaining 72%, scopes and Program
+   use 44/56 of the top row; Project, timeline and native mixer use 27/65/8 of the
+   bottom row. Top row height is 57%. This approximates C1; Effect Stack supplies
+   native effect controls and does not become a Lumetri panel.
+4. **Nested geometry corrected.** Child splitter coordinates previously started
+   at zero even for second/third panels and the lower row. Leaf x coordinates now
+   track their row; the bottom container starts at the top row's height. These
+   local coordinates follow Kdenlive's public serializer structure. Validation
+   rejects overlapping or incomplete child splits.
+5. **Screen framing.** The previous generator assumed a 1920x1200 screen. Default
+   geometry now targets 1920x1080. `apply --screen-size 1366x768` generates all six
+   workspaces for that logical-pixel screen size, including a bounded main window.
+   This is an explicit reference size, not automatic display/DPI detection. The
+   existing upstream-derived window/toolbar insets remain approximations.
+
+The percentages are implementation choices from visually inspected references,
+not precision pixel measurements of a single authoritative Premiere default.
+E1/E2 differ in panel heights, showing why a range is more defensible than a
+claimed universal geometry. Existing native tab labels, icons and controls remain.
+
+## Use
+
+Close Kdenlive, then generate layouts for the intended display:
+
+```console
+python patcher.py --config-dir PATH --kxmlgui-dir PATH apply --screen-size 1366x768
+python patcher.py --config-dir PATH --kxmlgui-dir PATH verify
+```
+
+The option belongs after `apply`; global path options precede it. Dimensions are
+logical pixels, each at least 1024x720. Without the option, the reference size is
+1920x1080. Reapplying with the same size is idempotent; another size rewrites the
+generated layout files. This does not resize a running application. Choose/import
+the generated layout through the installed Kdenlive's layout mechanism. Backup
+and rollback remain available. Config/data locations still require validation
+against the particular Kdenlive installation.
+
+## Validation and limits
+
+31 unittest cases pass. New checks cover the Source/Effect Controls tab group,
+balanced monitor widths, the Color rail spanning both rows, disjoint frame
+rectangles filling the dock area, parent-relative splitter offsets, all six
+workspaces at 1024x720 / 1366x768 / 1920x1080 / 2560x1440 / 3840x2160, CLI size parsing,
+invalid-size rejection before writes, dry runs and same-size idempotence. Narrow
+regions retain the serialized 80px minimum by borrowing width from a larger pane.
+
+These are serialized layout checks. There was no live Kdenlive render to compare
+with E1/E2/C1; native minimum sizes, title bars, DPI and theme behavior can change
+actual results. Keyboard access, screen-reader support, contrast and focus state
+cannot be established from reference screenshots. Live import, resize, restart
+and task testing remain the next acceptance step.
+
+[Adobe's newer Color Mode](https://helpx.adobe.com/premiere/desktop/correct-color/color-mode-fundamentals/color-mode-basics.html)
+uses a different interface and its own Color Monitor/Clip Grid. This refinement
+explicitly targets the classic Color layout and does not claim to implement that
+new mode.
+
+Credits: Adobe for the reference interface and public color documentation;
+University of Wisconsin Software Training for Students and Iowa State teaching
+materials for the annotated Editing references; KDE/Kdenlive contributors for the
+native widgets and [dock serialization](https://github.com/KDE/kdenlive/blob/master/data/layouts/editing.json).
+All generated geometry and patcher changes are original Kremiere work.
+
+Standalone executable rebuilt with Python 3.13/PyInstaller. Frozen v1.12 smoke:
+1366x768 apply, full-height rail, repeated-apply idempotence, JSON verify 17/17,
+and exact-content rollback passed on a disposable config.

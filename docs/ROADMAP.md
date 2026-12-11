@@ -1,3 +1,22 @@
+> v1.14 release pass: workspace chooser, preview, supported companion hooks,
+> Workflow Hub, creative LUT exporter and Linux desktop/build support implemented.
+> [Companion boundaries](COMPANIONS.md) and [creative-pack lessons](CREATIVE_PACK_REVIEW.md).
+> Real installed-Kdenlive/companion integration validation remains open.
+
+> v1.13: native launcher, full/settings backups, transactional unpatch and
+> official update notices implemented; licensed launcher font bundled. See
+> [launcher](LAUNCHER.md) and [appearance assessment](APPEARANCE.md). Live Kdenlive
+> installation/upgrade testing and an optional licensed icon theme remain open.
+
+> v1.12 image review: Editing tab grouping and classic Color full-height rail
+> implemented; explicit reference screen sizing and split tiling checks added.
+> [Image evidence and acceptance limits](VISUAL_REVIEW.md). Live Kdenlive validation
+> remains pending; these changes do not increase a measured fidelity percentage.
+
+> v1.11 review (2026-12-11): counts below are historical config milestones,
+> not measured Premiere fidelity. Display specs and theme overlays are not
+> proof of runtime behavior. See [refinements](REFINEMENTS.md) for current evidence.
+
 # Roadmap & completion
 
 Where KREMIERE stands and what remains. Statuses: **done** = shipped in

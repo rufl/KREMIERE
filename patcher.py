@@ -17,7 +17,7 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-PATCHER_VERSION = "1.10.0"
+PATCHER_VERSION = "1.14.0"
 MARKER_ATTR = "kremiere_premiere"
 
 # Premiere Pro defaults -> Kdenlive action ids that already exist in a user's
@@ -113,6 +113,22 @@ PREMIERE_SHORTCUTS = {
     "tool_hand": "H",
     "tool_zoom": "Z",
 }
+
+# Native IDs verified against KDE/kdenlive data/shortcuts/Premiere.
+# Map only directly equivalent commands; trim modes are not interchangeable.
+NATIVE_SHORTCUT_ALIASES = {
+    "select_tool": "tool_selection", "razor_tool": "tool_razor",
+    "monitor_play": "play_pause", "monitor_pause": "shuttle_stop",
+    "monitor_seek_backward": "shuttle_reverse", "monitor_seek_forward": "shuttle_forward",
+    "monitor_seek_backward-one-frame": "previous_frame",
+    "monitor_seek_forward-one-frame": "next_frame",
+    "mark_in": "set_in_point", "mark_out": "set_out_point",
+    "seek_zone_start": "go_to_in_point", "seek_zone_end": "go_to_out_point",
+    "insert_to_in_point": "insert_clip", "overwrite_to_in_point": "overwrite_clip",
+    "cut_timeline_clip": "add_edit",
+}
+PREMIERE_SHORTCUTS.update({native: PREMIERE_SHORTCUTS[reference]
+                           for native, reference in NATIVE_SHORTCUT_ALIASES.items()})
 
 # Premiere Pro menu order. Existing Kdenlive menus keep their actions;
 # missing Premiere menus are inserted in this relative order.
@@ -376,6 +392,11 @@ def patch_shortcuts_xml(cfg):
                     key.set("sequence", want); changed += 1
             elif (key.text or "").strip() != want:
                 key.text = want; changed += 1
+    # Kdenlive's exported keyboard schemes use ActionProperties/Action.
+    for action in root.findall(".//ActionProperties/Action"):
+        name = action.get("name")
+        if name in PREMIERE_SHORTCUTS and action.get("shortcut") != PREMIERE_SHORTCUTS[name]:
+            action.set("shortcut", PREMIERE_SHORTCUTS[name]); changed += 1
     if changed:
         write_xml(tree, p)
     return p, changed
@@ -394,7 +415,7 @@ BASE_MAPPING = {
     "history": "History",
     "audio_mixer": "Audio Mixer",
     "markers": "Timeline guides/markers (partial)",
-    "text_transcript": "Subtitles dock (partial; no text-based editing)",
+    "text_transcript": "Speech Editor + Subtitles (source-transcript editing; timeline editing partial)",
     "scopes": "Waveform/Vectorscope/RGB Parade/Histogram widgets",
     "lumetri_color": "unmapped: use Effects/Composite (no color panel)",
     "essential_graphics": "unmapped: use Subtitles/Titles (partial)",
@@ -451,18 +472,21 @@ def premiere_layout(wid, name, panels, unmapped=(), reference="", splitter=None,
                                "render_at_maximum_depth": False},
             "workspace_options": {"reset_key": "Alt+Shift+0",
                                   "lockable": True, "save_changes": True},
-            "shortcuts_mode": "premiere", "theme": "premiere_dark"}
+            "shortcuts_mode": "premiere", "theme": "premiere_dark",
+            "options_status": "reference_only; native settings are listed in NATIVE_DISPLAY_SETTINGS"}
 
 
 LAYOUTS = [
     premiere_layout("premiere_editing", "Premiere Pro — Editing", {
-        "top_left": ["project_bin", "effect_controls"],
-        "top_center": ["source_monitor"],
+        "top_left": ["source_monitor", "effect_controls", "history"],
         "top_right": ["program_monitor"],
-        "right": ["lumetri_color", "essential_graphics", "history", "markers"],
-        "bottom": ["timeline"]},
+        "bottom_left": ["project_bin", "effects", "transitions", "markers"],
+        "bottom": ["timeline"],
+        "bottom_right": ["audio_mixer"]},
         unmapped=("lumetri_color", "essential_graphics"),
-        reference="Project+Effect Controls top-left; Source | Program monitors top-center/right; timeline full-width bottom"),
+        splitter={"top_row_height_pct": 55, "left_column_width_pct": 50,
+                  "right_column_width_pct": 0},
+        reference="Source/Effect Controls tab group upper-left; Program upper-right; Project bin bottom-left; timeline bottom-center; native mixer bottom-right"),
     premiere_layout("premiere_assembly", "Premiere Pro — Assembly", {
         "top_left": ["project_bin"],
         "top_center": ["source_monitor"],
@@ -481,10 +505,14 @@ LAYOUTS = [
     premiere_layout("premiere_color", "Premiere Pro — Color", {
         "left": ["scopes"],
         "top_right": ["program_monitor"],
-        "right": ["lumetri_color"],
-        "bottom": ["project_bin", "timeline"]},
+        "right_full_height": ["lumetri_color"],
+        "bottom_left": ["project_bin"],
+        "bottom": ["timeline"],
+        "bottom_right": ["audio_mixer"]},
         unmapped=("lumetri_color",),
-        reference="Scopes left of Program Monitor; Lumetri panel right; bins+timeline below"),
+        splitter={"top_row_height_pct": 57, "left_column_width_pct": 44,
+                  "right_column_width_pct": 28},
+        reference="Classic Color: scopes and Program above bins/timeline; full-height right controls rail mapped to native Effect Stack (not Lumetri)"),
     premiere_layout("premiere_audio", "Premiere Pro — Audio", {
         "top_left": ["audio_clip_mixer"],
         "top_right": ["program_monitor"],
@@ -507,16 +535,18 @@ LAYOUTS = [
 # Kdenlive's Manage Layouts export; widget uniqueNames per KDE/kdenlive
 # data/layouts/editing.json). Rows: (tabbed dock widgets, width fraction).
 KDENLIVE_WIDGETS = ["clip_properties", "timeline", "project_bin", "library",
-    "subtitles", "textedit", "timeremap", "markers", "screengrab",
+    "textedit", "subtitles", "timeremap", "markers", "screengrab",
     "audiospectrum", "clipmonitor", "projectmonitor", "notes_widget",
     "media_browser", "onlineresources", "effect_stack", "effect_list",
     "transition_list", "undo_history", "mixer", "vectorscope", "waveform",
     "rgb_parade", "histogram"]
 REAL_LAYOUTS = {
-    "premiere_editing": {"top": [(["project_bin", "effect_stack", "undo_history"], .30),
-                                 (["clipmonitor"], .33), (["projectmonitor"], .22),
-                                 (["effect_list", "transition_list", "markers"], .15)],
-                         "bottom": [(["timeline"], 1.0)]},
+    # Observed in public Editing screenshots: two upper groups, Source active;
+    # Effect Controls shares its tab group instead of consuming a third column.
+    "premiere_editing": {"top": [(["clipmonitor", "effect_stack", "clip_properties", "undo_history"], .50),
+                                 (["projectmonitor"], .50)],
+                         "bottom": [(["project_bin", "media_browser", "effect_list", "transition_list", "markers"], .26),
+                                    (["timeline"], .66), (["mixer"], .08)]},
     "premiere_assembly": {"top": [(["project_bin", "media_browser"], .35),
                                   (["clipmonitor"], .30), (["projectmonitor"], .35)],
                           "bottom": [(["timeline"], 1.0)]},
@@ -524,60 +554,96 @@ REAL_LAYOUTS = {
                                  (["projectmonitor"], .35),
                                  (["effect_list", "transition_list"], .30)],
                          "bottom": [(["timeline"], 1.0)]},
-    "premiere_color": {"top": [(["waveform", "vectorscope", "rgb_parade", "histogram"], .25),
-                               (["projectmonitor"], .45),
-                               (["effect_stack", "clip_properties", "project_bin"], .30)],
-                       "bottom": [(["timeline"], 1.0)]},
+    # Adobe's classic Color image has a full-height control rail on the right.
+    # Kdenlive's Effect Stack occupies that region; it is not a Lumetri replica.
+    "premiere_color": {"top": [(["waveform", "vectorscope", "rgb_parade", "histogram"], .44),
+                               (["projectmonitor"], .56)],
+                       "bottom": [(["project_bin", "media_browser", "effect_list"], .27),
+                                  (["timeline"], .65), (["mixer"], .08)],
+                       "right_sidebar": {"tabs": ["effect_stack", "clip_properties"], "width_pct": 28}},
     "premiere_audio": {"top": [(["clip_properties", "effect_stack"], .30),
                                (["projectmonitor"], .40), (["mixer"], .30)],
-                       "bottom": [(["timeline"], 1.0)]},
-    "premiere_text": {"top": [(["subtitles", "textedit"], .35),
+                       "bottom": [(["project_bin", "media_browser"], .25), (["timeline"], .75)]},
+    "premiere_text": {"top": [(["textedit", "subtitles"], .35),
                               (["projectmonitor"], .40), (["project_bin"], .25)],
                       "bottom": [(["timeline"], 1.0)]},
 }
 
-def _sizing(w, h, pct):
-    return {"geometry": {"height": h, "width": w, "x": 0, "y": 0},
+def _sizing(w, h, pct, x=0, y=0):
+    return {"geometry": {"height": h, "width": w, "x": x, "y": y},
             "maxSizeHint": {"height": 524317, "width": 524327},
             "minSize": {"height": 60, "width": 80},
             "percentageWithinParent": pct}
 
 
-def build_kddock_layout(wid):
+def parse_screen_size(value):
+    try:
+        width, height = (int(part) for part in value.lower().split("x"))
+        if width < 1024 or height < 720:
+            raise ValueError
+        return width, height
+    except (ValueError, AttributeError):
+        raise argparse.ArgumentTypeError("screen size must be WIDTHxHEIGHT, at least 1024x720")
+
+
+def build_kddock_layout(wid, screen_size=(1920, 1080)):
     spec = REAL_LAYOUTS[wid]
     data = next(d for d in LAYOUTS if d["id"] == wid)
     top_pct = data["splitter"]["top_row_height_pct"] / 100.0
-    W, H = 1914, 1049
+    screen_w, screen_h = screen_size
+    if screen_w < 1024 or screen_h < 720:
+        raise ValueError("screen size must be at least 1024x720")
+    # Logical pixels. Reserve the same window and toolbar insets as the upstream
+    # reference, but constrain the window to the requested screen dimensions.
+    W, H = screen_w - 6, screen_h - 151
+    sidebar = spec.get("right_sidebar")
+    side_w = round(W * sidebar["width_pct"] / 100) if sidebar else 0
+    content_w = W - side_w
     frames, visible = {}, []
     next_id = [2000]
 
+    def leaf(tabs, x, y, w, h, pct, local_x=0):
+        fid = str(next_id[0]); next_id[0] += 1
+        frames[fid] = {"currentTabIndex": 0, "dockWidgets": list(tabs),
+                       "geometry": {"height": h, "width": w, "x": x, "y": y},
+                       "id": fid, "isNull": False,
+                       "mainWindowUniqueName": "KdenliveKDDock",
+                       "objectName": tabs[0], "options": 0}
+        visible.extend(tabs)
+        return {"guestId": fid, "isContainer": False, "isVisible": True,
+                "sizingInfo": _sizing(w, h, pct, x=local_x)}
+
     def row(frames_spec, y, h):
+        # Respect our serialized 80px minimum on narrow screens. Rebalance the
+        # largest region when a slim native mixer would fall below that floor.
+        widths = [round(content_w * frac) for _, frac in frames_spec]
+        widths[-1] = content_w - sum(widths[:-1])
+        widths = [max(80, width) for width in widths]
+        excess = sum(widths) - content_w
+        if excess > 0:
+            widest = max(range(len(widths)), key=widths.__getitem__)
+            widths[widest] -= excess
         leaves, x = [], 0
-        for tabs, frac in frames_spec:
-            fid = str(next_id[0]); next_id[0] += 1
-            w = int(round(W * frac))
-            frames[fid] = {"currentTabIndex": 0, "dockWidgets": list(tabs),
-                           "geometry": {"height": h, "width": w, "x": x, "y": y},
-                           "id": fid, "isNull": False,
-                           "mainWindowUniqueName": "KdenliveKDDock",
-                           "objectName": tabs[0], "options": 0}
-            visible.extend(tabs)
-            leaves.append({"guestId": fid, "isContainer": False, "isVisible": True,
-                           "sizingInfo": _sizing(w, h, frac)})
+        for (tabs, _), w in zip(frames_spec, widths):
+            leaves.append(leaf(tabs, x, y, w, h, w / content_w, local_x=x))
             x += w
         return leaves
 
-    top_h = int(round(H * top_pct))
+    top_h = round(H * top_pct)
     top = {"children": row(spec["top"], 0, top_h), "isContainer": True,
            "isVisible": False, "orientation": 1,
-           "sizingInfo": _sizing(W, top_h, top_pct)}
+           "sizingInfo": _sizing(content_w, top_h, top_pct)}
     bot_h = H - top_h
     bot = {"children": row(spec["bottom"], top_h, bot_h), "isContainer": True,
            "isVisible": False, "orientation": 1,
-           "sizingInfo": _sizing(W, bot_h, 1.0 - top_pct)}
+           "sizingInfo": _sizing(content_w, bot_h, 1.0 - top_pct, y=top_h)}
     vbox = {"children": [top, bot], "isContainer": True, "isVisible": False,
-            "orientation": 2, "sizingInfo": _sizing(W, H, 1.0)}
-    root = {"children": [vbox], "isContainer": True, "isVisible": False,
+            "orientation": 2, "sizingInfo": _sizing(content_w, H, content_w / W)}
+    children = [vbox]
+    if sidebar:
+        children.append(leaf(sidebar["tabs"], content_w, 0, side_w, H,
+                             side_w / W, local_x=content_w))
+    root = {"children": children, "isContainer": True, "isVisible": False,
             "orientation": 1, "sizingInfo": _sizing(W, H, 0.0)}
     all_docks = [{"lastCloseReason": 0,
                   "lastPosition": {"lastFloatingGeometry": {"height": 0, "width": 0, "x": 0, "y": 0},
@@ -592,17 +658,105 @@ def build_kddock_layout(wid):
             "closedDockWidgets": [n for n in KDENLIVE_WIDGETS if n not in visible],
             "floatingWindows": [],
             "mainWindows": [{"affinities": None,
-                             "geometry": {"height": 1119, "width": 1916, "x": 1, "y": 31},
+                             "geometry": {"height": screen_h - 81, "width": screen_w - 4, "x": 1, "y": 31},
                              "isVisible": True,
                              "multiSplitterLayout": {"frames": frames, "layout": root},
                              "normalGeometry": {"height": 0, "width": 0, "x": 0, "y": 0},
                              "options": 0, "screenIndex": 0,
-                             "screenSize": {"height": 1200, "width": 1920},
+                             "screenSize": {"height": screen_h, "width": screen_w},
                              "uniqueName": "KdenliveKDDock", "windowState": 0}],
             "screenInfo": [{"devicePixelRatio": 1.0,
-                            "geometry": {"height": 1200, "width": 1920, "x": 0, "y": 0},
+                            "geometry": {"height": screen_h, "width": screen_w, "x": 0, "y": 0},
                             "index": 0, "name": ""}],
             "serializationVersion": 3}
+
+
+def valid_kddock_layout(d):
+    """Check tree/frame references and widget coverage, not just file presence."""
+    try:
+        if d["serializationVersion"] != 3:
+            return False
+        split = d["mainWindows"][0]["multiSplitterLayout"]
+        frames = split["frames"]
+        guests = []
+        def visit(node):
+            g = node["sizingInfo"]["geometry"]
+            if g["width"] <= 0 or g["height"] <= 0 or g["x"] < 0 or g["y"] < 0:
+                raise ValueError("invalid node geometry")
+            if node["isContainer"]:
+                horizontal = node["orientation"] == 1
+                if node["orientation"] not in (1, 2) or not node["children"]:
+                    raise ValueError("invalid split")
+                edge = 0
+                for child in node["children"]:
+                    cg = child["sizingInfo"]["geometry"]
+                    if horizontal:
+                        if cg["x"] != edge or cg["y"] != 0 or cg["height"] != g["height"]:
+                            raise ValueError("horizontal split does not tile its parent")
+                        edge += cg["width"]
+                    else:
+                        if cg["y"] != edge or cg["x"] != 0 or cg["width"] != g["width"]:
+                            raise ValueError("vertical split does not tile its parent")
+                        edge += cg["height"]
+                    visit(child)
+                if edge != g["width" if horizontal else "height"]:
+                    raise ValueError("split extent does not match its parent")
+            else:
+                guests.append(node["guestId"])
+        visit(split["layout"])
+        if len(guests) != len(set(guests)) or set(guests) != set(frames):
+            return False
+        visible = []
+        for fid, frame in frames.items():
+            tabs = frame["dockWidgets"]
+            if frame["id"] != fid or not tabs or not 0 <= frame["currentTabIndex"] < len(tabs):
+                return False
+            if frame["geometry"]["width"] <= 0 or frame["geometry"]["height"] <= 0:
+                return False
+            visible.extend(tabs)
+        closed = d["closedDockWidgets"]
+        universe = [dock["uniqueName"] for dock in d["allDockWidgets"]]
+        return ("timeline" in visible and len(visible) == len(set(visible))
+                and len(closed) == len(set(closed)) and not set(visible) & set(closed)
+                and len(universe) == len(set(universe))
+                and set(visible) | set(closed) == set(universe) == set(KDENLIVE_WIDGETS))
+    except (KeyError, TypeError, IndexError, ValueError):
+        return False
+
+
+# Source: KDE/kdenlive src/kdenlivesettings.kcfg. These are native global
+# preferences, not the aspirational per-workspace options in reference JSON.
+NATIVE_DISPLAY_SETTINGS = {
+    "bin": {"hoverPreview": "true"},
+    "timeline": {"videothumbnails": "true", "audiothumbnails": "true", "autoscroll": "true"},
+    "unmanaged": {"snaptopoints": "true"},
+}
+
+
+def patch_native_display(cfg):
+    rc = cfg / "kdenliverc"
+    if not rc.is_file():
+        return 0
+    cp = configparser.ConfigParser(interpolation=None, strict=False)
+    cp.optionxform = str
+    try:
+        cp.read(str(rc), encoding="utf-8")
+    except (configparser.Error, UnicodeDecodeError, OSError):
+        return 0
+    changed = 0
+    for group, values in NATIVE_DISPLAY_SETTINGS.items():
+        if not cp.has_section(group):
+            cp.add_section(group)
+        for key, value in values.items():
+            if cp.get(group, key, fallback=None) != value:
+                cp.set(group, key, value)
+                changed += 1
+    if changed:
+        import io
+        out = io.StringIO()
+        cp.write(out)
+        write_text_atomic(rc, out.getvalue())
+    return changed
 
 
 THEME_PALETTES = {
@@ -636,7 +790,7 @@ def build_theme_tree(style_name="premiere_dark"):
     return ET.ElementTree(root)
 
 
-def patch_layouts_and_theme(cfg, created):
+def patch_layouts_and_theme(cfg, created, screen_size=(1920, 1080)):
     changed = 0
     layouts = cfg / "layouts"; layouts.mkdir(exist_ok=True)
     for data in LAYOUTS:
@@ -649,7 +803,7 @@ def patch_layouts_and_theme(cfg, created):
         write_text_atomic(p, payload); changed += 1
     for wid in REAL_LAYOUTS:
         p = layouts / f"{wid}_kddock.json"
-        payload = json.dumps(build_kddock_layout(wid), indent=1) + "\n"
+        payload = json.dumps(build_kddock_layout(wid, screen_size=screen_size), indent=1) + "\n"
         if p.is_file() and p.read_text(encoding="utf-8") == payload:
             continue
         if not p.exists():
@@ -674,13 +828,14 @@ def patch_layouts_and_theme(cfg, created):
 
 # ---------- Commands ----------
 
-def apply(cfg_override=None, kxmlgui_override=None, force=False, dry_run=False):
+def apply(cfg_override=None, kxmlgui_override=None, force=False, dry_run=False,
+          screen_size=(1920, 1080)):
     cfg, gui = resolve_dirs(cfg_override, kxmlgui_override)
     if not cfg.is_dir():
         print(f"ERROR: config dir not found: {cfg}\nRun Kdenlive once, or pass --config-dir.")
         return 1
     if dry_run:
-        print(f"[dry-run] would patch menubar under {gui}, layouts/theme under {cfg}")
+        print(f"[dry-run] would patch menubar under {gui}, layouts/theme under {cfg}; screen {screen_size[0]}x{screen_size[1]}")
         return 0
     backup = None if (already_patched(cfg, gui) and not force) else make_backup(cfg, gui)
     created = []
@@ -699,7 +854,8 @@ def apply(cfg_override=None, kxmlgui_override=None, force=False, dry_run=False):
     if sp:
         results.append(f"shortcuts.xml remapped: {n2}")
 
-    n3 = patch_layouts_and_theme(cfg, created)
+    results.append(f"native display settings changed: {patch_native_display(cfg)}")
+    n3 = patch_layouts_and_theme(cfg, created, screen_size=screen_size)
     results.append(f"layout/theme files written: {n3}")
 
     manifest = cfg / "kremiere.json"
@@ -777,7 +933,7 @@ def verify(cfg_override=None, kxmlgui_override=None, as_json=False):
         if p.is_file():
             try:
                 d = json.loads(p.read_text(encoding="utf-8"))
-                ok = d["kdenliveInfo"][0]["id"] == wid + "_kddock" and "timeline" in str(d["mainWindows"][0]["multiSplitterLayout"]["frames"])
+                ok = d["kdenliveInfo"][0]["id"] == wid + "_kddock" and valid_kddock_layout(d)
             except Exception:
                 ok = False
         check(f"real Kdenlive layout {wid}_kddock.json", ok)
@@ -903,10 +1059,20 @@ def parity(cfg_override=None, kxmlgui_override=None, min_score=0.0, as_json=Fals
                 key = sc.find("key")
                 if sc.get("name") and key is not None and key.get("sequence"):
                     got.setdefault(sc.get("name"), key.get("sequence"))
+            for action in r.findall(".//ActionProperties/Action"):
+                if action.get("name") and action.get("shortcut") is not None:
+                    got.setdefault(action.get("name"), action.get("shortcut"))
     miss = [a for a, s in PREMIERE_SHORTCUTS.items() if got.get(a) != s]
     area("shortcuts", len(PREMIERE_SHORTCUTS) - len(miss), len(PREMIERE_SHORTCUTS), miss)
     miss = [d["id"] for d in LAYOUTS if not (cfg / "layouts" / f"{d['id']}.json").is_file()]
-    miss += [w + "_kddock" for w in REAL_LAYOUTS if not (cfg / "layouts" / f"{w}_kddock.json").is_file()]
+    for w in REAL_LAYOUTS:
+        try:
+            d = json.loads((cfg / "layouts" / f"{w}_kddock.json").read_text(encoding="utf-8"))
+            ok_layout = d["kdenliveInfo"][0]["id"] == w + "_kddock" and valid_kddock_layout(d)
+        except (OSError, ValueError, KeyError, TypeError, IndexError):
+            ok_layout = False
+        if not ok_layout:
+            miss.append(w + "_kddock")
     area("workspaces", len(LAYOUTS) + len(REAL_LAYOUTS) - len(miss), len(LAYOUTS) + len(REAL_LAYOUTS), miss)
     tnames = ["premiere.kxmltheme", "premiere_light.kxmltheme", "premiere_black.kxmltheme"]
     miss = [t for t in tnames if not (cfg / "themes" / t).is_file()]
@@ -915,12 +1081,14 @@ def parity(cfg_override=None, kxmlgui_override=None, min_score=0.0, as_json=Fals
     ok = overall >= min_score
     if as_json:
         print(json.dumps({"areas": areas, "overall_percent": overall,
-                          "min": min_score, "ok": ok}))
+                          "min": min_score, "ok": ok,
+                          "measurement": "config coverage; not visual or behavioral Premiere parity"}))
     else:
         for name, a in areas.items():
             print(f"  {name}: {a['present']}/{a['total']} ({a['percent']}%)")
             if a["missing"]:
                 print(f"    missing: {', '.join(a['missing'][:12])}")
+        print("Measurement: config coverage; not visual or behavioral Premiere parity")
         print(f"Parity: {overall}% (min {min_score}%) {'OK' if ok else 'BELOW MINIMUM'}")
     return 0 if ok else 1
 
@@ -936,6 +1104,8 @@ def main(argv=None):
     sub.add_parser("backup")
     p = sub.add_parser("apply"); p.add_argument("--force", action="store_true")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--screen-size", type=parse_screen_size, default=(1920, 1080),
+                   help="layout reference screen in logical pixels, e.g. 1366x768 (default: 1920x1080)")
     sub.add_parser("verify")
     sub.add_parser("rollback")
     sub.add_parser("uninstall")
@@ -952,7 +1122,7 @@ def main(argv=None):
         cfg, gui = resolve_dirs(a.config_dir, a.kxmlgui_dir)
         return 0 if make_backup(cfg, gui) else 1
     if a.cmd == "apply":
-        return apply(force=a.force, dry_run=a.dry_run, **kw)
+        return apply(force=a.force, dry_run=a.dry_run, screen_size=a.screen_size, **kw)
     if a.cmd == "verify":
         return verify(as_json=a.as_json, **kw)
     if a.cmd in ("rollback", "uninstall"):

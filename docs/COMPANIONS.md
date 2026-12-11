@@ -1,0 +1,97 @@
+﻿# Companion workflows and remaining gaps
+
+v1.14 uses supported Kdenlive extension points, not fictional KXMLGUI commands.
+The launcher writes `[env] defaultimageapp`, `defaultaudioapp`, `defaultvideoapp`
+and `glaxnimatePath` only for available tools. This matches the
+[Default Apps manual](https://docs.kdenlive.org/en/getting_started/configure_kdenlive/configuration_environment.html)
+and [Kdenlive 26.08.3 source](https://github.com/KDE/kdenlive/blob/v26.08.3/src/core.cpp).
+Qt receives an executable path and separate media arguments; no shell is used.
+All native connection changes live in the backed-up settings file.
+
+## Connect
+
+Open **Companion tools** in the launcher. Available programs are detected through
+PATH/common Windows folders; browse for portable/custom installs. Existing editor
+choices are kept unless **Replace my existing external-editor choices** is checked.
+Save preferences, then **Back up & patch**. A previously managed Kremiere hub path
+is updated on reapply when a new release is extracted elsewhere; a later manual
+user override is preserved.
+
+In a packaged launcher, native video **Edit Clip** can invoke the launcher itself.
+Kdenlive supplies a source-media filename, which opens the Workflow Hub instead
+of the setup window. From the launcher, **Workflow Hub** opens the same tools
+without a media file. Source-mode Python has no single executable entry point for
+this native bridge, so the video connection is enabled only in packaged builds.
+
+## Graphics and motion
+
+- [Glaxnimate](https://glaxnimate.org/) supplies editable vector animation through
+  Kdenlive's existing **Create animation / Edit Clip** `.rawr` integration. Follow
+  the [official round-trip guide](https://docs.kdenlive.org/en/titles_and_graphics/graphics_and_animations/glaxnimate.html).
+  Timeline background preview depends on opening the animation from the timeline.
+- [Inkscape](https://inkscape.org/) edits SVG/vector graphics through native image
+  **Edit Clip**. It is not a replacement for every raster-image editor; keep your
+  existing image editor if you prefer. Native Kdenlive titles remain available.
+- These mitigate lower thirds, vector graphics and motion-design needs. They do
+  not supply Premiere `.mogrt` templates, Essential Graphics parameters or Dynamic
+  Link. Imported media/native `.rawr` are the interchange, not Adobe formats.
+
+## Color
+
+Kdenlive already has effects, scopes and a native
+[Apply LUT effect](https://docs.kdenlive.org/en/effects_and_filters/video_effects/color_image_correction/applylut.html).
+The small bundled Creative Look builder writes 17-point `.cube` files from four
+controls. It is original MIT code, has no additional runtime dependency, and never
+rewrites the selected source clip. Choose **Apply LUT → Custom** in Kdenlive and
+select the exported file. Check scopes and exposure before applying looks.
+
+This is a normalized, display-referred RGB creative transform with clipping.
+It is not a physically based white-balance control, display calibration,
+HDR/log conversion or a Lumetri-equivalent color-management implementation.
+
+[Natron](https://natrongithub.github.io/) is an optional heavier companion for
+node compositing/color work. Its launch button opens existing `.ntp` projects;
+video files are not passed as if they were Natron projects. Add a Read node for
+source media, render a new file, then import that output into Kdenlive. Neither
+Natron nor a simple LUT replaces an integrated live grading panel.
+
+## Audio and stabilization
+
+[Audacity](https://www.audacityteam.org/) connects through native audio **Edit Clip**.
+[Gyroflow](https://gyroflow.xyz/) opens compatible source video from the Hub for
+gyro-based stabilization. Work on duplicates or new output files; editing source
+media in an external editor can affect every project referencing that source.
+The Hub does not automatically render, replace timeline items or infer edit ranges.
+
+## Text and captions: correcting an older limitation
+
+Kdenlive does have partial text-based editing. Its
+[Speech Editor](https://docs.kdenlive.org/en/effects_and_filters/speech_to_text.html)
+can recognize speech and insert selected source-transcript ranges into a timeline.
+The Kremiere Text workspace now makes Speech Editor the initial tab, with Subtitles
+beside it. Configure Whisper/Vosk and models through Kdenlive; they are not silently
+installed by this patch. This is a source/pre-edit workflow, not transcript-driven
+deletion across an already assembled sequence.
+
+[Subtitle Edit](https://github.com/SubtitleEdit/subtitleedit) is an optional
+installed companion for correcting/timing SRT/ASS/VTT files. The Hub opens supported
+subtitle files; import corrected subtitles into Kdenlive. Its platform/package
+requirements are those of Subtitle Edit, not requirements imposed on all Kremiere
+users. Auto-Editor and whisper.cpp were considered as optional rough-cut and
+transcription tools; no automatic timeline conversion or model runner is claimed.
+
+## Boundaries
+
+- Calls are source-file round trips, not access to Kdenlive's selected timeline
+  range, current effects, proxy state or unsaved sequence.
+- Missing programs are shown with website links; there is no silent installer.
+- Unsupported media types open a tool without pretending it can load that file.
+- Flatpak Kdenlive uses sandbox-specific/hardcoded external-app behavior. The native
+  bridge is intended for native packages/AppImages; Flatpak is not certified here.
+- The configuration wiring and argument handling are tested with fake installations.
+  Real companion-tool rendering and live Kdenlive dispatch still require acceptance
+  tests on installed software.
+
+No companion code or binaries are redistributed. Glaxnimate, Inkscape, Audacity,
+Gyroflow, Natron and Subtitle Edit retain their own licenses. Follow each upstream
+project's license when obtaining or redistributing it independently.

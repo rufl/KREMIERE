@@ -1,3 +1,7 @@
+> v1.11 review (2026-12-11): counts below are historical config milestones,
+> not measured Premiere fidelity. Display specs and theme overlays are not
+> proof of runtime behavior. See [refinements](REFINEMENTS.md) for current evidence.
+
 # Parity map: FilmCraft aims → KREMIERE translation
 
 FilmCraft (storytold/filmcraft) is a clean-room Premiere Pro reimplementation

@@ -1,156 +1,132 @@
-# KREMIERE
+﻿# Kremiere
 
-Restructure and skin Kdenlive to match Adobe Premiere Pro — menus, workspace
-layouts, keyboard shortcuts, and theme — at the config layer only. No binary
-or resource edits; pure KXMLGUI/XML/JSON overrides in your user config.
-Python 3.13 standard library only; zero dependencies at runtime.
+A reversible workspace and workflow pack for **Kdenlive**, built for editors
+arriving from Adobe Premiere Pro. Familiar panel positions and keyboard habits,
+with native tools and optional open-source companions. Independent project;
+no Adobe branding or proprietary application resources are included.
 
-## What it does
+**[Download Windows and Linux releases](https://github.com/rufl/KREMIERE/releases)** ·
+[Launcher guide](docs/LAUNCHER.md) · [Companion workflows](docs/COMPANIONS.md) ·
+[History and credits](docs/HISTORY.md)
 
-`apply` (auto-backs-up first):
+## Start editing
 
-- **Menubar** — merges Premiere Pro menus (`Clip`, `Sequence`, `Markers`,
-  `Graphics`) into your existing `kdenliveui.rc` in Premiere order, or creates
-  `menubar.xml` if none exists. Existing/custom menus and actions preserved.
-- **Shortcuts** — remaps actions *already present* in `kdenliverc [Shortcuts]`
-  (and `shortcuts.xml` if present) to Premiere keys: `I`/`O` in/out, `,`/`.`
-  insert/overwrite, `V`/`C`/`H`/`Z` tools, space transport. Unknown/custom
-  keys untouched. Full table written to `premiere_shortcuts.json`.
-- **Workspaces** — `layouts/premiere_editing.json`, `premiere_effects.json`,
-  `premiere_color_audio.json` (project | monitors / timeline / effects panels).
-- **Theme** — `themes/premiere.kxmltheme`, dark Premiere palette (`#232323`,
-  `#0078d7` highlight).
+1. Install stable **Kdenlive 26.08 or newer**, run it once, then close it.
+2. Download the package for your operating system from Releases.
+3. Open **Kremiere Launcher**. Detect or browse to Kdenlive, pick your workspace
+   and reference screen size, then inspect **Preview changes**.
+4. Choose **Back up & patch**. Open Kdenlive when it completes.
+5. Close Kdenlive and choose **Unpatch / restore settings** whenever needed.
 
-Idempotent: re-running `apply` changes nothing and takes no extra backup.
-`rollback` restores the pre-patch backup and deletes files KREMIERE created.
+### Windows x86_64
 
-## Roadmap & completion
+Open the standalone `Kremiere-Launcher-…-windows-x86_64.exe`, or extract the ZIP
+and run `kremiere-launcher.exe`. No Python installation or administrator access
+is required. Full installation copy is selected by default; settings backup is
+always performed. Unrecognized installation folders can use settings-only backup.
+The executable is unsigned; release checksums are provided separately.
 
-Actionable completion: **12 of 15 items done (80%)** — green shipped,
-amber pending next, grey closed by design (native/n-a). Full detail:
-[`docs/ROADMAP.md`](docs/ROADMAP.md).
+### Linux x86_64
+
+Extract the `.tar.gz` into a permanent folder and run `./kremiere-launcher`.
+The binary targets glibc-based desktop distributions equivalent to Ubuntu 22.04+
+(glibc 2.35+), with X11 or XWayland available. Python is bundled. Native Kdenlive
+packages and browsed AppImages are supported targets; AppImages must already be
+executable. Flatpak host/sandbox bridging is not certified in this release.
+
+Settings-only backup is the Linux default: the launcher does not copy `/usr`.
+For an application-menu entry, run `./kremiere-launcher --install-desktop` after
+choosing a permanent extraction directory. This writes only a user-local desktop
+entry. Re-run it if the folder moves. Musl/Alpine, ARM and macOS binaries are not
+provided in this release.
+
+## Included
+
+- **Six workspaces:** Editing, Assembly, Effects, classic Color, Audio and Text.
+  Editing groups Source/Effect Controls together, keeps Program beside them and
+  puts bins/timeline/mixer below. Color has a full-height control rail.
+- **Real settings handling:** settings file and layout/data paths are separate.
+  The selected workspace is requested through Kdenlive's native startup setting.
+- **Reversible patching:** exact settings snapshots, optional installation copy,
+  integrity checks, transaction recovery, and a safety snapshot before unpatch.
+- **Familiar shortcuts:** verified native action IDs are remapped only when
+  present. Existing custom commands and menus are preserved.
+- **Companion workflows:** optional Glaxnimate, Inkscape and Audacity connections
+  use Kdenlive's native commands. Video **Edit Clip** can open the bundled
+  Workflow Hub, with optional Gyroflow, Natron and Subtitle Edit launch buttons.
+  Existing external-editor choices are preserved unless replacement is selected.
+- **Small creative LUT builder:** export an original `.cube` look from exposure,
+  contrast, saturation and warm-tint controls; apply it with native Apply LUT.
+  It is a display-referred creative transform, not log/HDR color management.
+- **Native transcript workflow:** Text opens Speech Editor first. Kdenlive can
+  build source ranges from a transcript after configuring Whisper/Vosk models.
+- **Update notices:** official KDE/GitHub checks on startup, manually and every
+  24 hours while open; changed Kdenlive executables are detected too.
+- **Licensed appearance:** Source Sans 3 in the Windows launcher; optional native
+  Breeze icons in Kdenlive. No proprietary Adobe Clean or extracted icons.
+
+No companion applications or speech models are silently installed. External
+workflows open source media, not timeline state. Save a new output and import it
+back when a tool has no native round-trip format.
+
+## What is actually covered
+
+| Area | Available | Boundary |
+|---|---|---|
+| Workspace positions | Generated KDDockWidgets layouts and startup setting | Native minimum sizes/DPI can change the result; real installed-app validation remains open |
+| Color | Native effects/scopes, Apply LUT, bundled LUT builder, optional Natron | No Lumetri panel replica or automatic HDR/log pipeline |
+| Titles/motion | Native titles, SVG editing with Inkscape, Glaxnimate `.rawr` integration | No `.mogrt`, Essential Graphics or Dynamic Link compatibility |
+| Text editing | Native Speech Editor inserts selected source-transcript ranges | Models must be configured; not sequence-wide text deletion |
+| Source / Program | Kdenlive Clip / Project Monitor | Independent native widgets and behavior |
+| Menu/theme overlays | Original configuration/reference files | File presence does not prove runtime menu/theme activation |
+| Release validation | Unit/GUI tests and native frozen smoke checks on both OSes | Not a side-by-side Premiere test or a certification of native Kdenlive integration |
+
+## Roadmap
 
 ```mermaid
-flowchart TB
-    subgraph D["DONE — shipped (v1.1.0–v1.10.0)"]
-        direction LR
-        F1["Foundation: detection, atomic writes, backups, rollback"]
-        F2["Menus: 9 Premiere-order KXMLGUI menus"]
-        F3["Keyboard: 77 gated Premiere remaps"]
-        F4["Workspaces: 6 documented + splitters"]
-        F5["Themes: dark / light / black"]
-        F6["Display options: monitors, timeline, timecode, export"]
-        F7["Real dock layouts: 6x _kddock.json generated"]
-        F8["Agent surface: --json, parity command"]
-        F9["Standalone exe, 20 tests, docs"]
-        F1 --> F2 --> F3 --> F4 --> F5 --> F6 --> F7 --> F8 --> F9
-    end
-    subgraph P["PENDING — next"]
-        direction LR
-        P1["Verify _kddock.json in live Kdenlive"]
-        P2["Re-ground menus/shortcuts vs real kdenliverc"]
-        P3["Author per-panel ContextMenu nodes"]
-        P1 --> P2 --> P3
-    end
-    subgraph N["CLOSED — native / n-a by design"]
-        direction LR
-        N1["Lumetri / Essential Graphics / text-editing: n/a"]
-        N2["Codecs, GPU, interchange, .prproj: Kdenlive native"]
-        N3["Plugins, AI, MCP/engine control: native / n/a"]
-    end
-    F9 --> P1
+flowchart LR
+    A[Reversible launcher] --> B[Image-grounded workspaces]
+    B --> C[Native companion connections]
+    C --> D[Windows and Linux packages]
+    D --> E[Real Kdenlive integration tests]
+    E --> F[Optional licensed icon theme]
     classDef done fill:#1f6f43,color:#fff,stroke:none
-    classDef pend fill:#b07d10,color:#fff,stroke:none
-    classDef na fill:#555,color:#fff,stroke:none
-    class F1,F2,F3,F4,F5,F6,F7,F8,F9 done
-    class P1,P2,P3 pend
-    class N1,N2,N3 na
+    classDef next fill:#9c6c11,color:#fff,stroke:none
+    class A,B,C,D done
+    class E,F next
 ```
 
-| Phase | Status |
-|---|---|
-| R1 Foundation (detection, backups, atomic writes) | done — ██████████ 100% |
-| R2 Menus & keyboard (9 menus, 77 gated remaps) | done — ██████████ 100% |
-| R3 Workspaces & themes (6 layouts, 3 palettes) | done — ██████████ 100% |
-| R4 Display options (monitor/timeline/timecode/export) | done — ██████████ 100% |
-| R5 Measurement & agents (`parity`, `--json`) | done — ██████████ 100% |
-| R6 Real dock layouts (`*_kddock.json`) | generated — █████░░░░░ 50% (in-app verify pending) |
-| R7 Packaging & docs (exe, tests, HISTORY/PARITY) | done — ██████████ 100% |
-| P3 ContextMenu authoring | pending — ░░░░░░░░░░ 0% |
+This tracks shipped work, not a visual-fidelity percentage. See
+[roadmap](docs/ROADMAP.md), [image evidence](docs/VISUAL_REVIEW.md),
+[creative-pack review](docs/CREATIVE_PACK_REVIEW.md) and
+[font/icon assessment](docs/APPEARANCE.md).
 
-## Usage
+## Source and builds
 
-```bat
-kremiere.exe detect     REM locate Kdenlive config (or: python patcher.py detect)
-kremiere.exe backup     REM manual snapshot to sibling .kremiere_backups\
-kremiere.exe apply      REM patch (backs up automatically first)
-kremiere.exe verify     REM check menubar/layouts/theme/shortcuts
-kremiere.exe rollback   REM restore latest backup, remove created files
-kremiere.exe backups [--keep N]  REM list backups; prune all but newest N
-kremiere.exe uninstall  REM alias for rollback
-kremiere.exe parity [--min N]  REM score installed config vs Premiere references
-```
+Python 3.13 with Tcl/Tk is used for release builds. Runtime code uses the standard
+library. From source: `python launcher.py`; diagnostics include `--status`,
+`--verify-ui`, `--verify-workflows` and `--check-updates` with optional
+`--output report.json`.
 
-Options (before the subcommand): `--config-dir PATH`, `--kxmlgui-dir PATH`
-override auto-detection (also `KREMIERE_KDENLIVE_CFG` / `KREMIERE_KXMLGUI_DIR`).
-`apply --dry-run` prints intent without writing; `apply --force` re-merges.
-`--json` (before the subcommand) emits machine-readable output for
-`detect` / `verify` / `backups` / `parity`, for scripts and agents.
-
-Backups live in a `.kremiere_backups` folder next to your Kdenlive config
-folder (never inside it), timestamped, with a `manifest.json`.
-
-## Standalone executable (no Python needed)
-
-```bat
-build_exe.bat
-```
-
-Uses PyInstaller (`pip install pyinstaller` on the build machine only) and
-produces `dist\kremiere.exe` (~9 MB, single file).
-
-## Development
-
-```bash
+```console
+python -m pip install PyInstaller==6.22.3
 python -m unittest discover -s tests -v
+python tools/build_release.py
 ```
 
-Covers the apply → verify → re-apply (idempotent) → rollback cycle on a
-throwaway config, including preservation of custom menus/shortcut keys.
+On headless Linux, install Tcl/Tk/Xvfb and prefix tests/builds with `xvfb-run -a`.
+`build_exe.bat` remains a Windows convenience script. The GitHub Actions workflow
+builds and smoke-tests each OS natively; PyInstaller is not used as a cross-compiler.
 
-## Parity goals, translated from FilmCraft's clean-room aims
+The lower-level CLI `patcher.py`/`kremiere` remains available for explicitly chosen
+config profiles. Use the launcher for real native settings/data path handling;
+restore launcher backups with the launcher and CLI backups with the CLI.
 
-FilmCraft pursues functional parity with Premiere Pro: same panels,
-workspaces, tools and shortcuts, rebuilt clean-room. KREMIERE applies the
-same targets at Kdenlive's config layer (no engine/codec work — Kdenlive
-already provides those):
+## License and credits
 
-| Aim | KREMIERE translation | Status |
-|---|---|---|
-| Menus | Premiere menu order merged into KXMLGUI | done |
-| Keyboard | Premiere keys remapped where actions exist | done |
-| Tools | V/C/H/Z, Q/W ripple, E extend, Ctrl+K add-edit | done (gated) |
-| Workspaces | Assembly/Editing/Effects/Color/Audio/Text geometry + splitters; real Kdenlive dock layouts (`*_kddock.json`, Manage Layouts format) | done |
-| Monitors | playback/paused resolution, safe margins, guides, loop | done (options) |
-| Theme | dark + light + black functional palette overlays | done |
-| Atomic saves / recovery | atomic writes + timestamped backups | done |
-
-Hard limits (recorded per-layout in `unmapped_panels`): no Lumetri-equivalent
-color panel, no Essential Graphics equivalent, no text-based editing.
-Source/Program map to Kdenlive's Clip/Project Monitor widgets.
-Layouts document the target geometry regardless, so mapping is explicit.
-
-This project is not affiliated with Adobe, KDE, or FilmCraft — see
-`NOTICE.md`. Only functional conventions (names, positions, keys) are
-mirrored; no logos, artwork, fonts, or copied assets/text.
-
-Full version-by-version history, inspirations, and credits:
-[`docs/HISTORY.md`](docs/HISTORY.md); roadmap & completion:
-[`docs/ROADMAP.md`](docs/ROADMAP.md); FilmCraft-aim mapping:
-[`docs/PARITY.md`](docs/PARITY.md).
-
-## License
-
-MIT — see [`LICENSE`](LICENSE). (Third-party trademarks and projects
-referenced for interoperability belong to their owners — see
-`NOTICE.md`.)
+Kremiere code and original assets: MIT. Bundled Source Sans 3: SIL OFL 1.1 with
+its original notices and license, accessible in the launcher. Companion tools
+retain their own licenses and are installed separately. Inspirations include
+Premiere's functional conventions, FilmCraft, PhotoGIMP, Blender's Industry
+Compatible keymap and Bforartists; no implementation/assets from those packs
+were copied. See [NOTICE](NOTICE.md) and [full credits/history](docs/HISTORY.md).
