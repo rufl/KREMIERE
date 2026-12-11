@@ -79,7 +79,7 @@ The Hub does not automatically render, replace timeline items or infer edit rang
 Kdenlive does have partial text-based editing. Its
 [Speech Editor](https://docs.kdenlive.org/en/effects_and_filters/speech_to_text.html)
 can recognize speech and insert selected source-transcript ranges into a timeline.
-The Kremiere Text workspace now makes Speech Editor the initial tab, with Subtitles
+The Kremiere Captions and Graphics workspace now makes Speech Editor the initial tab, with Subtitles
 beside it. Configure Whisper/Vosk and models through Kdenlive; they are not silently
 installed by this patch. This is a source/pre-edit workflow, not transcript-driven
 deletion across an already assembled sequence.

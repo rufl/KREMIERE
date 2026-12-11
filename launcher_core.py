@@ -23,6 +23,9 @@ import patcher
 
 KDENLIVE_DOWNLOAD = "https://kdenlive.org/download/"
 KREMIERE_RELEASES = "https://github.com/rufl/KREMIERE/releases"
+# Releases list (not /latest): published Kremiere releases may be prereleases
+# ("Preview"), which /releases/latest never returns.
+KREMIERE_RELEASES_API = "https://api.github.com/repos/rufl/KREMIERE/releases?per_page=20"
 KREMIERE_LATEST = "https://api.github.com/repos/rufl/KREMIERE/releases/latest"
 KREMIERE_SOURCE = "https://raw.githubusercontent.com/rufl/KREMIERE/main/patcher.py"
 _MUTATION_LOCK = threading.Lock()
@@ -33,13 +36,20 @@ def utc_now():
 
 
 def version_tuple(value):
-    # Prereleases must never be advertised as stable updates.
+    # Stable versions only: prereleases must never be advertised as stable.
     match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", str(value).strip())
     return tuple(map(int, match.groups())) if match else None
 
 
+def _numeric_tuple(value):
+    # Leading numeric triple of any version string (beta suffix tolerated),
+    # for comparing an installed beta against stable releases.
+    match = re.match(r"v?(\d+)\.(\d+)\.(\d+)", str(value).strip())
+    return tuple(map(int, match.groups())) if match else None
+
+
 def newer(remote, local):
-    a, b = version_tuple(remote), version_tuple(local)
+    a, b = version_tuple(remote), _numeric_tuple(local)
     return a is not None and b is not None and a > b
 
 
@@ -232,6 +242,9 @@ def managed_files(profile):
     paths += [data / "layouts" / (d["id"] + ".json") for d in patcher.LAYOUTS]
     paths += [data / "layouts" / (wid + "_kddock.json") for wid in patcher.REAL_LAYOUTS]
     paths += [data / "themes" / name for name in ("premiere.kxmltheme", "premiere_light.kxmltheme", "premiere_black.kxmltheme")]
+    from native_appearance import scheme_path, previous_scheme_path
+    paths.append(scheme_path(profile))
+    paths.append(previous_scheme_path(profile))
     return list(dict.fromkeys(paths))
 
 
@@ -250,6 +263,8 @@ def validate_profile(profile):
     parser.read(rc, encoding="utf-8")  # Refuse malformed settings before any backup/patch.
     raw_targets = [rc, data / "shortcuts.xml", gui / "kdenliveui.rc", gui / "menubar.xml",
                    data / "premiere_shortcuts.json", data / "layouts", data / "themes"]
+    from native_appearance import scheme_path
+    raw_targets.append(scheme_path(profile).parent)
     if any(path.is_symlink() for path in raw_targets):
         raise RuntimeError("Symbolic-link patch targets are not supported.")
     for target in managed_files(profile):
@@ -268,27 +283,87 @@ def snapshot(profile, backups, label):
             shutil.copy2(target, dest / name)
             entry.update(file=name, sha256=file_hash(dest / name))
         entries.append(entry)
-    save_json(dest / "snapshot.json", {"created_utc": utc_now(), "profile": profile, "entries": entries})
+    save_json(dest / "snapshot.json", {"format_version":2, "created_utc": utc_now(), "profile": profile, "entries": entries})
     return dest
 
 
-def restore_snapshot(dest, profile):
-    dest = Path(dest).resolve()
-    manifest = read_json(dest / "snapshot.json")
-    allowed = {str(p) for p in managed_files(profile)}
-    entries = manifest.get("entries", [])
-    if {entry.get("target") for entry in entries} != allowed or len(entries) != len(allowed):
+def checked_snapshot(dest, profile, allow_legacy=False):
+    dest=Path(dest).resolve()
+    manifest=read_json(dest/"snapshot.json")
+    allowed={str(p) for p in managed_files(profile)}
+    from native_appearance import scheme_path, legacy_scheme_path, previous_scheme_path
+    scheme=str(scheme_path(profile)); legacy_scheme=str(legacy_scheme_path(profile)); previous_scheme=str(previous_scheme_path(profile))
+    legacy_no_scheme=allowed-{scheme,previous_scheme}
+    legacy_old_scheme=legacy_no_scheme|{legacy_scheme}
+    legacy_prev_scheme=legacy_no_scheme|{previous_scheme}
+    legacy_prev_and_old=legacy_no_scheme|{legacy_scheme,previous_scheme}
+    entries=manifest.get("entries",[])
+    targets={entry.get("target") for entry in entries}
+    # Snapshots predating the scheme (or using a dev scheme filename) stay
+    # readable on upgrade (allow_legacy, used by extend_baseline) or when
+    # pre-release; exact target-set matching applies either way.
+    valid_targets=targets==allowed or targets in (legacy_no_scheme,legacy_old_scheme,legacy_prev_scheme,legacy_prev_and_old) and (allow_legacy or "format_version" not in manifest)
+    if not valid_targets or len(entries)!=len(targets):
         raise RuntimeError("Backup target list does not match this profile; nothing restored.")
-    # Validate all copies before writing any live file.
     for entry in entries:
         if entry["existed"]:
-            saved = (dest / entry["file"]).resolve()
-            if saved.parent != dest or file_hash(saved) != entry["sha256"]:
+            saved=(dest/entry["file"]).resolve()
+            if saved.parent!=dest or file_hash(saved)!=entry["sha256"]:
                 raise RuntimeError("Backup integrity check failed; nothing restored.")
+    return manifest
+
+
+def extend_baseline(baseline, current, profile, backups):
+    """Keep old baseline bytes; capture newly managed files before first touching them."""
+    previous=checked_snapshot(baseline,profile,allow_legacy=True)
+    latest=checked_snapshot(current,profile)
+    old={e["target"]:e for e in previous["entries"]}
+    if set(old)=={e["target"] for e in latest["entries"]}:
+        return str(baseline)
+    dest=Path(tempfile.mkdtemp(prefix="extended-baseline-",dir=backups))
+    entries=[]
+    for index,fresh in enumerate(latest["entries"]):
+        entry=dict(old.get(fresh["target"],fresh))
+        source=Path(baseline) if fresh["target"] in old else Path(current)
+        if entry["existed"]:
+            filename=f"{index:03d}.bin"
+            shutil.copy2(source/entry["file"],dest/filename)
+            entry["file"]=filename
+        entries.append(entry)
+    save_json(dest/"snapshot.json",dict(previous,format_version=2,entries=entries,extended_from=str(baseline)))
+    checked_snapshot(dest,profile)
+    return str(dest)
+
+
+def _baseline_rc_parser(baseline,profile):
+    manifest=checked_snapshot(baseline,profile)
+    entry=next(e for e in manifest["entries"] if e["target"]==str(Path(profile["rc"]).resolve()))
+    parser=configparser.ConfigParser(interpolation=None,strict=False); parser.optionxform=str
+    if entry["existed"]: parser.read(Path(baseline)/entry["file"],encoding="utf-8")
+    return parser
+
+
+def baseline_scheme(baseline,profile):
+    return _baseline_rc_parser(baseline,profile).get("UiSettings","ColorScheme",fallback=None)
+
+
+def baseline_skin_values(baseline,profile):
+    parser=_baseline_rc_parser(baseline,profile)
+    return {(group,key):parser.get(group,key,fallback=None)
+            for group,values in patcher.SKIN_DISPLAY_SETTINGS.items() for key in values}
+
+
+def restore_snapshot(dest, profile):
+    dest=Path(dest).resolve()
+    entries=checked_snapshot(dest,profile)["entries"]
     for entry in entries:
-        target = Path(entry["target"])
-        if target.is_symlink() or target.resolve() != target:
+        target=Path(entry["target"])
+        if target.is_symlink() or target.resolve()!=target:
             raise RuntimeError("Backup target changed to a symbolic link; restore refused.")
+        if target.is_dir():
+            raise RuntimeError("Backup target changed to a directory; restore refused.")
+    for entry in entries:
+        target=Path(entry["target"])
         if entry["existed"]:
             target.parent.mkdir(parents=True, exist_ok=True)
             # Use a unique sibling for atomic, byte-preserving restoration.
@@ -311,9 +386,9 @@ def patch_preferences(rc, breeze, editing_layout=None):
     parser.read(rc, encoding="utf-8")
     count = 0
     if parser.has_section("Shortcuts"):
-        for action, sequence in patcher.PREMIERE_SHORTCUTS.items():
-            if parser.has_option("Shortcuts", action) and parser.get("Shortcuts", action) != sequence:
-                parser.set("Shortcuts", action, sequence); count += 1
+        plan=patcher.shortcut_plan(dict(parser.items("Shortcuts")))
+        for action,sequence in plan["changes"].items():
+            parser.set("Shortcuts",action,sequence); count+=1
     preferences = {group: dict(values) for group, values in patcher.NATIVE_DISPLAY_SETTINGS.items()}
     if editing_layout is not None:
         # Verified in KDE/kdenlive v26.08.3: [unmanaged] kdockLayout is read
@@ -404,7 +479,7 @@ class LauncherService:
         _MUTATION_LOCK.release()
 
     def patch(self, executable, profile, screen_size=(1920, 1080), full_backup=True, breeze=True, backups=None,
-              workspace="premiere_editing", companion_config=None, hub_executable=None):
+              workspace="premiere_editing", companion_config=None, hub_executable=None, neutral_theme=True):
         self._enter_operation()
         try:
             self._closed()
@@ -431,17 +506,23 @@ class LauncherService:
             install_copy = str(copy_installation(exe, backups)) if full_backup else None
             current = snapshot(profile, backups, "before-patch")
             # Persist a recovery record before the first live write (also survives a crash).
-            baseline = active["baseline"] if active else str(current)
+            baseline = extend_baseline(active["baseline"], current, profile, backups) if active else str(current)
             record = {"profile": profile, "baseline": baseline, "last_snapshot": str(current),
                       "executable": identity, "kdenlive_version": version, "patcher_version": patcher.PATCHER_VERSION,
-                      "installation_copy": install_copy, "workspace": workspace, "status": "patching", "patched_utc": utc_now()}
+                      "installation_copy": install_copy, "workspace": workspace, "neutral_theme":neutral_theme, "status": "patching", "patched_utc": utc_now()}
             state["active"] = record
             self.save_state(state)
             try:
                 data, gui = Path(profile["data"]), Path(profile["gui"])
                 data.mkdir(parents=True, exist_ok=True); gui.mkdir(parents=True, exist_ok=True)
+                settings=configparser.ConfigParser(interpolation=None,strict=False); settings.optionxform=str
+                settings.read(profile["rc"],encoding="utf-8")
+                record["shortcut_review"]=patcher.shortcut_plan(dict(settings.items("Shortcuts")) if settings.has_section("Shortcuts") else {})
                 patcher.patch_menubar(gui, force=False)
                 patch_preferences(Path(profile["rc"]), breeze, patcher.build_kddock_layout(workspace, screen_size=screen_size))
+                from native_appearance import apply_palette
+                apply_palette(Path(profile["rc"]), profile, neutral_theme, baseline_scheme(baseline,profile))
+                patcher.patch_skin_display(Path(profile["rc"]), neutral_theme, baseline_skin_values(baseline,profile))
                 from workflows import configure_native
                 record["companion_bindings"] = configure_native(Path(profile["rc"]), companion_config or {}, hub_executable, active.get("companion_bindings") if active else None)
                 patcher.patch_shortcuts_xml(data)
@@ -494,23 +575,43 @@ class LauncherService:
 
 
 class _DownloadHeadings(HTMLParser):
+    """Stable version tokens inside h2/h3 headings ("Kdenlive 26.08.4",
+    bare "26.08.4"); tokens carrying a -beta/-rc suffix are not stable."""
+
     def __init__(self):
-        super().__init__(); self.depth = 0; self.text = []; self.versions = []
+        super().__init__(); self.tag = None; self.text = []; self.versions = []
 
     def handle_starttag(self, tag, attrs):
-        if tag == "h2":
-            self.depth = 1; self.text = []
+        if tag in ("h2", "h3"):
+            self.tag = tag; self.text = []
 
     def handle_data(self, data):
-        if self.depth:
+        if self.tag:
             self.text.append(data)
 
     def handle_endtag(self, tag):
-        if tag == "h2" and self.depth:
-            value = "".join(self.text).strip()
-            if version_tuple(value):
-                self.versions.append(value)
-            self.depth = 0
+        if tag == self.tag and self.tag:
+            for match in re.finditer(r"(\d+)\.(\d+)\.(\d+)(?![\w.-])", "".join(self.text)):
+                self.versions.append(".".join(match.groups()))
+            self.tag = None
+
+
+def _latest_kremiere_release(fetch):
+    """Highest non-draft release tag from the releases list, prereleases
+    included (Kremiere publishes "Preview" releases). Returns
+    (version, prerelease, html_url)."""
+    releases = json.loads(fetch(KREMIERE_RELEASES_API))
+    best = None
+    for release in releases if isinstance(releases, list) else []:
+        if not isinstance(release, dict) or release.get("draft"):
+            continue
+        tag = version_tuple(release.get("tag_name"))
+        if tag and (best is None or tag > best[0]):
+            best = (tag, release)
+    if best is None:
+        raise ValueError("No published Kremiere release was found.")
+    release = best[1]
+    return ".".join(map(str, best[0])), bool(release.get("prerelease")), release.get("html_url") or KREMIERE_RELEASES
 
 
 def fetch_text(url):
@@ -529,27 +630,26 @@ def check_updates(local_kdenlive=None, fetch=fetch_text):
         parser = _DownloadHeadings(); parser.feed(fetch(KDENLIVE_DOWNLOAD))
         if not parser.versions:
             raise ValueError("Could not identify the stable release on the official download page.")
-        latest = parser.versions[0]
-        report["kdenlive"] = {"version": latest, "newer": newer(latest, local_kdenlive), "url": KDENLIVE_DOWNLOAD}
+        latest = max(parser.versions, key=version_tuple)
+        report["kdenlive"] = {"version": latest, "local": local_kdenlive,
+                              "newer": newer(latest, local_kdenlive), "url": KDENLIVE_DOWNLOAD}
     except Exception as exc:
         report["kdenlive"] = {"error": str(exc)}
     try:
-        channel = "release"
         try:
-            release = json.loads(fetch(KREMIERE_LATEST))
-            if release.get("draft") or release.get("prerelease") or not version_tuple(release.get("tag_name")):
-                raise ValueError("Latest release did not contain a stable version.")
-            latest = release["tag_name"].lstrip("v")
-        except HTTPError as exc:
-            if exc.code != 404:
-                raise
-            channel = "source"
+            latest, prerelease, url = _latest_kremiere_release(fetch)
+            channel = "release"
+        except Exception:
+            # API unreachable/rate-limited/no releases: fall back to the
+            # published source version (raw file, not the API quota).
             match = re.search(r'^PATCHER_VERSION\s*=\s*"(\d+\.\d+\.\d+)"', fetch(KREMIERE_SOURCE), re.M)
             if not match:
                 raise ValueError("No published release or source version was found.")
-            latest = match.group(1)
-        report["kremiere"] = {"version": latest, "newer": newer(latest, patcher.PATCHER_VERSION),
-                              "channel": channel, "url": KREMIERE_RELEASES if channel == "release" else "https://github.com/rufl/KREMIERE"}
+            latest, prerelease, url = match.group(1), False, "https://github.com/rufl/KREMIERE"
+            channel = "source"
+        report["kremiere"] = {"version": latest, "local": patcher.PATCHER_VERSION,
+                              "newer": newer(latest, patcher.PATCHER_VERSION), "prerelease": prerelease,
+                              "channel": channel, "url": url}
     except Exception as exc:
         report["kremiere"] = {"error": str(exc)}
     return report

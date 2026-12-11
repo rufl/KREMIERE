@@ -137,6 +137,107 @@ class LauncherCycleTest(unittest.TestCase):
         self.assertEqual(json.loads(cp["unmanaged"]["kdockLayout"])["kdenliveInfo"][0]["id"],"premiere_color_kddock")
         self.service.unpatch(); self.assertEqual(self.rc.read_bytes(),self.original)
 
+    def test_native_palette_restores_original_and_can_be_deselected(self):
+        from native_appearance import scheme_path,SCHEME_NAME
+        self.original+=b"[UiSettings]\nColorScheme=My Original\n"
+        self.rc.write_bytes(self.original)
+        palette=scheme_path(self.profile); palette.parent.mkdir()
+        palette.write_bytes(b"my existing scheme file")
+        self.apply(full_backup=False)
+        parser=configparser.ConfigParser(); parser.read(self.rc,encoding="utf-8")
+        self.assertEqual(parser.get("UiSettings","ColorScheme"),SCHEME_NAME)
+        self.assertIn("[Colors:View]",palette.read_text(encoding="utf-8"))
+        self.apply(full_backup=False,neutral_theme=False)
+        parser.read(self.rc,encoding="utf-8")
+        self.assertEqual(parser.get("UiSettings","ColorScheme"),"My Original")
+        self.service.unpatch()
+        self.assertEqual(self.rc.read_bytes(),self.original)
+        self.assertEqual(palette.read_bytes(),b"my existing scheme file")
+
+    def test_skin_keeps_user_clip_colors_and_restores_on_deselect(self):
+        self.original+=b"[unmanaged]\nvideoColor=#ff0000\ntitleColor=#123456\nthumbColor1=#ff00ff\n[sdl]\nwindow_background=#535353\n"
+        self.rc.write_bytes(self.original)
+        self.apply(full_backup=False)
+        parser=configparser.ConfigParser(); parser.optionxform=str; parser.read(self.rc,encoding="utf-8")
+        self.assertEqual(parser.get("unmanaged","videoColor"),"#ff0000")
+        self.assertEqual(parser.get("unmanaged","thumbColor1"),"#ff00ff")
+        self.assertEqual(parser.get("unmanaged","thumbColor2"),"#7fbca6")
+        self.assertEqual(parser.get("unmanaged","audioColor"),"#2e5941")
+        self.assertEqual(parser.get("unmanaged","titleColor"),"#123456")
+        self.assertEqual(parser.get("unmanaged","imageColor"),"#37626b")
+        self.assertEqual(parser.get("unmanaged","slideshowColor"),"#71593a")
+        self.assertEqual(parser.get("sdl","window_background"),"#1d1d1d")
+        self.apply(full_backup=False,neutral_theme=False)
+        parser=configparser.ConfigParser(); parser.optionxform=str; parser.read(self.rc,encoding="utf-8")
+        self.assertEqual(parser.get("unmanaged","videoColor"),"#ff0000")
+        self.assertEqual(parser.get("unmanaged","titleColor"),"#123456")
+        self.assertIsNone(parser.get("unmanaged","imageColor",fallback=None))
+        self.assertIsNone(parser.get("unmanaged","slideshowColor",fallback=None))
+        self.assertIsNone(parser.get("unmanaged","audioColor",fallback=None))
+        self.assertEqual(parser.get("sdl","window_background"),"#535353")
+        self.service.unpatch()
+        self.assertEqual(self.rc.read_bytes(),self.original)
+
+    def test_prerelease_dev_scheme_snapshot_is_accepted_and_extended(self):
+        from native_appearance import scheme_path,legacy_scheme_path
+        backups=self.root/'dev-backups'; backups.mkdir()
+        palette=scheme_path(self.profile); palette.parent.mkdir()
+        palette.write_bytes(b'dev palette bytes')
+        before=core.snapshot(self.profile,backups,'dev-baseline')
+        manifest=core.read_json(before/'snapshot.json')
+        manifest.pop('format_version')
+        for entry in manifest['entries']:
+            if entry['target']==str(palette): entry['target']=str(legacy_scheme_path(self.profile))
+        core.save_json(before/'snapshot.json',manifest)
+        self.service.save_state({'active':{'profile':self.profile,'baseline':str(before),'patcher_version':'1.15.0'}})
+        record=self.apply(full_backup=False)
+        self.assertNotEqual(record['baseline'],str(before))
+        self.service.unpatch()
+        self.assertEqual(self.rc.read_bytes(),self.original)
+        self.assertEqual(palette.read_bytes(),b'dev palette bytes')
+
+    def test_v114_baseline_extension_preserves_newly_managed_file(self):
+        from native_appearance import scheme_path
+        backups=self.root/'old-backups'; backups.mkdir()
+        before=core.snapshot(self.profile,backups,'old-baseline')
+        manifest=core.read_json(before/'snapshot.json')
+        manifest.pop('format_version')
+        palette=scheme_path(self.profile)
+        manifest['entries']=[entry for entry in manifest['entries'] if entry['target']!=str(palette)]
+        core.save_json(before/'snapshot.json',manifest)
+        self.service.save_state({'active':{'profile':self.profile,'baseline':str(before),'patcher_version':'1.14.1'}})
+        palette.parent.mkdir(); palette.write_bytes(b'pre-upgrade palette')
+        record=self.apply(full_backup=False)
+        self.assertNotEqual(record['baseline'],str(before))
+        # The old backup remains unchanged and readable.
+        self.assertNotIn('format_version',core.read_json(before/'snapshot.json'))
+        self.service.unpatch()
+        self.assertEqual(self.rc.read_bytes(),self.original)
+        self.assertEqual(palette.read_bytes(),b'pre-upgrade palette')
+
+    def test_modern_backup_cannot_drop_palette_target(self):
+        from native_appearance import scheme_path
+        active=self.apply(full_backup=False)
+        path=Path(active['baseline'])/'snapshot.json'; manifest=core.read_json(path)
+        manifest['entries']=[e for e in manifest['entries'] if e['target']!=str(scheme_path(self.profile))]
+        core.save_json(path,manifest)
+        with self.assertRaisesRegex(RuntimeError,'target list'): self.service.unpatch()
+
+    def test_late_palette_target_error_is_detected_before_any_restore(self):
+        from native_appearance import scheme_path
+        self.apply(full_backup=False)
+        current=self.rc.read_bytes()
+        palette=scheme_path(self.profile); palette.unlink(); palette.mkdir()
+        with self.assertRaisesRegex(RuntimeError,'directory'): self.service.unpatch()
+        self.assertEqual(self.rc.read_bytes(),current)
+
+    def test_palette_failure_restores_all_settings(self):
+        from native_appearance import scheme_path
+        with patch('native_appearance.apply_palette',side_effect=OSError('palette write failed')):
+            with self.assertRaisesRegex(OSError,'palette write'): self.apply(full_backup=False)
+        self.assertEqual(self.rc.read_bytes(),self.original)
+        self.assertFalse(scheme_path(self.profile).exists())
+
     def test_running_app_blocks_patch_and_unpatch(self):
         self.service.running_check=lambda:True
         with self.assertRaisesRegex(RuntimeError, "Close Kdenlive"):
@@ -248,24 +349,48 @@ class UpdateTest(unittest.TestCase):
         self.assertTrue(core.newer("26.08.10", "26.08.3"))
         self.assertFalse(core.newer("27.0.0-beta1", "26.08.3"))
         self.assertFalse(core.newer("26.08.3", None))
+        self.assertFalse(core.newer("26.08.3", "27.0.0-beta1"))
+        self.assertFalse(core.newer("27.0.0", "27.0.0-beta1"))
 
     def test_independent_official_release_checks(self):
         def fetch(url):
             if url == core.KDENLIVE_DOWNLOAD:
-                return '<h2>26.08.10</h2><h2>Windows</h2>'
-            return json.dumps({"tag_name":"v99.0.0", "draft":False, "prerelease":False})
+                return '<h2>Kdenlive 26.08.3</h2><h2>Windows</h2><h3>26.08.10</h3>'
+            if url == core.KREMIERE_RELEASES_API:
+                return json.dumps([{"tag_name":"v99.0.0", "draft":False, "prerelease":False, "html_url":"https://example.invalid/r99"}])
+            raise AssertionError(url)
         report=core.check_updates("26.08.3", fetch=fetch)
         self.assertTrue(report["kdenlive"]["newer"])
+        self.assertEqual(report["kdenlive"]["version"], "26.08.10")
+        self.assertEqual(report["kdenlive"]["local"], "26.08.3")
         self.assertTrue(report["kremiere"]["newer"])
         self.assertEqual(report["kdenlive"]["url"], core.KDENLIVE_DOWNLOAD)
         self.assertEqual(report["kremiere"]["channel"], "release")
+        self.assertEqual(report["kremiere"]["url"], "https://example.invalid/r99")
+        self.assertFalse(report["kremiere"]["prerelease"])
+
+    def test_preview_release_list_picks_highest_nondraft_tag(self):
+        def fetch(url):
+            if url == core.KDENLIVE_DOWNLOAD:
+                return '<h2>26.08.3</h2>'
+            if url == core.KREMIERE_RELEASES_API:
+                return json.dumps([
+                    {"tag_name":"v1.9.0", "draft":False, "prerelease":False},
+                    {"tag_name":"v99.0.0", "draft":True, "prerelease":False},
+                    {"tag_name":"v2.0.0", "draft":False, "prerelease":True, "html_url":"https://example.invalid/r2"},
+                    {"tag_name":"nightly", "draft":False, "prerelease":False}])
+            raise AssertionError(url)
+        report=core.check_updates("26.08.3", fetch=fetch)
+        self.assertEqual(report["kremiere"]["version"], "2.0.0")
+        self.assertTrue(report["kremiere"]["prerelease"])
+        self.assertTrue(report["kremiere"]["newer"])
 
     def test_no_github_release_uses_source_version_without_executing_code(self):
         def fetch(url):
             if url == core.KDENLIVE_DOWNLOAD:
                 return '<h2>26.08.3</h2>'
-            if url == core.KREMIERE_LATEST:
-                raise HTTPError(url, 404, "not found", {}, None)
+            if url == core.KREMIERE_RELEASES_API:
+                raise HTTPError(url, 403, "rate limited", {}, None)
             return 'PATCHER_VERSION = "99.0.0"\nraise RuntimeError("never executed")'
         report=core.check_updates("26.08.3", fetch=fetch)
         self.assertEqual(report["kremiere"]["channel"], "source")
@@ -287,6 +412,58 @@ class UpdateTest(unittest.TestCase):
         report=core.check_updates(fetch=fetch)
         self.assertIn("error", report["kdenlive"])
         self.assertIn("error", report["kremiere"])
+
+
+class NativePaletteTest(unittest.TestCase):
+    def test_default_text_and_selection_colors_have_readable_contrast(self):
+        from native_appearance import scheme_text
+        parser=configparser.ConfigParser(); parser.read_string(scheme_text())
+        def luminance(rgb):
+            values=[int(c)/255 for c in rgb.split(',')]
+            linear=[v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in values]
+            return sum(v*w for v,w in zip(linear,[.2126,.7152,.0722]))
+        for group in ['Window','View','Button','Selection','Tooltip']:
+            values=parser['Colors:'+group]
+            a,b=sorted([luminance(values['ForegroundNormal']),luminance(values['BackgroundNormal'])])
+            self.assertGreaterEqual((b+.05)/(a+.05),4.5)
+
+    def test_scheme_id_form_written_by_kdenlive_is_recognized_on_deselect(self):
+        # Live-observed: KColorSchemeManager saves the scheme ID
+        # (KremierePremiereDark), not the display name.
+        import tempfile, native_appearance
+        with tempfile.TemporaryDirectory() as name:
+            root=Path(name); data=root/"kdenlive"; data.mkdir()
+            rc=root/"kdenliverc"
+            rc.write_text("[UiSettings]\nColorScheme=KremierePremiereDark\n", encoding="utf-8")
+            native_appearance.apply_palette(rc, {"data":str(data)}, False, "My Original")
+            parser=configparser.ConfigParser(); parser.read(rc,encoding="utf-8")
+            self.assertEqual(parser.get("UiSettings","ColorScheme"),"My Original")
+            rc.write_text("[UiSettings]\nColorScheme=KremierePremiereDark\n", encoding="utf-8")
+            native_appearance.apply_palette(rc, {"data":str(data)}, False, None)
+            parser=configparser.ConfigParser(); parser.read(rc,encoding="utf-8")
+            self.assertIsNone(parser.get("UiSettings","ColorScheme",fallback=None))
+
+    def test_premiere_dark_tokens_exact_and_concordant_across_surfaces(self):
+        import native_appearance, patcher, theme
+        parser=configparser.ConfigParser(); parser.read_string(native_appearance.scheme_text())
+        self.assertEqual(parser['Colors:Window']['BackgroundNormal'],'29,29,29')
+        self.assertEqual(parser['Colors:Window']['ForegroundNormal'],'209,209,209')
+        self.assertEqual(parser['Colors:View']['BackgroundNormal'],'29,29,29')
+        self.assertEqual(parser['Colors:Button']['BackgroundNormal'],'42,42,42')
+        self.assertEqual(parser['Colors:Selection']['BackgroundNormal'],'47,107,223')
+        self.assertEqual(parser['Colors:Header']['BackgroundNormal'],'32,32,32')
+        self.assertEqual(parser['Colors:Window']['ForegroundInactive'],'110,110,110')
+        self.assertEqual(parser['Colors:Window']['ForegroundLink'],'64,150,243')
+        self.assertEqual(theme.BG,native_appearance.hex_color(native_appearance.PANEL))
+        self.assertEqual(theme.ACCENT,native_appearance.hex_color(native_appearance.ACCENT))
+        self.assertEqual(theme.TEXT,native_appearance.hex_color(native_appearance.TEXT))
+        self.assertEqual(theme.FIELD,native_appearance.hex_color(native_appearance.FIELD))
+        palettes={name:dict(roles) for name,roles in patcher.THEME_PALETTES.items()}
+        self.assertEqual(palettes['premiere_dark']['window'],theme.BG)
+        self.assertEqual(palettes['premiere_dark']['highlight'],theme.ACCENT)
+        self.assertEqual(palettes['premiere_dark']['text'],theme.TEXT)
+        self.assertEqual(palettes['premiere_dark']['base'],theme.FIELD)
+        self.assertEqual(palettes['premiere_black']['window'],'#141414')
 
 
 class LauncherAssetsTest(unittest.TestCase):

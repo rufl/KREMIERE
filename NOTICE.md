@@ -17,9 +17,11 @@ conventions.
 - NOT copied: no Adobe logos, proprietary icons, artwork, proprietary fonts, screenshots, source
   code or help text; no proprietary assets of any project.
   All code, layout JSON, XML, and theme values in this repo are original.
-- FilmCraft (storytold/filmcraft) was used as a *reference for goals only*
-  (its public docs describe clean-room parity aims). No FilmCraft code,
-  assets, or text were copied into KREMIERE.
+- FilmCraft (storytold/filmcraft) was used as a *reference for goals*, and
+  (v1.15) for publicly reported measured color values of Premiere's darkest
+  UI. Those numeric measurements are facts about a UI's appearance; the KDE
+  scheme, Qt palettes and launcher styles implementing them are original
+  Kremiere code. No FilmCraft code, assets, text or screenshots were copied.
 
 Layout similarity is pursued for interoperability/workflow familiarity
 (the same basis on which clean-room functional clones are built), not to

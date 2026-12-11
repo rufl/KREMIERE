@@ -27,6 +27,57 @@ permit using Premiere's product logo or implying Adobe endorsement. The current
 [trademark guidance](https://www.adobe.com/legal/permissions/trademarks.html)
 separately addresses logos, product icons, names and endorsement.
 
+## Premiere-dark skin (v1.15)
+
+One palette drives every surface Kremiere can actually recolor, using only
+native Kdenlive/KDE mechanisms (no binary/resource edits, no Adobe assets):
+
+| Surface | Mechanism | Premiere-dark values |
+|---|---|---|
+| All Qt widgets (panels, menus, lists, buttons) | Original KDE scheme `KremiereDark.colors` (name “Kremiere Dark”), selected via `[UiSettings] ColorScheme` in `kdenliverc` | Window/View `#1d1d1d`, Header/tab/alternate `#202020`, Button `#2a2a2a`, Selection `#2f6bdf`, text `#d1d1d1`, dim `#b0b0b0`, faint `#6e6e6e`, link `#4096f3`, focus decoration `#5794ec` |
+| Qt palette overlays | `premiere(_light/_black).kxmltheme` (updated in place on palette change) | Same tokens mapped to Qt roles; light variant uses FilmCraft's measured light greys |
+| Monitor surround | `[sdl] window_background` in `kdenliverc` (kcfg default `#535353`) | `#1d1d1d` |
+| Timeline clip bodies | `[unmanaged] videoColor` / `audioColor` / `titleColor` / `imageColor` / `slideshowColor` (alpha-0 = Kdenlive palette-derived default) | Video `#3d5a73`, audio `#2e5941`, title `#5b3d73`, image `#37626b`, slideshow `#71593a` (original dark tints approximating Premiere's per-type clip bodies) |
+| Kremiere launcher/Hub windows | Tk `clam` styles in `theme.py` | Same tokens (panel `#1d1d1d`, field `#0e0e0e`, primary `#2f6bdf`) |
+
+Greys/blues are Premiere 26 "Darkest" values measured and published by
+[FilmCraft](https://github.com/storytold/filmcraft/blob/main/crates/ui-egui/src/theme.rs)
+(panel `#1d1d1d`, field `#0e0e0e`, text `#d1d1d1/#b0b0b0`, accent `#2f6bdf`,
+focus/playhead `#5794ec`, timecode/link `#4096f3`). Measurements are facts;
+the scheme/palette/style implementations are original Kremiere code.
+
+Rules: a user-set (non-default) monitor or clip color in the pre-patch
+`kdenliverc` is never overwritten. Deselecting the skin restores baseline
+values; unpatching restores the whole baseline snapshot. The previous
+pre-release dev scheme name (`Kremiere Neutral`) is still accepted in legacy
+backups so those baselines extend instead of failing.
+
+Limits (honest 1:1 boundary): the KDE scheme recolors widgets, not
+Kdenlive's custom-painted timeline tracks/ruler/playhead, monitor overlays,
+waveforms (beyond clip bodies) or effect graphs — those need upstream
+Kdenlive painting changes. `.kxmltheme` consumption by Kdenlive is still not
+verified in a live build, so the KDE scheme is the load-bearing skin.
+Icons stay native Breeze (dark) — no Spectrum/Adobe icon files — and no
+per-app UI font key is written, so Kdenlive keeps the system font while the
+launcher uses bundled Source Sans 3.
+
+Live verification (2026-12-11, Kdenlive 26.08.3 on Windows, real profile):
+patched via launcher baseline, launched, and captured with `PrintWindow`.
+Welcome page and the generated Premiere editing workspace (renamed menus,
+workspace tabs, Project Bin, monitors, Timeline) rendered in the skin;
+sampled panel pixels measured exactly `#1d1d1d`. After a clean exit,
+Kdenlive rewrote `ColorScheme` to the scheme-ID form
+`KremierePremiereDark` and preserved all skin rc keys — deselect now
+recognizes that ID form (regression-tested). Clip-body colors were verified
+in rc/code path, not on a populated timeline; one dock tab-overlap defect
+was observed in the generated Editing layout.
+Subsequently, user-visible labels were cleaned up: the scheme is now
+“Kremiere Dark” (`KremiereDark.colors`) and workspace tabs use plain
+names (“Editing”, “Assembly”, …) with no product prefix; the previous ID form above stays recognized as
+managed for deselect/backup compatibility, and superseded scheme files are
+removed on the next apply. A clean re-capture (wizard completed) showed no
+tab overlap — the earlier overlap was the modal wizard in the capture.
+
 ## What we can do next without extracting Premiere resources
 
 1. Select the needed *publicly licensed* Spectrum workflow SVGs from the actual

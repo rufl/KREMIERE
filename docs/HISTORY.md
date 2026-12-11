@@ -252,4 +252,29 @@ arguments are the handoff contract. Full native app acceptance remains pending.
 Replaced the obsolete roadmap that marked all text-based editing as unavailable.
 Native Speech Editor already provides source-transcript assembly, and native OTIO
 provides editorial interchange. Earlier v1.10 snapshot wording about ?no equivalents?
+
 is historical, superseded by WORKFLOW_GAPS.md and the current roadmap.
+## v1.15.0 — 2026-12-11 — Premiere workflow refinements and dark skin
+
+Native menu XML now uses Kdenlive's real `<MenuBar>` form (the older synthetic
+form was not consumed), placeholder "decoy" menu entries were removed, the
+Effects workspace regained Project Bin access, and keyboard remaps that would
+collide with stored bindings are skipped with the reason shown in Preview.
+Update detection now reads the GitHub releases list (published releases are
+previews, which `/releases/latest` never returns), falls back to the source
+version on API errors such as rate limiting, picks the highest stable
+Kdenlive heading version, and reports installed → latest versions in the
+launcher status line.
+
+Added a dark skin built only from mechanisms Kdenlive/KDE actually
+consume: an original KDE color scheme named "Kremiere Dark" selected
+via `[UiSettings] ColorScheme`, concordant Qt `.kxmltheme` palettes (now
+updated in place when the skin palette changes), native `[sdl]`
+monitor-surround and `[unmanaged]` timeline clip colors, and the launcher's
+own Tk theme — all sharing one palette measured from Premiere 26's darkest UI
+(FilmCraft public tokens, credited). User-set clip/monitor colors are never
+overwritten; deselecting the skin (or unpatching) restores baseline values.
+Icons remain native Breeze and no Adobe assets are used. Live Kdenlive
+screenshots across all surfaces remain pending; see APPEARANCE.md limits.
+
+See REFINEMENTS.md for the clone-project review and remaining P1 checks.

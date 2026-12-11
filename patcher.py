@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import configparser
+import io
 import json
 import os
 import pathlib
@@ -17,7 +18,7 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-PATCHER_VERSION = "1.14.1"
+PATCHER_VERSION = "1.15.0"
 MARKER_ATTR = "kremiere_premiere"
 
 # Premiere Pro defaults -> Kdenlive action ids that already exist in a user's
@@ -126,9 +127,20 @@ NATIVE_SHORTCUT_ALIASES = {
     "seek_zone_start": "go_to_in_point", "seek_zone_end": "go_to_out_point",
     "insert_to_in_point": "insert_clip", "overwrite_to_in_point": "overwrite_clip",
     "cut_timeline_clip": "add_edit",
+    "seek_clip_start": "go_to_previous_edit_point", "seek_clip_end": "go_to_next_edit_point",
+    "remove_lift": "lift", "remove_extract": "extract",
+    "monitor_play_zone": "play_in_to_out", "extract_frame": "export_frame",
+    "monitor_fullscreen": "toggle_fullscreen_monitor",
 }
 PREMIERE_SHORTCUTS.update({native: PREMIERE_SHORTCUTS[reference]
                            for native, reference in NATIVE_SHORTCUT_ALIASES.items()})
+NATIVE_WORKFLOW_SHORTCUTS = {
+    "group_clip": "Ctrl+G",
+    "ungroup_clip": "Ctrl+Shift+G", "paste_effects": "Ctrl+Alt+V", "edit_item_speed": "Ctrl+R",
+    "add_clip": "Ctrl+I",
+}
+PREMIERE_SHORTCUTS.update(NATIVE_WORKFLOW_SHORTCUTS)
+
 
 # Premiere Pro menu order. Existing Kdenlive menus keep their actions;
 # missing Premiere menus are inserted in this relative order.
@@ -143,23 +155,20 @@ PREMIERE_MENUS = [
     ("window", "&Window"),
     ("help", "&Help"),
 ]
+# Functional action identifiers checked against Kdenlive v26.08.3 kdenliveui.rc.
+# Existing menus and their dynamic ActionLists remain intact.
 MENUBAR_ACTIONS = {
-    "file": ["file_new", "file_open", "file_save", "file_save_as",
-             "file_import", "file_export_media", "file_quit"],
-    "edit": ["edit_undo", "edit_redo", "edit_cut", "edit_copy", "edit_paste",
-             "edit_duplicate", "edit_find", "edit_preferences"],
-    "clip": ["clip_modify", "clip_speed_duration", "clip_properties",
-             "clip_enable", "clip_make_subclip"],
-    "sequence": ["sequence_settings", "sequence_nest",
-                 "timeline_render_in_out", "sequence_render_entire"],
-    "markers": ["add_marker", "add_clip_marker", "next_marker", "previous_marker"],
-    "graphics": ["new_title", "graphics_new_layer", "graphics_templates"],
-    "view": ["view_zoom_in", "view_zoom_out", "view_safe_margins",
-             "view_show_guides", "view_playback_resolution"],
-    "window": ["window_timeline", "window_effects", "window_project",
-               "window_audio_mixer", "window_history"],
-    "help": ["help_contents", "help_about"],
+    "file": ["file_new", "file_open", "file_save", "file_save_as", "add_clip", "project_render", "file_quit"],
+    "edit": ["edit_undo", "edit_redo", "edit_cut", "edit_copy", "edit_paste", "paste_effects", "project_find"],
+    "clip": ["edit_item_speed", "edit_item_duration", "clip_switch", "show_clip_properties", "edit_clip", "duplicate_clip", "save_to_bin"],
+    "sequence": ["insert_to_in_point", "overwrite_to_in_point", "remove_lift", "remove_extract", "cut_timeline_clip", "prerender_timeline_zone"],
+    "markers": ["add_marker_guide_quickly", "add_clip_marker", "edit_clip_marker", "delete_clip_marker"],
+    "graphics": ["add_text_clip", "add_text_template_clip", "add_animation_clip", "add_subtitle"],
+    "view": ["view_zoom_in", "view_zoom_out", "zoom_fit", "monitor_fullscreen"],
+    "window": ["load_layouts", "save_layout", "manage_layout", "show_titlebars"],
+    "help": ["help_contents", "help_about_app"],
 }
+
 PREMIERE_ORDER = [name for name, _ in PREMIERE_MENUS]
 
 
@@ -255,12 +264,17 @@ def latest_backup(cfg):
 
 # ---------- KXMLGUI menubar ----------
 
+def find_menubar(root):
+    native = root.find("MenuBar")
+    return native if native is not None else root.find("Menubar")
+
+
 def build_menubar_tree():
     root = ET.Element("kxmlguiversion", {"version": "1", MARKER_ATTR: "1"})
     menubar = ET.SubElement(root, "Menubar")
     for name, text in PREMIERE_MENUS:
         menu = ET.SubElement(menubar, "Menu", {"name": name})
-        t = ET.SubElement(menu, "Text"); t.text = text
+        t = ET.SubElement(menu, "text" if menubar.tag == "MenuBar" else "Text"); t.text = text
         for i, action in enumerate(MENUBAR_ACTIONS.get(name, [])):
             ET.SubElement(menu, "Action", {"name": action})
             if i == 0 and name in ("clip", "sequence"):
@@ -282,16 +296,16 @@ def merge_menubar(tree):
     """Insert missing Premiere menus (Premiere relative order); keep the rest."""
     root = tree.getroot()
     root.set(MARKER_ATTR, "1")
-    menubar = root.find("Menubar")
+    menubar = find_menubar(root)
     if menubar is None:
-        menubar = ET.SubElement(root, "Menubar")
+        menubar = ET.SubElement(root, "MenuBar" if root.tag in ("gui", "kpartgui") else "Menubar")
     existing = [m.get("name") for m in menubar.findall("Menu")]
     added = []
     for name, text in PREMIERE_MENUS:
         if name in existing:
             continue
         menu = ET.Element("Menu", {"name": name})
-        t = ET.SubElement(menu, "Text"); t.text = text
+        t = ET.SubElement(menu, "text" if menubar.tag == "MenuBar" else "Text"); t.text = text
         for action in MENUBAR_ACTIONS.get(name, []):
             ET.SubElement(menu, "Action", {"name": action})
         # insertion index: after last present menu that precedes it in Premiere order
@@ -336,10 +350,33 @@ def patch_menubar(gui, force):
             return p, False, "no changes needed"
     p = gui / "menubar.xml"
     write_xml(build_menubar_tree(), p)
-    return p, True, "created Premiere menubar.xml"
+    return p, True, "created menubar.xml"
 
 
 # ---------- Shortcuts ----------
+
+def shortcut_plan(bindings):
+    """Review stored bindings only; do not claim access to unstored runtime defaults."""
+    candidates={a:PREMIERE_SHORTCUTS[a] for a in bindings if a in PREMIERE_SHORTCUTS and bindings[a]!=PREMIERE_SHORTCUTS[a]}
+    blocked={}
+    def keys(sequence):
+        return {key.strip().casefold() for key in sequence.split("; ") if key.strip() and key.strip().lower()!="none"}
+    while True:
+        effective=dict(bindings,**{a:k for a,k in candidates.items() if a not in blocked})
+        additions={}
+        for action,wanted in candidates.items():
+            if action in blocked: continue
+            new_keys=keys(wanted)-keys(bindings[action])
+            canonical=NATIVE_SHORTCUT_ALIASES.get(action,action)
+            collisions=[other for other,value in effective.items()
+                        if other!=action and NATIVE_SHORTCUT_ALIASES.get(other,other)!=canonical
+                        and new_keys & keys(value)]
+            if collisions: additions[action]=collisions
+        if not additions: break
+        blocked.update(additions)
+    return {"changes":{a:k for a,k in candidates.items() if a not in blocked},
+            "skipped_conflicts":blocked,"scope":"stored bindings only; runtime defaults and panel contexts require live checks"}
+
 
 def remap_kdenliverc(cfg):
     """Remap only actions already present in [Shortcuts]. Returns (path,count)."""
@@ -356,9 +393,9 @@ def remap_kdenliverc(cfg):
     if not cp.has_section("Shortcuts"):
         return rc, 0
     changed = 0
-    for action, seq in PREMIERE_SHORTCUTS.items():
-        if cp.has_option("Shortcuts", action) and cp.get("Shortcuts", action) != seq:
-            cp.set("Shortcuts", action, seq); changed += 1
+    plan=shortcut_plan(dict(cp.items("Shortcuts")))
+    for action,seq in plan["changes"].items():
+        cp.set("Shortcuts", action, seq); changed += 1
     if changed:
         # ConfigParser rewrites lose comments/formatting: acceptable only
         # because make_backup() already snapshotted kdenliverc first.
@@ -380,23 +417,24 @@ def patch_shortcuts_xml(cfg):
     root = tree.getroot()
     root.set(MARKER_ATTR, "1")
     changed = 0
-    for sc in root.iter("shortcut"):
-        name = sc.get("name")
-        if name in PREMIERE_SHORTCUTS:
-            want = PREMIERE_SHORTCUTS[name]
-            key = sc.find("key")
-            if key is None:
-                ET.SubElement(sc, "key", {"sequence": want}); changed += 1
-            elif key.get("sequence") is not None:
-                if key.get("sequence") != want:
-                    key.set("sequence", want); changed += 1
-            elif (key.text or "").strip() != want:
-                key.text = want; changed += 1
-    # Kdenlive's exported keyboard schemes use ActionProperties/Action.
-    for action in root.findall(".//ActionProperties/Action"):
-        name = action.get("name")
-        if name in PREMIERE_SHORTCUTS and action.get("shortcut") != PREMIERE_SHORTCUTS[name]:
-            action.set("shortcut", PREMIERE_SHORTCUTS[name]); changed += 1
+    legacy=list(root.iter("shortcut"))
+    bindings={sc.get("name"): (sc.find("key").get("sequence",sc.find("key").text or "") if sc.find("key") is not None else "") for sc in legacy}
+    plan=shortcut_plan(bindings)
+    for sc in legacy:
+        name=sc.get("name")
+        if name not in plan["changes"]: continue
+        want=plan["changes"][name]; key=sc.find("key")
+        if key is None: ET.SubElement(sc,"key",{"sequence":want})
+        elif key.get("sequence") is not None: key.set("sequence",want)
+        else: key.text=want
+        changed+=1
+    # Review each native scheme separately; don't compare keys across schemes.
+    for group in root.findall(".//ActionProperties"):
+        actions=group.findall("Action")
+        plan=shortcut_plan({a.get("name"):a.get("shortcut","") for a in actions})
+        for action in actions:
+            if action.get("name") in plan["changes"]:
+                action.set("shortcut",plan["changes"][action.get("name")]); changed+=1
     if changed:
         write_xml(tree, p)
     return p, changed
@@ -419,7 +457,8 @@ BASE_MAPPING = {
     "scopes": "Waveform/Vectorscope/RGB Parade/Histogram widgets",
     "lumetri_color": "unmapped: use Effects/Composite (no color panel)",
     "essential_graphics": "unmapped: use Subtitles/Titles (partial)",
-    "audio_clip_mixer": "Audio Parameters (partial)"
+    "audio_clip_mixer": "Audio Parameters (partial)",
+    "essential_sound": "unmapped: use Effect Stack/Audio Mixer (partial)"
 }
 
 
@@ -477,8 +516,8 @@ def premiere_layout(wid, name, panels, unmapped=(), reference="", splitter=None,
 
 
 LAYOUTS = [
-    premiere_layout("premiere_editing", "Premiere Pro — Editing", {
-        "top_left": ["source_monitor", "effect_controls", "history"],
+    premiere_layout("premiere_editing", "Editing", {
+        "top_left": ["source_monitor", "effect_controls", "scopes"],
         "top_right": ["program_monitor"],
         "bottom_left": ["project_bin", "effects", "transitions", "markers"],
         "bottom": ["timeline"],
@@ -486,49 +525,50 @@ LAYOUTS = [
         unmapped=("lumetri_color", "essential_graphics"),
         splitter={"top_row_height_pct": 55, "left_column_width_pct": 50,
                   "right_column_width_pct": 0},
-        reference="Source/Effect Controls tab group upper-left; Program upper-right; Project bin bottom-left; timeline bottom-center; native mixer bottom-right"),
-    premiere_layout("premiere_assembly", "Premiere Pro — Assembly", {
+        reference="Source/Effect Controls/Scopes tab group upper-left (recent default capture); Program upper-right; Project bin bottom-left; timeline bottom-center; native mixer bottom-right"),
+    premiere_layout("premiere_assembly", "Assembly", {
         "top_left": ["project_bin"],
         "top_center": ["source_monitor"],
         "top_right": ["program_monitor"],
-        "right": ["effects"],
         "bottom": ["timeline"]},
-        reference="Bins large top-left; Source | Program top; timeline bottom (selects/assembly cutting)",
+        reference="Large Project bin top-left; large Source | Program monitors top; timeline bottom (no effects browser; selects/assembly cutting)",
         project_view="icon"),
-    premiere_layout("premiere_effects", "Premiere Pro — Effects", {
+    premiere_layout("premiere_effects", "Effects", {
         "top_left": ["effect_controls"],
-        "top_center": ["source_monitor"],
         "top_right": ["program_monitor"],
         "right": ["effects", "transitions"],
-        "bottom": ["timeline"]},
-        reference="Effect Controls top-left; Program Monitor center; Effects/Transitions browser right"),
-    premiere_layout("premiere_color", "Premiere Pro — Color", {
-        "left": ["scopes"],
-        "top_right": ["program_monitor"],
-        "right_full_height": ["lumetri_color"],
         "bottom_left": ["project_bin"],
-        "bottom": ["timeline"],
-        "bottom_right": ["audio_mixer"]},
+        "bottom": ["timeline"], "bottom_right": ["audio_mixer"]},
+        splitter={"top_row_height_pct": 50, "left_column_width_pct": 25,
+                  "right_column_width_pct": 20},
+        reference="Effect Controls top-left enlarged; Program Monitor center; Effects/Transitions browser right; taller timeline"),
+    premiere_layout("premiere_color", "Color", {
+        "top_left": ["program_monitor"],
+        "right_full_height": ["lumetri_color", "scopes"],
+        "bottom": ["timeline"]},
         unmapped=("lumetri_color",),
-        splitter={"top_row_height_pct": 57, "left_column_width_pct": 44,
+        splitter={"top_row_height_pct": 58, "left_column_width_pct": 72,
                   "right_column_width_pct": 28},
-        reference="Classic Color: scopes and Program above bins/timeline; full-height right controls rail mapped to native Effect Stack (not Lumetri)"),
-    premiere_layout("premiere_audio", "Premiere Pro — Audio", {
-        "top_left": ["audio_clip_mixer"],
+        reference="Color Mode (Premiere 27): maximized Program/Color Monitor, full-height right controls rail (Color Management/Properties) mapped to native Effect Stack + scopes tabs, timeline bottom as clip-grid analogue"),
+    premiere_layout("premiere_audio", "Audio", {
+        "top_left": ["project_bin"],
+        "top_center": ["audio_clip_mixer", "audio_mixer"],
         "top_right": ["program_monitor"],
-        "right": ["audio_mixer", "history"],
-        "bottom": ["timeline", "audio_mixer"]},
-        unmapped=("audio_clip_mixer",),
-        reference="Clip mixer top-left; Program Monitor top-right; track mixer right; timeline bottom"),
-    premiere_layout("premiere_text", "Premiere Pro — Text", {
+        "right_full_height": ["essential_sound"],
+        "bottom": ["timeline"]},
+        unmapped=("audio_clip_mixer", "essential_sound"),
+        splitter={"top_row_height_pct": 62, "left_column_width_pct": 46,
+                  "right_column_width_pct": 20},
+        reference="Project top-left; clip/track mixer column left-center; Program Monitor center; full-height right rail (Essential Sound) mapped to native Effect Stack; timeline bottom"),
+    premiere_layout("premiere_text", "Captions and Graphics", {
         "left": ["text_transcript"],
         "top_right": ["program_monitor"],
         "right": ["project_bin"],
         "bottom": ["timeline"]},
         unmapped=("text_transcript",),
-        splitter={"top_row_height_pct": 60, "left_column_width_pct": 35,
-                  "right_column_width_pct": 20},
-        reference="Transcript panel left; Program Monitor top-right; timeline bottom"),
+        splitter={"top_row_height_pct": 60, "left_column_width_pct": 36,
+                  "right_column_width_pct": 22},
+        reference="Captions and Graphics workspace: Text/transcript panel left; Program Monitor top-right; Project bin right; timeline bottom"),
 ]
 
 # Real Kdenlive dock layouts (KDDockWidgets serialization v3, as written by
@@ -541,31 +581,37 @@ KDENLIVE_WIDGETS = ["clip_properties", "timeline", "project_bin", "library",
     "transition_list", "undo_history", "mixer", "vectorscope", "waveform",
     "rgb_parade", "histogram"]
 REAL_LAYOUTS = {
-    # Observed in public Editing screenshots: two upper groups, Source active;
-    # Effect Controls shares its tab group instead of consuming a third column.
-    "premiere_editing": {"top": [(["clipmonitor", "effect_stack", "clip_properties", "undo_history"], .50),
+    # Recent default-workspace capture: two upper groups, Source active;
+    # Effect Controls and Lumetri scopes share its tab group (no History tab).
+    "premiere_editing": {"top": [(["clipmonitor", "effect_stack", "clip_properties", "waveform", "vectorscope", "rgb_parade", "histogram"], .50),
                                  (["projectmonitor"], .50)],
                          "bottom": [(["project_bin", "media_browser", "effect_list", "transition_list", "markers"], .26),
                                     (["timeline"], .66), (["mixer"], .08)]},
-    "premiere_assembly": {"top": [(["project_bin", "media_browser"], .35),
-                                  (["clipmonitor"], .30), (["projectmonitor"], .35)],
+    "premiere_assembly": {"top": [(["project_bin", "media_browser"], .32),
+                                  (["clipmonitor"], .34), (["projectmonitor"], .34)],
                           "bottom": [(["timeline"], 1.0)]},
-    "premiere_effects": {"top": [(["effect_stack", "clip_properties"], .35),
+    "premiere_effects": {"top": [(["effect_stack", "clip_properties"], .40),
                                  (["projectmonitor"], .35),
-                                 (["effect_list", "transition_list"], .30)],
-                         "bottom": [(["timeline"], 1.0)]},
-    # Adobe's classic Color image has a full-height control rail on the right.
-    # Kdenlive's Effect Stack occupies that region; it is not a Lumetri replica.
-    "premiere_color": {"top": [(["waveform", "vectorscope", "rgb_parade", "histogram"], .44),
-                               (["projectmonitor"], .56)],
-                       "bottom": [(["project_bin", "media_browser", "effect_list"], .27),
-                                  (["timeline"], .65), (["mixer"], .08)],
-                       "right_sidebar": {"tabs": ["effect_stack", "clip_properties"], "width_pct": 28}},
-    "premiere_audio": {"top": [(["clip_properties", "effect_stack"], .30),
-                               (["projectmonitor"], .40), (["mixer"], .30)],
-                       "bottom": [(["project_bin", "media_browser"], .25), (["timeline"], .75)]},
-    "premiere_text": {"top": [(["textedit", "subtitles"], .35),
-                              (["projectmonitor"], .40), (["project_bin"], .25)],
+                                 (["effect_list", "transition_list"], .25)],
+                         "bottom": [(["project_bin", "media_browser"], .26),
+                                    (["timeline"], .66), (["mixer"], .08)]},
+    # Premiere 27 Color Mode screenshot: maximized monitor, full-height
+    # right controls rail, bottom strip. Scopes tab inside the rail here;
+    # Effect Stack is the Color Management/Properties analogue, not Lumetri.
+    "premiere_color": {"top": [(["projectmonitor"], 1.0)],
+                       "bottom": [(["timeline"], 1.0)],
+                       "right_sidebar": {"tabs": ["effect_stack", "clip_properties", "waveform",
+                                                  "vectorscope", "rgb_parade", "histogram"],
+                                         "width_pct": 28}},
+    # Recent Audio workspace screenshot: Project top-left, mixer column
+    # left-center, Program center, Essential Sound full-height right rail,
+    # timeline bottom. Effect Stack is the Essential Sound analogue.
+    "premiere_audio": {"top": [(["project_bin", "media_browser"], .22),
+                               (["mixer"], .24), (["projectmonitor"], .54)],
+                       "bottom": [(["timeline"], 1.0)],
+                       "right_sidebar": {"tabs": ["effect_stack", "clip_properties"], "width_pct": 20}},
+    "premiere_text": {"top": [(["textedit", "subtitles"], .36),
+                              (["projectmonitor"], .42), (["project_bin"], .22)],
                       "bottom": [(["timeline"], 1.0)]},
 }
 
@@ -760,25 +806,94 @@ def patch_native_display(cfg):
 
 
 THEME_PALETTES = {
-    "premiere_dark": [("window", "#232323"), ("base", "#1a1a1a"),
-        ("alternate-base", "#2a2a2a"), ("window-text", "#d4d4d4"),
-        ("text", "#e6e6e6"), ("button-text", "#d4d4d4"),
-        ("highlight", "#0078d7"), ("highlighted-text", "#ffffff"),
-        ("link", "#4da6ff"), ("button", "#3a3a3a"), ("light", "#4a4a4a"),
-        ("mid", "#2f2f2f"), ("dark", "#1e1e1e"), ("shadow", "#000000")],
-    "premiere_light": [("window", "#f0f0f0"), ("base", "#ffffff"),
-        ("alternate-base", "#e8e8e8"), ("window-text", "#1a1a1a"),
-        ("text", "#1a1a1a"), ("button-text", "#1a1a1a"),
-        ("highlight", "#0078d7"), ("highlighted-text", "#ffffff"),
-        ("link", "#0066cc"), ("button", "#e0e0e0"), ("light", "#ffffff"),
-        ("mid", "#c8c8c8"), ("dark", "#a0a0a0"), ("shadow", "#000000")],
+    # Premiere 26 "Darkest" measured tokens (FilmCraft), mapped to Qt roles.
+    "premiere_dark": [("window", "#1d1d1d"), ("base", "#0e0e0e"),
+        ("alternate-base", "#202020"), ("window-text", "#d1d1d1"),
+        ("text", "#d1d1d1"), ("button-text", "#d1d1d1"),
+        ("highlight", "#2f6bdf"), ("highlighted-text", "#ffffff"),
+        ("link", "#4096f3"), ("button", "#2a2a2a"), ("light", "#3a3a3a"),
+        ("mid", "#303030"), ("dark", "#1d1d1d"), ("shadow", "#000000")],
+    "premiere_light": [("window", "#e8e8e8"), ("base", "#fafafa"),
+        ("alternate-base", "#e0e0e0"), ("window-text", "#222222"),
+        ("text", "#222222"), ("button-text", "#222222"),
+        ("highlight", "#2f6bdf"), ("highlighted-text", "#ffffff"),
+        ("link", "#2f6bdf"), ("button", "#e8e8e8"), ("light", "#ffffff"),
+        ("mid", "#c8c8c8"), ("dark", "#aaaaaa"), ("shadow", "#000000")],
     "premiere_black": [("window", "#141414"), ("base", "#0e0e0e"),
-        ("alternate-base", "#1c1c1c"), ("window-text", "#cccccc"),
-        ("text", "#dcdcdc"), ("button-text", "#cccccc"),
-        ("highlight", "#0078d7"), ("highlighted-text", "#ffffff"),
-        ("link", "#4da6ff"), ("button", "#262626"), ("light", "#333333"),
+        ("alternate-base", "#1c1c1c"), ("window-text", "#d1d1d1"),
+        ("text", "#d1d1d1"), ("button-text", "#d1d1d1"),
+        ("highlight", "#2f6bdf"), ("highlighted-text", "#ffffff"),
+        ("link", "#4096f3"), ("button", "#262626"), ("light", "#333333"),
         ("mid", "#1f1f1f"), ("dark", "#121212"), ("shadow", "#000000")],
 }
+
+
+# Premiere-dark skin surfaces KConfig actually repaints (kdenlivesettings.kcfg):
+# [sdl] monitor surround and [unmanaged] timeline clip-type colors. Clip
+# colors are original dark tints approximating Premiere's default per-type
+# clip bodies (video steel blue, audio green, title purple, image teal,
+# slideshow warm brown); unset (alpha 0) keeps Kdenlive's palette-derived
+# default, so only non-default values count as user choices.
+SKIN_DISPLAY_SETTINGS = {
+    "sdl": {"window_background": "#1d1d1d"},
+    "unmanaged": {"videoColor": "#3d5a73", "audioColor": "#2e5941",
+                  "titleColor": "#5b3d73", "imageColor": "#37626b",
+                  "slideshowColor": "#71593a",
+                  # Waveform channel colors: render-green #2d9d78 lightened
+                  # toward white so they read on the dark audio clip body.
+                  "thumbColor1": "#96cdbc", "thumbColor2": "#7fbca6"},
+}
+SKIN_DEFAULTS = {("sdl", "window_background"): "#535353",
+                 ("unmanaged", "videoColor"): "#00000000",
+                 ("unmanaged", "audioColor"): "#00000000",
+                 ("unmanaged", "titleColor"): "#00000000",
+                 ("unmanaged", "imageColor"): "#00000000",
+                 ("unmanaged", "slideshowColor"): "#00000000",
+                 ("unmanaged", "thumbColor1"): "#2ac1a0",
+                 ("unmanaged", "thumbColor2"): "#2ed172"}
+
+
+def patch_skin_display(rc, enabled=True, baseline=None):
+    """Apply/restore skin rc keys. ``baseline`` {(group,key): value|None}
+    from the pre-patch rc wins over current values when deciding whether a
+    key is a user choice that must never be overwritten."""
+    rc = pathlib.Path(rc)
+    if not rc.is_file():
+        return 0
+    cp = configparser.ConfigParser(interpolation=None, strict=False)
+    cp.optionxform = str
+    try:
+        cp.read(str(rc), encoding="utf-8")
+    except (configparser.Error, UnicodeDecodeError, OSError):
+        return 0
+    changed = 0
+    for group, values in SKIN_DISPLAY_SETTINGS.items():
+        for key, skin_value in values.items():
+            current = cp.get(group, key, fallback=None)
+            if baseline is not None and (group, key) in baseline:
+                original = baseline[(group, key)]
+            else:
+                original = current
+            user_custom = (original is not None and original != skin_value
+                           and original != SKIN_DEFAULTS.get((group, key)))
+            if user_custom:
+                continue
+            desired = skin_value if enabled else original
+            if desired == current:
+                continue
+            if not cp.has_section(group):
+                cp.add_section(group)
+            if desired is None:
+                cp.remove_option(group, key)
+            else:
+                cp.set(group, key, desired)
+            changed += 1
+    if changed:
+        import io
+        out = io.StringIO()
+        cp.write(out)
+        write_text_atomic(rc, out.getvalue())
+    return changed
 
 
 def build_theme_tree(style_name="premiere_dark"):
@@ -814,9 +929,13 @@ def patch_layouts_and_theme(cfg, created, screen_size=(1920, 1080)):
                          ("premiere_light.kxmltheme", "premiere_light"),
                          ("premiere_black.kxmltheme", "premiere_black")):
         theme = themes / fname
-        if not theme.exists():
+        stream = io.BytesIO()
+        build_theme_tree(style).write(stream, encoding="utf-8", xml_declaration=True)
+        if not (theme.is_file() and theme.read_bytes().replace(b"\r\n", b"\n") == stream.getvalue()):
+            if not theme.exists():
+                created.append(theme)
             write_xml(build_theme_tree(style), theme)
-            created.append(theme); changed += 1
+            changed += 1
     ref = cfg / "premiere_shortcuts.json"
     payload = json.dumps(PREMIERE_SHORTCUTS, indent=2) + "\n"
     if not (ref.is_file() and ref.read_text(encoding="utf-8") == payload):
@@ -855,6 +974,7 @@ def apply(cfg_override=None, kxmlgui_override=None, force=False, dry_run=False,
         results.append(f"shortcuts.xml remapped: {n2}")
 
     results.append(f"native display settings changed: {patch_native_display(cfg)}")
+    results.append(f"dark skin settings changed: {patch_skin_display(cfg / 'kdenliverc')}")
     n3 = patch_layouts_and_theme(cfg, created, screen_size=screen_size)
     results.append(f"layout/theme files written: {n3}")
 
@@ -903,10 +1023,10 @@ def verify(cfg_override=None, kxmlgui_override=None, as_json=False):
     root = _parse_ok_xml(target) if target else None
     menus = []
     if root is not None:
-        mb = root.find("Menubar")
+        mb = find_menubar(root)
         if mb is not None:
             menus = [m.get("name") for m in mb.findall("Menu")]
-    check("menubar valid XML + Premiere menus",
+    check("menubar valid XML + workspace menus",
           root is not None and all(m in menus for m in ("clip", "sequence", "markers")),
           f"({target.name if target else 'missing'}; menus={menus})")
 
@@ -1037,8 +1157,8 @@ def parity(cfg_override=None, kxmlgui_override=None, min_score=0.0, as_json=Fals
     target = next((gui / n for n in ("kdenliveui.rc", "menubar.xml") if (gui / n).is_file()), None)
     root = _parse_ok_xml(target) if target else None
     menus = []
-    if root is not None and root.find("Menubar") is not None:
-        menus = [m.get("name") for m in root.find("Menubar").findall("Menu")]
+    if root is not None and find_menubar(root) is not None:
+        menus = [m.get("name") for m in find_menubar(root).findall("Menu")]
     miss = [m for m in PREMIERE_ORDER if m not in menus]
     area("menus", len(PREMIERE_ORDER) - len(miss), len(PREMIERE_ORDER), miss)
     got = {}

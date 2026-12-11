@@ -1,8 +1,9 @@
 # Premiere workflow refinements — v1.11.0
 
-Reviewed 2026-12-11. Research is from public project documentation; project claims
-are not independent testing. No Premiere installation or side-by-side screenshots
-were available. No legal clearance is claimed.
+Reviewed 2026-12-11. Research is from public project documentation and Adobe's
+published workspace screenshots (helpx.adobe.com, reviewed 2026-12-11); no
+Premiere installation was available and no layout was pixel-compared side by
+side. No legal clearance is claimed.
 
 ## Findings and translation
 
@@ -18,12 +19,34 @@ were available. No legal clearance is claimed.
 | [Kadro](https://github.com/kadro-studio/kadro) | Simple mode/onboarding, snapping and accessible controls are useful general ideas; it targets several editors | No Premiere layout authority; tutorials or simplified workspaces are future options |
 | [zahntron preset](https://github.com/zahntron/Davinci-Resolve-Shortcuts-for-Kdenlive) | Native shortcut scheme delivery offers a useful migration path | Credit the precedent; use upstream Kdenlive for verified identifiers rather than importing another editor's mappings |
 
+## Recent-screenshot verification (2026-12-11)
+
+Adobe's current workspace list (Edit Workspaces capture): Starter, Essentials,
+Vertical, Learning, Assembly, Editing, Color, Effects, Audio, Captions and
+Graphics. Kremiere ships the last six; Starter/Essentials/Vertical/Learning
+have no separate Kdenlive dock geometry (Essentials' single-screen default is
+approximated by Editing). Verdicts and fixes applied in v1.15:
+
+| Mode | Recent reference | Verdict / fix |
+|---|---|---|
+| Editing | Source \| Effect Controls \| Lumetri Scopes tabs top-left, Program top-right, Project bottom-left, timeline bottom | Mostly correct; History tab replaced by scopes tabs |
+| Assembly | Large Project panel + largest monitors, timeline bottom | Correct except a stale effects-browser entry; monitors widened |
+| Effects | Enlarged Effect Controls, Program, Effects browser right, taller timeline | Source Monitor entry removed; Effect Controls widened to 40%, top row shortened |
+| Color | Premiere 27 Color Mode: maximized monitor, Color Management/Properties rail right, controls strip + clip grid bottom | Redesigned: Program dominant, Effect Stack + scopes in full-height right rail, timeline bottom |
+| Audio | Project top-left, clip/track mixers left-center, Program center, Essential Sound full-height right, timeline bottom | Restructured: mixers no longer split left/right or duplicated; right rail is Effect Stack |
+| Captions and Graphics | Text panel left, Program top-right, timeline bottom | Renamed from "Text" (layout ID unchanged); transcript widened |
+
+Limit: Kdenlive has one mixer dock and separate monitor docks, so single-panel
+monitor toggling (Essentials/Vertical) and Color Mode's dial strip/clip grid
+have no exact dock equivalents; native panels above are the closest mapping.
+
 ## Implemented
 
-- Editing: Effect Controls/History upper-left, Clip Monitor and Project Monitor
-  alongside; Project bin/media/effects tabs lower-left, timeline lower-center,
+- Editing: Source/Effect Controls/Scopes tab group upper-left, Program Monitor
+  upper-right; Project bin/media/effects tabs lower-left, timeline lower-center,
   native mixer lower-right. The mixer is Kdenlive's mixer, not a separate replica
-  of Premiere's output meter. Color and Audio retain a bin next to the timeline.
+  of Premiere's output meter. Color/Audio were restructured 2026-12-11 from
+  recent Adobe screenshots (see verification section above).
 - Five actual global preferences in kdenliverc: `[bin] hoverPreview=true`;
   `[timeline] videothumbnails=true`, `audiothumbnails=true`, `autoscroll=true`;
   `[unmanaged] snaptopoints=true`. They are applied even if no Shortcuts group
@@ -40,7 +63,18 @@ were available. No legal clearance is claimed.
   and workspace coverage reject a corrupt real dock tree. Width rounding keeps
   generated rows contiguous at the current 1914-pixel reference width.
 - Reference layout options explicitly identify themselves as reference-only;
-  coverage output explains its limits. Theme activation is still unverified.
+  coverage output explains its limits. `.kxmltheme` activation is still
+  unverified live; the KDE scheme carries the skin (next bullet).
+- Dark skin (v1.15): original KDE scheme "Kremiere Dark"
+  selected explicitly via `[UiSettings] ColorScheme`, concordant `.kxmltheme`
+  palettes refreshed in place, `[sdl] window_background` monitor surround and
+  `[unmanaged]` video/audio clip colors, plus the launcher's own Tk theme —
+  one palette from FilmCraft's measured Premiere 26 "Darkest" tokens.
+  User-set non-default colors are preserved; deselect/unpatch restores
+  baseline values. Custom-painted timeline/monitor surfaces and icons are
+  not scheme-recolorable; see APPEARANCE.md.
+  Workspace tabs use plain names ("Editing/Assembly/Effects/Color/Audio/Text")
+  with no product prefix; no workspace, scheme or launcher label uses the Premiere Pro name.
 
 Identifiers and preference facts were checked against
 [Kdenlive settings](https://github.com/KDE/kdenlive/blob/master/src/kdenlivesettings.kcfg),
@@ -57,7 +91,7 @@ alias code uses Kremiere's independently maintained functional key conventions.
 | P1 | Test all six generated layouts in a real supported Kdenlive release | Import/select, resize, restart, reset; no hidden essential panels or dock loss |
 | P1 | Replace fixed reference screen geometry with tested screen-aware sizing | 1366x768, 1920x1080 and 4K/150% DPI; panel minimum sizes and window remain usable |
 | P1 | Verify native config/data locations per OS and Kdenlive generation | Match actual files written by that installation; do not assume kxmlgui5 and config/layouts are universally consumed |
-| P1 | Use a supported KDE color scheme mechanism and select it explicitly | Real application screenshots across native menus, docks, monitor surrounds and timeline |
+| P1 | KDE color scheme + skin settings live-verified in Kdenlive 26.08.3 (v1.15), incl. plain workspace tabs and measured `#202020` header surfaces; remaining: populated-timeline clip colors | Screenshots with clips on timeline |
 | P2 | Audit keyboard conflicts and actual panel focus actions | V/C, I/O, J/K/L, insert/overwrite, add edit work in intended context; custom bindings and text input remain usable |
 | P2 | Audit menu placement and actual KXMLGUI consumption | Existing core/plugin actions remain reachable; no empty or inert cloned menu rows |
 | P2 | Measure relative positions from public workspace documentation | Compare normalized panel bounds and task completion; no redistribution of proprietary screenshots |
@@ -95,9 +129,11 @@ not an affiliate or sponsor.
 
 ## Validation and delivery
 
-25 unittest cases pass, including native action remapping, both XML forms,
-preference restoration, repeated-apply idempotence, widget duplication, corrupt
-frame references and contiguous rows. This proves generated-file behavior only;
-no live Kdenlive or Premiere parity test was performed. The standalone executable
-was rebuilt with Python 3.13/PyInstaller and passed a throwaway-config apply,
-17/17 verify, JSON verify and exact-content rollback smoke test.
+91 unittest cases pass (full discover run, 2026-12-11), including native
+action remapping, both XML forms, preference restoration, repeated-apply
+idempotence, widget duplication, corrupt frame references, contiguous rows,
+Premiere-dark token concordance across KDE scheme/Qt palettes/launcher
+theme, user-color preservation and skin restore, legacy dev-scheme backup
+extension, and in-place theme palette updates. Live Kdenlive 26.08.3
+verification of the skin/layout followed separately (see APPEARANCE.md);
+no side-by-side Premiere parity test was performed.

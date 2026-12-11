@@ -268,6 +268,25 @@ class CycleTest(unittest.TestCase):
         window = [c for c in style.find("palette").findall("color") if c.get("name") == "window"][0]
         self.assertEqual(window.text, "#141414")
 
+    def test_existing_theme_file_is_updated_and_skin_settings_applied(self):
+        themes = self.cfg / "themes"; themes.mkdir(exist_ok=True)
+        stale = themes / "premiere.kxmltheme"; stale.write_text("stale", encoding="utf-8")
+        self.assertEqual(self.run_apply(), 0)
+        text = stale.read_text(encoding="utf-8")
+        self.assertIn("#1d1d1d", text)
+        self.assertIn("#2f6bdf", text)
+        self.assertEqual(patcher.patch_layouts_and_theme(self.cfg, []), 0)
+        cp = configparser.ConfigParser(interpolation=None); cp.optionxform = str
+        cp.read(self.cfg / "kdenliverc", encoding="utf-8")
+        self.assertEqual(cp.get("sdl", "window_background"), "#1d1d1d")
+        self.assertEqual(cp.get("unmanaged", "videoColor"), "#3d5a73")
+        self.assertEqual(cp.get("unmanaged", "audioColor"), "#2e5941")
+        self.assertEqual(cp.get("unmanaged", "thumbColor1"), "#96cdbc")
+        self.assertEqual(cp.get("unmanaged", "thumbColor2"), "#7fbca6")
+        self.assertEqual(cp.get("unmanaged", "titleColor"), "#5b3d73")
+        self.assertEqual(cp.get("unmanaged", "imageColor"), "#37626b")
+        self.assertEqual(cp.get("unmanaged", "slideshowColor"), "#71593a")
+
     def test_real_kddock_layouts_loadable_shape(self):
         self.assertEqual(self.run_apply(), 0)
         for wid in patcher.REAL_LAYOUTS:
@@ -380,7 +399,9 @@ class CycleTest(unittest.TestCase):
         self.assertEqual(rail["height"], split["layout"]["sizingInfo"]["geometry"]["height"])
         self.assertEqual(rail["x"] + rail["width"], 1914)
         self.assertLessEqual(timeline["x"] + timeline["width"], rail["x"])
-        self.assertLess(by_widget["waveform"]["x"], by_widget["projectmonitor"]["x"])
+        self.assertEqual(by_widget["waveform"], rail)
+        self.assertEqual(by_widget["projectmonitor"]["x"], 0)
+        self.assertGreater(by_widget["projectmonitor"]["width"], 0.6 * 1914)
         self.assertTrue(patcher.valid_kddock_layout(d))
 
     def test_layout_screen_sizes_fit_window_and_partition(self):
@@ -424,6 +445,49 @@ class CycleTest(unittest.TestCase):
                     patcher.main(["--config-dir", str(self.cfg), "apply", "--screen-size", value])
                 self.assertEqual(caught.exception.code, 2)
         self.assertFalse((self.cfg / "layouts").exists())
+
+
+    def test_native_menubar_preserves_dynamic_actions_and_merges_idempotently(self):
+        native=ET.fromstring('<kpartgui name="kdenlive" version="250"><MenuBar><Menu name="file"><Action name="file_new"/></Menu><Menu name="view" noMerge="1"><ActionList name="dock_actions"/></Menu><Menu name="plugin"><text>My plugin</text><Action name="plugin_custom"/></Menu></MenuBar></kpartgui>')
+        self.assertIn("clip",patcher.merge_menubar(ET.ElementTree(native)))
+        self.assertIsNone(native.find("Menubar"))
+        self.assertEqual(native.find("MenuBar/Menu[@name='view']").get("noMerge"),"1")
+        self.assertIsNotNone(native.find("MenuBar/Menu/ActionList[@name='dock_actions']"))
+        self.assertIsNotNone(native.find("MenuBar/Menu/Action[@name='plugin_custom']"))
+        clip=native.find("MenuBar/Menu[@name='clip']")
+        self.assertEqual(clip.find("text").text,"&Clip")
+        self.assertIsNotNone(clip.find("Action[@name='edit_clip']"))
+        self.assertIsNotNone(native.find("MenuBar/Menu[@name='graphics']/Action[@name='add_animation_clip']"))
+        self.assertEqual(patcher.merge_menubar(ET.ElementTree(native)),[])
+        # Prefer the real native menu if a previous release left an inert sibling.
+        ET.SubElement(native,"Menubar")
+        self.assertEqual(patcher.find_menubar(native).tag,"MenuBar")
+
+    def test_shortcut_review_blocks_conflict_chains_and_keeps_custom_bindings(self):
+        bindings={"select_tool":"X","razor_tool":"V","my_plugin":"C"}
+        plan=patcher.shortcut_plan(bindings)
+        self.assertEqual(plan["changes"],{})
+        self.assertEqual(set(plan["skipped_conflicts"]),{"select_tool","razor_tool"})
+        self.assertEqual(bindings["my_plugin"],"C")
+        plan=patcher.shortcut_plan({"tool_selection":"X","select_tool":"X"})
+        self.assertEqual(set(plan["changes"]),{"tool_selection","select_tool"})
+
+    def test_native_shortcut_groups_do_not_conflict_across_schemes(self):
+        path=self.cfg/'shortcuts.xml'
+        path.write_text('<gui><ActionProperties scheme="A"><Action name="razor_tool" shortcut="X"/><Action name="plugin" shortcut="C"/></ActionProperties><ActionProperties scheme="B"><Action name="razor_tool" shortcut="X"/></ActionProperties></gui>',encoding='utf-8')
+        self.assertEqual(patcher.patch_shortcuts_xml(self.cfg)[1],1)
+        root=ET.parse(path).getroot()
+        self.assertEqual(root.find("ActionProperties[@scheme='A']/Action[@name='razor_tool']").get("shortcut"),"X")
+        self.assertEqual(root.find("ActionProperties[@scheme='B']/Action[@name='razor_tool']").get("shortcut"),"C")
+
+    def test_effects_workspace_keeps_bin_beside_timeline(self):
+        layout=patcher.build_kddock_layout("premiere_effects",screen_size=(1366,768))
+        self.assertTrue(patcher.valid_kddock_layout(layout))
+        frames=layout['mainWindows'][0]['multiSplitterLayout']['frames']
+        by_widget={name:frame for frame in frames.values() for name in frame['dockWidgets']}
+        self.assertLess(by_widget['project_bin']['geometry']['x'],by_widget['timeline']['geometry']['x'])
+        self.assertEqual(by_widget['project_bin']['geometry']['y'],by_widget['timeline']['geometry']['y'])
+        self.assertIn('mixer',by_widget)
 
 if __name__ == "__main__":
     unittest.main()

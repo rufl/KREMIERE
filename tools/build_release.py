@@ -62,6 +62,9 @@ def main():
             if flag=='--verify-workflows':
                 assert data['workflow_recipes']==8
                 assert data['svg_title_exported'] is True
+            if flag=='--verify-ui':
+                assert data['native_palette']=='Kremiere Dark'
+                assert data['native_palette_groups']>=9
             if flag=='--verify-ui' and sys.platform=='win32': assert data['font_family']=='Source Sans 3'
             if flag=='--verify-ui':
                 assert {'Python-LICENSE.txt','PyInstaller-COPYING.txt','Tcl-license.terms','Tk-license.terms'}.issubset(data['runtime_licenses'])

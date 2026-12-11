@@ -176,7 +176,7 @@ def show_hub(root, state_dir, media=None):
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox
     root.title("Kremiere Workflow Hub"); root.geometry(f"900x{min(740, root.winfo_screenheight()-100)}")
-    canvas=tk.Canvas(root, bg="#202124", highlightthickness=0)
+    canvas=tk.Canvas(root, bg="#1d1d1d", highlightthickness=0)
     scroll=ttk.Scrollbar(root, orient="vertical", command=canvas.yview)
     canvas.configure(yscrollcommand=scroll.set); scroll.pack(side="right", fill="y"); canvas.pack(side="left", fill="both", expand=True)
     frame=ttk.Frame(canvas, padding=24)
@@ -245,7 +245,7 @@ def show_hub(root, state_dir, media=None):
     ttk.Button(row, text="Save creative LUT", command=export).pack(side="left")
     ttk.Button(row, text="Apply LUT guide", command=lambda:webbrowser.open(LUT_URL)).pack(side="left", padx=8)
     ttk.Button(row, text="Native transcript editing guide", command=lambda:webbrowser.open(SPEECH_URL)).pack(side="left")
-    ttk.Label(frame, text="Text workspace: View → Speech Editor. Recognize speech, select transcript sections, then insert source ranges into the timeline. Models are configured in Kdenlive; this is not timeline-wide text deletion.", wraplength=830).pack(anchor="w", pady=8)
+    ttk.Label(frame, text="Captions and Graphics workspace: View → Speech Editor. Recognize speech, select transcript sections, then insert source ranges into the timeline. Models are configured in Kdenlive; this is not timeline-wide text deletion.", wraplength=830).pack(anchor="w", pady=8)
     row=ttk.Frame(frame); row.pack(fill="x")
     def setup():
         show_tool_setup(root, state_dir)

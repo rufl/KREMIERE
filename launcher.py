@@ -64,7 +64,7 @@ class LauncherApp:
         self.window_height=min(780, root.winfo_screenheight() - 100)
         root.geometry(f"{self.window_width}x{self.window_height}")
         root.minsize(min(820, self.window_width), min(580, self.window_height))
-        root.configure(bg="#202124")
+        root.configure(bg="#1d1d1d")
         from theme import apply_theme
         family=apply_theme(root); self.font_family=family
         self.exe = tk.StringVar(value=self.service.state.get("preferred_exe", ""))
@@ -74,10 +74,11 @@ class LauncherApp:
         self.backups = tk.StringVar(value=self.settings.get("backups", str(self.service.state_dir / "backups")))
         self.size = tk.StringVar(value=self.settings.get("screen_size", "1920x1080"))
         self.workspace = tk.StringVar(value=active.get("workspace", self.settings.get("workspace", "premiere_editing")))
-        self.workspace_choices={"Editing":"premiere_editing", "Assembly":"premiere_assembly", "Effects":"premiere_effects", "Color":"premiere_color", "Audio":"premiere_audio", "Text / captions":"premiere_text"}
+        self.workspace_choices={"Editing":"premiere_editing", "Assembly":"premiere_assembly", "Effects":"premiere_effects", "Color":"premiere_color", "Audio":"premiere_audio", "Captions and Graphics":"premiere_text"}
         self.workspace_label=tk.StringVar(value=next((label for label,wid in self.workspace_choices.items() if wid==self.workspace.get()),"Editing"))
         self.full_copy = tk.BooleanVar(value=self.settings.get("full_backup", sys.platform == "win32"))
         self.breeze = tk.BooleanVar(value=self.settings.get("breeze", True))
+        self.neutral_theme = tk.BooleanVar(value=self.settings.get("neutral_theme", True))
         self.auto_updates = tk.BooleanVar(value=self.settings.get("auto_updates", True))
         self.advanced = tk.BooleanVar(value=False)
         self.status = tk.StringVar(value="Detecting Kdenlive…" if auto_start else "Ready")
@@ -93,7 +94,7 @@ class LauncherApp:
 
     def _build(self):
         tk, ttk = self.tk, self.ttk
-        self.canvas=tk.Canvas(self.root, bg="#202124", highlightthickness=0)
+        self.canvas=tk.Canvas(self.root, bg="#1d1d1d", highlightthickness=0)
         scroll=ttk.Scrollbar(self.root, orient="vertical", command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y"); self.canvas.pack(side="left", fill="both", expand=True)
@@ -127,6 +128,7 @@ class LauncherApp:
         self.button(workspaces, "Companion tools", self.companion_setup).pack(side="left", padx=8)
         ttk.Checkbutton(outer, text="Keep a full installation copy as well as a settings backup", variable=self.full_copy).pack(anchor="w", pady=(10, 4))
         ttk.Checkbutton(outer, text="Use Kdenlive’s native Breeze icons with dark-theme colors", variable=self.breeze).pack(anchor="w")
+        ttk.Checkbutton(outer, text="Dark skin: native color scheme, monitor surround and timeline clip colors (your own colors are kept)", variable=self.neutral_theme).pack(anchor="w", pady=(4, 0))
         ttk.Checkbutton(outer, text="Check for Kdenlive and Kremiere updates when this launcher opens", variable=self.auto_updates).pack(anchor="w", pady=(4, 8))
         ttk.Checkbutton(outer, text="Show configuration and backup paths", variable=self.advanced, command=self.toggle_advanced).pack(anchor="w")
         self.path_frame=ttk.Frame(outer)
@@ -148,7 +150,7 @@ class LauncherApp:
         self.button(links, "Licenses", self.font_license).pack(side="left")
         self.button(links, "Workflow Hub", self.open_hub).pack(side="left", padx=8)
         ttk.Label(outer, text=f"Launcher font: {self.font_family} · Kremiere {patcher.PATCHER_VERSION} · Independent project", style="Muted.TLabel").pack(anchor="w", pady=(0, 6))
-        self.log=tk.Text(outer, height=6, bg="#17191d", fg="#c5cbd3", insertbackground="white", relief="flat", font=(self.font_family, 10), wrap="word", padx=10, pady=8)
+        self.log=tk.Text(outer, height=6, bg="#0e0e0e", fg="#c5cbd3", insertbackground="white", relief="flat", font=(self.font_family, 10), wrap="word", padx=10, pady=8)
         self.log.pack(fill="both", expand=True)
         self.log.configure(state="disabled")
 
@@ -171,7 +173,7 @@ class LauncherApp:
         profile={"rc":self.rc.get(), "data":self.data.get(), "gui":self.gui.get()}
         window=self.tk.Toplevel(self.root); window.title("Kremiere — change preview")
         window.geometry("850x600")
-        text=self.tk.Text(window, wrap="word", padx=18, pady=18, bg="#17191d", fg="#e8eaed", font=(self.font_family,11))
+        text=self.tk.Text(window, wrap="word", padx=18, pady=18, bg="#0e0e0e", fg="#d1d1d1", font=(self.font_family,11))
         text.pack(fill="both", expand=True)
         text.insert("end", "No files changed by this preview.\n\n")
         text.insert("end", f"Workspace: {self.workspace_label.get()}\nReference screen: {self.size.get()}\nSettings backup: mandatory\nInstallation copy: {self.full_copy.get()}\n\nManaged files (existing copies are saved first):\n")
@@ -181,6 +183,17 @@ class LauncherApp:
         text.insert("end", "\nAvailable native companion bindings (existing choices preserved by default):\n")
         for key, path in native_bindings(load_settings(self.service.state_dir), hub).items():
             text.insert("end", key + " → " + path + "\n")
+        import configparser
+        parser=configparser.ConfigParser(interpolation=None,strict=False); parser.optionxform=str
+        try:
+            parser.read(profile["rc"],encoding="utf-8")
+            plan=patcher.shortcut_plan(dict(parser.items("Shortcuts")) if parser.has_section("Shortcuts") else {})
+            text.insert("end", "\nKeyboard review: "+plan["scope"]+"\n")
+            for action,key in plan["changes"].items(): text.insert("end", f"{action}: {key}\n")
+            for action,others in plan["skipped_conflicts"].items(): text.insert("end", f"Skipped {action}: key already used by {', '.join(others)}\n")
+        except (OSError,configparser.Error) as exc:
+            text.insert("end", "\nKeyboard review unavailable: "+str(exc)+"\n")
+        text.insert("end", f"\nDark skin selected: {self.neutral_theme.get()}\n")
         text.insert("end", "\nModels and companion applications are never installed automatically. Source media is not rewritten.\n")
         text.configure(state="disabled")
 
@@ -195,7 +208,7 @@ class LauncherApp:
         value=self.tk.StringVar(value=next(iter(choices)))
         chooser=self.ttk.Combobox(window,textvariable=value,values=list(choices),state="readonly")
         chooser.pack(fill="x",padx=12,pady=10)
-        text=self.tk.Text(window,wrap="word",padx=15,pady=15,bg="#17191d",fg="#e8eaed")
+        text=self.tk.Text(window,wrap="word",padx=15,pady=15,bg="#0e0e0e",fg="#d1d1d1")
         text.pack(fill="both",expand=True)
         def display(_=None):
             path=choices[value.get()]
@@ -246,7 +259,7 @@ class LauncherApp:
         self.refresh_patch_status(); self.root.after(100, self.poll)
 
     def preferences(self):
-        return {"backups": self.backups.get(), "screen_size": self.size.get(), "full_backup": self.full_copy.get(), "breeze": self.breeze.get(), "auto_updates": self.auto_updates.get(), "workspace": self.workspace.get()}
+        return {"backups": self.backups.get(), "screen_size": self.size.get(), "full_backup": self.full_copy.get(), "breeze": self.breeze.get(), "neutral_theme": self.neutral_theme.get(), "auto_updates": self.auto_updates.get(), "workspace": self.workspace.get()}
 
     def refresh_patch_status(self):
         active=self.service.state.get("active")
@@ -307,8 +320,9 @@ class LauncherApp:
         companions=load_settings(self.service.state_dir)
         hub=str(Path(sys.executable).resolve()) if getattr(sys, "frozen", False) else None
         workspace=self.workspace.get()
+        neutral_theme=self.neutral_theme.get()
         def task():
-            record=self.service.patch(exe, profile, screen_size=size, full_backup=full, breeze=breeze, backups=backups, workspace=workspace, companion_config=companions, hub_executable=hub)
+            record=self.service.patch(exe, profile, screen_size=size, full_backup=full, breeze=breeze, backups=backups, workspace=workspace, companion_config=companions, hub_executable=hub, neutral_theme=neutral_theme)
             self.service.update_metadata(preferences=preferences)
             return record
         def done(record):
@@ -348,7 +362,7 @@ class LauncherApp:
             self.service.update_metadata(updates=report, last_successful_updates=successful)
             return report
         def done(report):
-            messages=[]
+            messages=[]; fresh=[]
             for app in ("kdenlive", "kremiere"):
                 item=report[app]
                 if "error" in item:
@@ -356,13 +370,20 @@ class LauncherApp:
                     suffix=f"; last known {last['version']} ({last['checked_utc'][:10]})" if last else ""
                     messages.append(f"{app.capitalize()}: check unavailable{suffix}")
                     self.write_log(app + " update check: " + item["error"])
-                elif item["newer"]:
-                    messages.append(f"New {app.capitalize()} version: {item['version']}")
+                    continue
+                local=item.get("local")
+                installed=f"installed {local}" if local else "installed version unknown"
+                preview=" preview" if item.get("prerelease") else ""
+                if item["newer"]:
+                    message=f"New {app.capitalize()}{preview} version: {item['version']} ({installed})"
+                    messages.append(message); fresh.append(message)
                 else:
                     qualifier=" (source channel)" if item.get("channel") == "source" else ""
-                    messages.append(f"{app.capitalize()} latest: {item['version']}{qualifier}")
+                    messages.append(f"{app.capitalize()} latest: {item['version']}{qualifier} ({installed})")
             self.update_status.set(" · ".join(messages))
-            if not self.exe.get():
+            if fresh:
+                self.status.set(f"{' · '.join(fresh)}. Nothing was installed automatically.")
+            elif not self.exe.get():
                 self.status.set("Kdenlive was not found. Browse to a portable install or use Kdenlive downloads.")
             else:
                 self.status.set("Update check finished. No updates were installed.")
@@ -436,7 +457,10 @@ def main(argv=None):
                     "workflow_recipes":len(RECIPES), "svg_title_exported":exported}
         else:
             app=LauncherApp(root, auto_start=False)
-            result={"patcher_version":patcher.PATCHER_VERSION, "gui_initialized":True,
+            import configparser
+            from native_appearance import SCHEME_NAME, scheme_text
+            palette=configparser.ConfigParser(); palette.read_string(scheme_text())
+            result={"patcher_version":patcher.PATCHER_VERSION, "gui_initialized":True, "native_palette":SCHEME_NAME, "native_palette_groups":len(palette.sections()),
                     "font_family":app.font_family, "font_license":(resource_dir() / "assets/fonts/LICENSE.md").is_file(),
                     "runtime_licenses":[path.name for path in (resource_dir()/"runtime-licenses").glob("*") if path.is_file()]}
         root.update(); report(result)

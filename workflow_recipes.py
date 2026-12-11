@@ -15,7 +15,7 @@ RECIPES = {
         "links": [("Glaxnimate round trip", "https://docs.kdenlive.org/en/titles_and_graphics/graphics_and_animations/glaxnimate.html"), ("Inkscape", "https://inkscape.org/")],
     },
     "Transcript cuts / captions": {
-        "steps": "1. Configure Whisper/Vosk and a language model in Kdenlive, then open the Text workspace.\n2. Select a Project Bin clip and transcribe in Speech Editor. Select passages to insert ranges or create an edited sequence/playlist. Vosk also supports removing non-speech zones.\n3. Generate timeline captions with native speech recognition. Use Subtitle Edit for SRT/ASS/VTT correction, then import the result.",
+        "steps": "1. Configure Whisper/Vosk and a language model in Kdenlive, then open the Captions and Graphics workspace.\n2. Select a Project Bin clip and transcribe in Speech Editor. Select passages to insert ranges or create an edited sequence/playlist. Vosk also supports removing non-speech zones.\n3. Generate timeline captions with native speech recognition. Use Subtitle Edit for SRT/ASS/VTT correction, then import the result.",
         "boundary": "Source-transcript editing is already native. An external SRT supplies captions, not timeline edit decisions; deleting words does not ripple an existing assembled sequence.",
         "links": [("Speech Editor guide", "https://docs.kdenlive.org/en/effects_and_filters/speech_to_text.html"), ("Subtitle Edit", "https://github.com/SubtitleEdit/subtitleedit")],
     },

@@ -26,7 +26,7 @@ native bridge, and Flatpak external-app dispatch is not certified.
 | Repeatable creative look | Bundled exposure/contrast/saturation/tint LUT builder | 17-point .cube output | Display-referred, clipped transform; no masks, tracking or keyframes in a LUT |
 | Lower thirds and title styling | Native titles; new original SVG lower-third generator | Inkscape image Edit Clip, SVG or transparent PNG | Font rendering varies; no .mogrt parameters or responsive-design engine |
 | Animated vector graphics / callouts | Native Create animation and timeline Edit Clip | Glaxnimate .rawr; native integration supplies timeline background preview | Not Dynamic Link or a full Essential Graphics replacement |
-| Interview / transcript assembly | Native Speech Editor in Text workspace | Configured Whisper/Vosk; use native source-transcript controls | Existing assembled sequences are not automatically ripple-edited from text |
+| Interview / transcript assembly | Native Speech Editor in Captions and Graphics workspace | Configured Whisper/Vosk; use native source-transcript controls | Existing assembled sequences are not automatically ripple-edited from text |
 | Automatic first-pass cuts | New Hub action: Auto-Editor CLI | --export kdenlive to a separate project, with log and job parameters | Loudness-based, not semantic editing; actual installed CLI/Kdenlive acceptance pending |
 | Captions and correction | Native subtitle tracks and speech recognition | Subtitle Edit, SRT/ASS/VTT | Caption text is not an edit-decision list |
 | Audio restoration | Native audio effects and mixer | Audacity, a separate WAV output | No shared track automation or automatic source/timeline replacement |
