@@ -17,7 +17,7 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-PATCHER_VERSION = "1.2.0"
+PATCHER_VERSION = "1.3.0"
 MARKER_ATTR = "kremiere_premiere"
 
 # Premiere Pro defaults -> Kdenlive action ids that already exist in a user's
@@ -122,10 +122,15 @@ def detect(cfg_override=None, kxmlgui_override=None):
     print(f"KXMLGUI:         {gui} (exists={info['kxmlgui_exists']})")
     if cfg.is_dir():
         for name in ("kdenliverc", "shortcuts.xml", "kdenliveui.rc"):
-            hits = [str(p) for p in (cfg, gui)].copy()
-            found = [h for h in hits if (pathlib.Path(h) / name).is_file()]
-            if found:
-                print(f"  found {name}: {found[0]}")
+            for base in (cfg, gui):
+                if (base / name).is_file():
+                    print(f"  found {name}: {base / name}")
+                    break
+        legacy = [cfg / " layouts", cfg / " themes", cfg / ".backup"]
+        legacy += sorted(cfg.glob(".kremiere_backup*"))
+        for p in legacy:
+            if p.exists():
+                print(f"  WARN legacy residue: {p} (pre-1.1 KREMIERE; safe to remove)")
     return info
 
 
@@ -179,6 +184,8 @@ def build_menubar_tree():
     return ET.ElementTree(root)
 
 def already_patched(cfg, gui):
+    if not (cfg / "kremiere.json").is_file():
+        return False
     for cand in ("kdenliveui.rc", "menubar.xml"):
         p = gui / cand
         if p.is_file():
@@ -211,10 +218,18 @@ def merge_menubar(tree):
                 idx = i; break
         menubar.insert(idx, menu); existing.insert(idx, name); added.append(name)
     return added
+def write_text_atomic(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".kremiere-tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def write_xml(tree, path):
-    tree.write(str(path), encoding="utf-8", xml_declaration=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".kremiere-tmp")
+    tree.write(str(tmp), encoding="utf-8", xml_declaration=True)
+    os.replace(tmp, path)
 
 
 def patch_menubar(gui, force):
@@ -263,8 +278,10 @@ def remap_kdenliverc(cfg):
     if changed:
         # ConfigParser rewrites lose comments/formatting: acceptable only
         # because make_backup() already snapshotted kdenliverc first.
-        with rc.open("w", encoding="utf-8") as fh:
+        tmp = rc.with_name(rc.name + ".kremiere-tmp")
+        with tmp.open("w", encoding="utf-8") as fh:
             cp.write(fh)
+        os.replace(tmp, rc)
     return rc, changed
 
 
@@ -282,9 +299,15 @@ def patch_shortcuts_xml(cfg):
     for sc in root.iter("shortcut"):
         name = sc.get("name")
         if name in PREMIERE_SHORTCUTS:
+            want = PREMIERE_SHORTCUTS[name]
             key = sc.find("key")
-            if key is not None and key.get("sequence") != PREMIERE_SHORTCUTS[name]:
-                key.set("sequence", PREMIERE_SHORTCUTS[name]); changed += 1
+            if key is None:
+                ET.SubElement(sc, "key", {"sequence": want}); changed += 1
+            elif key.get("sequence") is not None:
+                if key.get("sequence") != want:
+                    key.set("sequence", want); changed += 1
+            elif (key.text or "").strip() != want:
+                key.text = want; changed += 1
     if changed:
         write_xml(tree, p)
     return p, changed
@@ -345,7 +368,7 @@ def patch_layouts_and_theme(cfg, created):
             continue
         if not p.exists():
             created.append(p)
-        p.write_text(payload, encoding="utf-8"); changed += 1
+        write_text_atomic(p, payload); changed += 1
     themes = cfg / "themes"; themes.mkdir(exist_ok=True)
     theme = themes / "premiere.kxmltheme"
     if not theme.exists():
@@ -355,7 +378,7 @@ def patch_layouts_and_theme(cfg, created):
     if not (ref.is_file() and ref.read_text(encoding="utf-8") == payload):
         if not ref.exists():
             created.append(ref)
-        ref.write_text(payload, encoding="utf-8"); changed += 1
+        write_text_atomic(ref, payload); changed += 1
     return changed
 
 
@@ -398,13 +421,14 @@ def apply(cfg_override=None, kxmlgui_override=None, force=False, dry_run=False):
             prev_backup = prev.get("backup")
         except Exception:
             pass
-    manifest.write_text(json.dumps({
+    payload = json.dumps({
         "version": PATCHER_VERSION, "patched_utc": datetime.now(timezone.utc).isoformat(),
         "backup": str(backup) if backup else prev_backup,
         "created_files": sorted(set(prev_created) | {str(p) for p in created}),
         "patched_files": [str(mpath)] + ([str(rc)] if rc else []) +
                          ([str(sp)] if sp else []),
-    }, indent=2), encoding="utf-8")
+    }, indent=2)
+    write_text_atomic(manifest, payload)
     for r in results:
         print(" ", r)
     print("Apply: OK (backup taken first; rollback with `rollback`)")

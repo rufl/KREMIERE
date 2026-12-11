@@ -107,5 +107,37 @@ class CycleTest(unittest.TestCase):
         self.assertEqual(patcher.list_backups(str(self.cfg), str(self.gui), keep=1), 0)
         self.assertEqual(len(list(root.iterdir())), 1)
 
+    def test_shortcuts_xml_creates_missing_key_and_text_variant(self):
+        root = ET.Element("gui", {"name": "kdenlive"})
+        sc1 = ET.SubElement(root, "shortcut", {"name": "tool_selection"})
+        sc2 = ET.SubElement(root, "shortcut", {"name": "tool_razor"})
+        k2 = ET.SubElement(sc2, "key"); k2.text = "X"
+        sc3 = ET.SubElement(root, "shortcut", {"name": "my_custom"})
+        ET.SubElement(sc3, "key", {"sequence": "Ctrl+Q"})
+        ET.ElementTree(root).write(str(self.cfg / "shortcuts.xml"), encoding="utf-8", xml_declaration=True)
+        self.assertEqual(self.run_apply(), 0)
+        got = ET.parse(str(self.cfg / "shortcuts.xml")).getroot()
+        by = {s.get("name"): s for s in got.iter("shortcut")}
+        self.assertEqual(by["tool_selection"].find("key").get("sequence"), "V")
+        self.assertEqual(by["tool_razor"].find("key").text, "C")
+        self.assertEqual(by["my_custom"].find("key").get("sequence"), "Ctrl+Q")
+
+    def test_atomic_no_tmp_leftovers_and_manifest_gate(self):
+        self.assertEqual(self.run_apply(), 0)
+        leftovers = [str(p) for p in self.tmp.rglob("*.kremiere-tmp")]
+        self.assertEqual(leftovers, [])
+        self.assertTrue(patcher.already_patched(self.cfg, self.gui))
+        (self.cfg / "kremiere.json").unlink()
+        self.assertFalse(patcher.already_patched(self.cfg, self.gui))
+
+    def test_detect_warns_on_legacy_residue(self):
+        import contextlib
+        import io
+        (self.cfg / " layouts").mkdir(exist_ok=True)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            patcher.detect(str(self.cfg), str(self.gui))
+        self.assertIn("legacy residue", buf.getvalue())
+
 if __name__ == "__main__":
     unittest.main()
