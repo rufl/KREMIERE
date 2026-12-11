@@ -1,91 +1,64 @@
 # KREMIERE
 
-A Python-based patcher to restructure and skin Kdenlive to match Adobe Premiere Pro's menus, workspace layouts, keyboard shortcuts, and theme.
+Restructure and skin Kdenlive to match Adobe Premiere Pro — menus, workspace
+layouts, keyboard shortcuts, and theme — at the config layer only. No binary
+or resource edits; pure KXMLGUI/XML/JSON overrides in your user config.
+Python 3.13 standard library only; zero dependencies at runtime.
 
-## Overview
+## What it does
 
-KREMIERE transforms Kdenlive's user interface and workflow to resemble Adobe Premiere Pro, enabling users to leverage their existing Premiere Pro skills and muscle memory.
+`apply` (auto-backs-up first):
 
-### Features
+- **Menubar** — merges Premiere Pro menus (`Clip`, `Sequence`, `Markers`,
+  `Graphics`) into your existing `kdenliveui.rc` in Premiere order, or creates
+  `menubar.xml` if none exists. Existing/custom menus and actions preserved.
+- **Shortcuts** — remaps actions *already present* in `kdenliverc [Shortcuts]`
+  (and `shortcuts.xml` if present) to Premiere keys: `I`/`O` in/out, `,`/`.`
+  insert/overwrite, `V`/`C`/`H`/`Z` tools, space transport. Unknown/custom
+  keys untouched. Full table written to `premiere_shortcuts.json`.
+- **Workspaces** — `layouts/premiere_editing.json`, `premiere_effects.json`,
+  `premiere_color_audio.json` (project | monitors / timeline / effects panels).
+- **Theme** — `themes/premiere.kxmltheme`, dark Premiere palette (`#232323`,
+  `#0078d7` highlight).
 
-- **Menu Restructuring**: Aligns Kdenlive's menus with Premiere Pro's structure via KXMLGUI overrides.
-- **Keyboard Shortcuts**: Modifies shortcuts.xml to include Premiere Pro naming conventions.
-- **Workspace Layouts**: Creates Premiere Pro-inspired workspace layout configurations.
-- **Theme Skins**: Applies KXMLGUI theme overlays resembling Premiere Pro's dark theme.
-- **Idempotent Patching**: Safely applies patches with backup and rollback capabilities.
-
-## Installation
-
-### Prerequisites
-
-- Python 3.13
-- Kdenlive installed
-
-### Setup
-
-1. Clone this repository:
-   ```bash
-   git clone https://github.com/rufl/KREMIERE.git
-   ```
-
-2. Navigate to the project directory:
-   ```bash
-   cd KREMIERE
-   ```
-
-3. Run the patcher (first time):
-   ```bash
-   python3 patcher.py detect
-   python3 patcher.py backup
-   python3 patcher.py apply
-   ```
+Idempotent: re-running `apply` changes nothing and takes no extra backup.
+`rollback` restores the pre-patch backup and deletes files KREMIERE created.
 
 ## Usage
 
-### Detect Configuration
-
-Detects the location of Kdenlive's configuration files:
-```bash
-python3 patcher.py detect
+```bat
+kremiere.exe detect     REM locate Kdenlive config (or: python patcher.py detect)
+kremiere.exe backup     REM manual snapshot to sibling .kremiere_backups\
+kremiere.exe apply      REM patch (backs up automatically first)
+kremiere.exe verify     REM check menubar/layouts/theme/shortcuts
+kremiere.exe rollback   REM restore latest backup, remove created files
 ```
 
-### Backup Configuration
+Options (before the subcommand): `--config-dir PATH`, `--kxmlgui-dir PATH`
+override auto-detection (also `KREMIERE_KDENLIVE_CFG` / `KREMIERE_KXMLGUI_DIR`).
+`apply --dry-run` prints intent without writing; `apply --force` re-merges.
 
-Creates a backup of your current Kdenlive configuration:
-```bash
-python3 patcher.py backup
+Backups live in a `.kremiere_backups` folder next to your Kdenlive config
+folder (never inside it), timestamped, with a `manifest.json`.
+
+## Standalone executable (no Python needed)
+
+```bat
+build_exe.bat
 ```
 
-### Apply Patches
+Uses PyInstaller (`pip install pyinstaller` on the build machine only) and
+produces `dist\kremiere.exe` (~9 MB, single file).
 
-Applies the KREMIERE patches to your Kdenlive configuration:
+## Development
+
 ```bash
-python3 patcher.py apply
+python -m unittest discover -s tests -v
 ```
 
-### Verify Patches
-
-Verifies that the patches have been applied correctly:
-```bash
-python3 patcher.py verify
-```
-
-### Rollback Changes
-
-Reverts to the backed-up configuration:
-```bash
-python3 patcher.py rollback
-```
+Covers the apply → verify → re-apply (idempotent) → rollback cycle on a
+throwaway config, including preservation of custom menus/shortcut keys.
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## Contributing
-
-Contributions are welcome! Please open an issue or submit a pull request for any improvements or bug fixes.
-
-## Acknowledgments
-
-- Kdenlive for providing a powerful open-source video editor.
-- Adobe Premiere Pro for inspiration and reference.
+MIT — see `LICENSE` if present in repo root.

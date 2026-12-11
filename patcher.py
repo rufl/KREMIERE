@@ -1,363 +1,523 @@
 #!/usr/bin/env python3
+"""KREMIERE: restructure Kdenlive (config layer only) to match Adobe Premiere Pro.
+
+Writes only user-level config: KXMLGUI menu overrides, shortcut remaps,
+workspace layout JSON, and a theme overlay. No binary/resource edits.
+Stdlib only. Idempotent; backs up before patching; rollback restores.
 """
-KREMIERE - Kdenlive to Adobe Premiere Pro Patcher
+from __future__ import annotations
 
-A Python-based patcher to restructure and skin Kdenlive to match Adobe Premiere Pro's
-menus, workspace layouts, keyboard shortcuts, and theme.
-
-Config-layer scope only: Pure XML/KXMLGUI overrides, no binary/C++ recompilation.
-Idempotent and safe: Auto-detect locations, create robust backups, support automated rollbacks.
-Zero external dependencies: Python 3.13 standard libraries only.
-"""
-
-import pathlib
-import os
-import sys
-import shutil
+import argparse
+import configparser
 import json
-import re
-import subprocess
-from datetime import datetime
+import os
+import pathlib
+import shutil
+import sys
+import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
+
+PATCHER_VERSION = "1.1.0"
+MARKER_ATTR = "kremiere_premiere"
+
+# Premiere Pro defaults -> Kdenlive action ids that already exist in a user's
+# config. Only remapped when the action is already present (never invented).
+# Values are QKeySequence strings as stored in kdenliverc [Shortcuts].
+PREMIERE_SHORTCUTS = {
+    # File / edit (mostly identical; listed for reference + kdenliverc parity)
+    "file_new": "Ctrl+N",
+    "file_open": "Ctrl+O",
+    "file_save": "Ctrl+S",
+    "file_save_as": "Ctrl+Shift+S",
+    "edit_undo": "Ctrl+Z",
+    "edit_redo": "Ctrl+Shift+Z",
+    "edit_cut": "Ctrl+X",
+    "edit_copy": "Ctrl+C",
+    "edit_paste": "Ctrl+V",
+    # Timeline transport (Premiere conventions)
+    "play_pause": "Space",              # Kdenlive: play_zone / monitor play
+    "play_reverse": "Ctrl+Space",
+    "next_frame": "Right",
+    "previous_frame": "Left",
+    "next_edit_point": "PgDown",
+    "previous_edit_point": "PgUp",
+    # Mark in/out + insert/overwrite (Premiere I/O, comma/period)
+    "set_in_point": "I",
+    "set_out_point": "O",
+    "insert_clip": ",",
+    "overwrite_clip": ".",
+    # Tools: Premiere single keys. Kdenlive action names vary by version;
+    # applied only where the action id already exists in the user's config.
+    "tool_selection": "V",
+    "tool_razor": "C",
+    "tool_hand": "H",
+    "tool_zoom": "Z",
+}
+
+# Premiere Pro menu order. Existing Kdenlive menus keep their actions;
+# missing Premiere menus are inserted in this relative order.
+PREMIERE_MENUS = [
+    ("file", "&File"),
+    ("edit", "&Edit"),
+    ("clip", "&Clip"),
+    ("sequence", "&Sequence"),
+    ("markers", "&Markers"),
+    ("graphics", "&Graphics"),
+    ("view", "&View"),
+    ("window", "&Window"),
+    ("help", "&Help"),
+]
+MENUBAR_ACTIONS = {
+    "clip": ["clip_modify", "clip_speed_duration", "clip_properties"],
+    "sequence": ["sequence_settings", "timeline_render_in_out"],
+    "markers": ["add_marker", "next_marker", "previous_marker"],
+    "graphics": ["new_title", "graphics_templates"],
+}
+PREMIERE_ORDER = [name for name, _ in PREMIERE_MENUS]
 
 
-def detect():
-    r"""
-    Detect Kdenlive configuration locations.
-    
-    On Windows, Kdenlive stores config under:
-    - %LOCALAPPDATA%\kdenlive\ for general config
-    - %LOCALAPPDATA%\kxmlgui5\kdenlive\ for KXMLGUI overrides
-    
-    Returns dict with detected paths (may be empty strings if not found).
-    """
-    local_appdata = os.environ.get("LOCALAPPDATA", "")
-    
-    kdenlive_cfg = pathlib.Path(local_appdata) / "kdenlive" if local_appdata else pathlib.Path()
-    kxmlgui = pathlib.Path(local_appdata) / "kxmlgui5" / "kdenlive" if local_appdata else pathlib.Path()
-    
-    result = {
-        "kdenlive_cfg": str(kdenlive_cfg),
-        "kxmlgui": str(kxmlgui),
-        "kdenlive_cfg_exists": kdenlive_cfg.exists(),
-        "kxmlgui_exists": kxmlgui.exists(),
+def candidate_locations():
+    """(cfg_dir, kxmlgui_dir) candidates, most-specific first."""
+    local = os.environ.get("LOCALAPPDATA")
+    roaming = os.environ.get("APPDATA")
+    xdg = os.environ.get("XDG_CONFIG_HOME") or str(pathlib.Path.home() / ".config")
+    out = []
+    if local:
+        out.append((pathlib.Path(local) / "kdenlive",
+                    pathlib.Path(local) / "kxmlgui5" / "kdenlive"))
+    if roaming:
+        out.append((pathlib.Path(roaming) / "kdenlive",
+                    pathlib.Path(roaming) / "kxmlgui5" / "kdenlive"))
+    out.append((pathlib.Path(xdg) / "kdenlive",
+                pathlib.Path(xdg) / "kxmlgui5" / "kdenlive"))
+    return out
+
+
+def resolve_dirs(cfg_override=None, kxmlgui_override=None):
+    if cfg_override or kxmlgui_override:
+        cfg = pathlib.Path(cfg_override) if cfg_override else candidate_locations()[0][0]
+        gui = pathlib.Path(kxmlgui_override) if kxmlgui_override else cfg.parent / "kxmlgui5" / "kdenlive"
+        return cfg, gui
+    env_cfg, env_gui = os.environ.get("KREMIERE_KDENLIVE_CFG"), os.environ.get("KREMIERE_KXMLGUI_DIR")
+    if env_cfg or env_gui:
+        return resolve_dirs(env_cfg, env_gui)
+    for cfg, gui in candidate_locations():
+        if cfg.is_dir():
+            return cfg, gui
+    return candidate_locations()[0]
+
+
+def detect(cfg_override=None, kxmlgui_override=None):
+    cfg, gui = resolve_dirs(cfg_override, kxmlgui_override)
+    info = {
+        "kdenlive_cfg": str(cfg), "kxmlgui": str(gui),
+        "kdenlive_cfg_exists": cfg.is_dir(), "kxmlgui_exists": gui.is_dir(),
     }
-    
-    print("Kdenlive config folder:", kdenlive_cfg)
-    print("  exists:", result["kdenlive_cfg_exists"])
-    print("kxmlgui folder:", kxmlgui)
-    print("  exists:", result["kxmlgui_exists"])
-    
-    return result
+    print(f"Kdenlive config: {cfg} (exists={info['kdenlive_cfg_exists']})")
+    print(f"KXMLGUI:         {gui} (exists={info['kxmlgui_exists']})")
+    if cfg.is_dir():
+        for name in ("kdenliverc", "shortcuts.xml", "kdenliveui.rc"):
+            hits = [str(p) for p in (cfg, gui)].copy()
+            found = [h for h in hits if (pathlib.Path(h) / name).is_file()]
+            if found:
+                print(f"  found {name}: {found[0]}")
+    return info
 
 
-def backup():
-    """
-    Create a backup of Kdenlive configuration.
-    
-    Creates a .backup directory next to the Kdenlive config with a timestamp.
-    Returns the backup directory path on success, False on failure.
-    """
-    cfg = pathlib.Path(detect()["kdenlive_cfg"])
-    
-    if not cfg.exists():
-        print("ERROR: Kdenlive config folder does not exist")
-        return False
-    
-    # Create backup directory with timestamp
-    backup_dir = cfg / f".kremiere_backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-    
-    try:
-        shutil.copytree(str(cfg), str(backup_dir))
-        print("Backup created at:", backup_dir)
-        return backup_dir
-    except Exception as e:
-        print(f"ERROR: Failed to create backup: {e}")
-        return False
+def backup_root(cfg):
+    return cfg.parent / ".kremiere_backups"
 
 
-def apply():
-    """
-    Apply KREMIERE patches to Kdenlive configuration.
-    
-    Patches:
-    1. Shortcuts XML - adds Premiere Pro style labeling
-    2. KXMLGUI profiles - restructures menu layout
-    3. Creates Premiere-inspired workspace layout files
-    
-    Returns True on success, False on failure.
-    """
-    cfg = pathlib.Path(detect()["kdenlive_cfg"])
-    
-    if not cfg.exists():
-        print("ERROR: Kdenlive config folder does not exist")
-        return False
-    
-    print("Applying KREMIERE patches...")
-    applied = 0
-    
-    # --- Patch 1: Shortcuts XML ---
-    shortcuts = cfg / "shortcuts.xml"
-    if shortcuts.exists():
-        content = shortcuts.read_text(encoding="utf-8")
-        lower = content.lower()
-        if "premiere" not in lower:
-            # Add patched marker and restructure key elements
-            new_content = content
-            # Rename gui to indicate patching
-            new_content = new_content.replace(
-                "<gui name='kdenlive'>",
-                "<gui name='kdenlive' patched='premiere'>"
-            )
-            # Add Premiere Pro style shortcut groups if not present
-            if 'command="Premiere"' not in lower:
-                # Insert Premiere Pro shortcut namespace
-                new_content = new_content.replace(
-                    "</shortcuts>",
-                    '<shortcut type="menubar" name="File"><ctrl>F</ctrl></shortcut>\n</shortcuts>'
-                )
-            shortcuts.write_text(new_content, encoding="utf-8")
-            print("  Patched shortcuts.xml")
-            applied += 1
-    else:
-        print("  No shortcuts.xml found, creating minimal structure")
-    # ---------------------------------------------------------
-    
-    # --- Patch 2: KXMLGUI overrides ---
-    kxmlgui_dir = pathlib.Path(detect()["kxmlgui"])
-    kxmlgui_dir.mkdir(parents=True, exist_ok=True)
-    
-    # Create KXMLGUI config for Premiere Pro menu layout
-    menubar_xml = kxmlgui_dir / "menubar.xml"
-    if not menubar_xml.exists():
-        menubar_content = '''<?xml version="1.0" encoding="utf-8"?>
-<kxmlguiversion>
-  <Menubar>
-    <Menu name="file">
-      <Text>&amp;File</Text>
-      <Action name="file_new" />
-      <Separator />
-      <Action name="file_close" />
-    </Menu>
-    <Menu name="edit">
-      <Text>&amp;Edit</Text>
-      <Action name="edit_undo" />
-      <Action name="edit_redo" />
-    </Menu>
-    <Menu name="project">
-      <Text>&amp;Project</Text>
-      <Action name="project_new" />
-    </Menu>
-    <Menu name="help">
-      <Text>&amp;Help</Text>
-      <Action name="help_contents" />
-    </Menu>
-  </Menubar>
-</kxmlguiversion>'''
-        menubar_xml.write_text(menubar_content, encoding="utf-8")
-        print("  Created menubar.xml KXMLGUI profile")
-        applied += 1
-    # ---------------------------------------------------------
-    
-    # --- Patch 3: Workspace layouts ---
-    layouts_dir = cfg / " layouts"
-    layouts_dir.mkdir(exist_ok=True)
-    
-    premiere_layout = layouts_dir / "premiere_editing.json"
-    if not premiere_layout.exists():
-        layout_data = {
-            "id": "premiere_editing",
-            "name": "Premiere Pro Editing",
-            "description": "Kdenlive layout restructured to match Adobe Premiere Pro editing workflow",
-            "panels": {
-                "primary": ["timeline", "monitor", "project"],
-                "secondary": ["effects", "transitions", "audio"],
-                "tertiary": ["info", "history", "properties"]
-            },
-            "shortcuts_mode": "premiere",
-            "theme": "premiere_dark"
-        }
-        premiere_layout.write_text(json.dumps(layout_data, indent=2))
-        print("  Created premiere_editing.json workspace layout")
-        applied += 1
-    # ---------------------------------------------------------
-    
-    # --- Patch 4: Theme override hints ---
-    theme_dir = cfg / " themes"
-    theme_dir.mkdir(exist_ok=True)
-    
-    premiere_theme = theme_dir / "premiere.kxmltheme"
-    if not premiere_theme.exists():
-        theme_content = '''/* KREMIERE Premiere Pro Theme Overrides
-   Transitions Kdenlive colors to Premiere Pro equivalents
-   This is a KXMLGUI theme overlay for Premiere Pro styling */
-<kxmlguiversion>
-  <Palette name="default">
-    <ColorRole name="background">#1e1e1e</ColorRole>
-    <ColorRole name="foreground">#d4d4d4</ColorRole>
-    <ColorRole name="highlight">#3a7cb5</ColorRole>
-    <ColorRole name="highlightedText">#ffffff</ColorRole>
-  </Palette>
-</kxmlguiversion>'''
-        premiere_theme.write_text(theme_content, encoding="utf-8")
-        print("  Created premiere.kxmltheme overlay")
-        applied += 1
-    # ---------------------------------------------------------
-    
-    print(f"Applied {applied} patches successfully")
-    return True if applied > 0 else False
+def make_backup(cfg, gui):
+    """Snapshot cfg+gui (excl. our own backup dirs). Returns dest Path or None."""
+    if not cfg.is_dir():
+        return None
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    dest = backup_root(cfg) / stamp
+    suffix = 1
+    while dest.exists():
+        suffix += 1
+        dest = backup_root(cfg) / f"{stamp}_{suffix}"
+    for src, label in ((cfg, "kdenlive_cfg"), (gui, "kxmlgui")):
+        if src.is_dir():
+            shutil.copytree(src, dest / label,
+                            ignore=shutil.ignore_patterns(
+                                ".kremiere_backups", ".kremiere_backup*"))
+    manifest = {"version": PATCHER_VERSION,
+                "created_utc": datetime.now(timezone.utc).isoformat(),
+                "kdenlive_cfg": str(cfg), "kxmlgui": str(gui)}
+    (dest / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    print(f"Backup: {dest}")
+    return dest
 
 
-def verify():
-    """
-    Verify that KREMIERE patches have been applied correctly.
-    
-    Checks for:
-    - Patched shortcuts.xml markers
-    - KXMLGUI profile files
-    - Premiere editing workspace layout
-    - Theme overlay file
-    
-    Returns True if all expected patches are verified, False otherwise.
-    """
-    cfg = pathlib.Path(detect()["kdenlive_cfg"])
-    if not cfg.exists():
-        print("ERROR: Kdenlive config folder does not exist")
-        return False
-    
-    print("Verifying KREMIERE patches...")
-    checks = []
-    
-    # Check 1: Shortcuts patched marker
-    shortcuts = cfg / "shortcuts.xml"
-    if shortcuts.exists():
-        content = shortcuts.read_text(encoding="utf-8")
-        has_marker = "patched='premiere'" in content
-        checks.append(("shortcuts_patched", has_marker))
-        print(f"  shortcuts.xml patched marker: {'PASS' if has_marker else 'FAIL'}")
-    else:
-        checks.append(("shortcuts_patched", False))
-        print("  shortcuts.xml: NOT FOUND")
-    
-    # Check 2: KXMLGUI menubar profile
-    kxmlgui_dir = pathlib.Path(detect()["kxmlgui"])
-    menubar = kxmlgui_dir / "menubar.xml"
-    if menubar.exists():
-        checks.append(("menubar_profile", menubar.exists()))
-        print(f"  menubar.xml KXMLGUI: {'PASS' if menubar.exists() else 'FAIL'}")
-    else:
-        checks.append(("menubar_profile", False))
-        print("  menubar.xml: NOT FOUND")
-    
-    # Check 3: Premiere editing layout
-    layouts_dir = cfg / " layouts"
-    layout_file = layouts_dir / "premiere_editing.json"
-    if layout_file.exists():
-        try:
-            data = json.loads(layout_file.read_text(encoding="utf-8"))
-            has_id = data.get("id") == "premiere_editing"
-            checks.append(("premiere_layout", has_id))
-            print(f"  premiere_editing.json (id=premiere_editing): {'PASS' if has_id else 'FAIL'}")
-        except json.JSONDecodeError:
-            checks.append(("premiere_layout", False))
-            print("  premiere_editing.json: PARSE ERROR")
-    else:
-        checks.append(("premiere_layout", False))
-        print("  premiere_editing.json: NOT FOUND")
-    
-    # Check 4: Theme overlay
-    theme_dir = cfg / " themes"
-    theme_file = theme_dir / "premiere.kxmltheme"
-    checks.append(("theme_overlay", theme_file.exists()))
-    print(f"  premiere.kxmltheme: {'PASS' if theme_file.exists() else 'FAIL'}")
-    
-    # Summary
-    passed = sum(1 for _, result in checks if result)
-    total = len(checks)
-    print(f"\nVerification: {passed}/{total} checks passed")
-    
-    if passed == total:
-        print("Verification: PASS")
-        return True
-    else:
-        print("Verification: FAIL - some patches missing")
-        return False
+def latest_backup(cfg):
+    root = backup_root(cfg)
+    if not root.is_dir():
+        return None
+    dirs = sorted((d for d in root.iterdir() if d.is_dir()), key=lambda d: d.name)
+    return dirs[-1] if dirs else None
 
 
-def rollback():
-    """
-    Rollback KREMIERE patches by restoring from backup.
-    
-    Finds the most recent backup directory and restores the original
-    Kdenlive configuration from it.
-    
-    Returns True on successful rollback, False if no backup found.
-    """
-    cfg = pathlib.Path(detect()["kdenlive_cfg"])
-    backup_dir = pathlib.Path(detect()["kdenlive_cfg"]).parent / ".kremiere_backups"
-    
-    if not cfg.exists():
-        print("ERROR: Kdenlive config folder does not exist")
-        return False
-    
-    # Look for backups
-    if backup_dir.exists() and any(backup_dir.iterdir()):
-        # Find most recent backup
-        backups = sorted(backup_dir.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True)
-        most_recent = backups[0]
-        
-        print(f"Rolling back from backup: {most_recent}")
-        
-        try:
-            # Save current config state before rollback
-            current_backup = backup_dir / f"current_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-            if cfg.exists():
-                shutil.copytree(str(cfg), str(current_backup))
-            
-            # Remove current config and restore from backup
-            shutil.rmtree(str(cfg))
-            shutil.copytree(str(most_recent), str(cfg))
-            
-            print("Rollback successful")
-            return True
-        except Exception as e:
-            print(f"ERROR: Rollback failed: {e}")
-            return False
-    else:
-        # Try .backup sibling directory (legacy format)
-        legacy_backup = cfg / ".backup"
-        if legacy_backup.exists():
-            print("Found legacy .backup directory, rolling back...")
+# ---------- KXMLGUI menubar ----------
+
+def build_menubar_tree():
+    root = ET.Element("kxmlguiversion", {"version": "1", MARKER_ATTR: "1"})
+    menubar = ET.SubElement(root, "Menubar")
+    for name, text in PREMIERE_MENUS:
+        menu = ET.SubElement(menubar, "Menu", {"name": name})
+        t = ET.SubElement(menu, "Text"); t.text = text
+        for action in MENUBAR_ACTIONS.get(name, []):
+            ET.SubElement(menu, "Action", {"name": action})
+            if action == MENUBAR_ACTIONS.get(name, [""])[0]:
+                ET.SubElement(menu, "Separator")
+    return ET.ElementTree(root)
+
+def already_patched(cfg, gui):
+    for cand in ("kdenliveui.rc", "menubar.xml"):
+        p = gui / cand
+        if p.is_file():
+            r = _parse_ok_xml(p)
+            return r is not None and r.get(MARKER_ATTR) == "1"
+    return False
+
+
+def merge_menubar(tree):
+    """Insert missing Premiere menus (Premiere relative order); keep the rest."""
+    root = tree.getroot()
+    root.set(MARKER_ATTR, "1")
+    menubar = root.find("Menubar")
+    if menubar is None:
+        menubar = ET.SubElement(root, "Menubar")
+    existing = [m.get("name") for m in menubar.findall("Menu")]
+    added = []
+    for name, text in PREMIERE_MENUS:
+        if name in existing:
+            continue
+        menu = ET.Element("Menu", {"name": name})
+        t = ET.SubElement(menu, "Text"); t.text = text
+        for action in MENUBAR_ACTIONS.get(name, []):
+            ET.SubElement(menu, "Action", {"name": action})
+        # insertion index: after last present menu that precedes it in Premiere order
+        idx = len(menubar)
+        for i, child in enumerate(list(menubar)):
+            c = child.get("name")
+            if c in PREMIERE_ORDER and PREMIERE_ORDER.index(c) > PREMIERE_ORDER.index(name):
+                idx = i; break
+        menubar.insert(idx, menu); existing.insert(idx, name); added.append(name)
+    return added
+
+
+def write_xml(tree, path):
+    tree.write(str(path), encoding="utf-8", xml_declaration=True)
+
+
+def patch_menubar(gui, force):
+    """Returns (path, changed, detail). Prefers existing kdenliveui.rc."""
+    gui.mkdir(parents=True, exist_ok=True)
+    for cand in ("kdenliveui.rc", "menubar.xml"):
+        p = gui / cand
+        if p.is_file():
             try:
-                shutil.rmtree(str(cfg))
-                shutil.copytree(str(legacy_backup), str(cfg))
-                print("Rollback successful")
-                return True
-            except Exception as e:
-                print(f"ERROR: Legacy rollback failed: {e}")
-                return False
-        else:
-            print("ERROR: No backup found")
-            return False
+                tree = ET.parse(str(p))
+            except ET.ParseError as e:
+                return p, False, f"unparseable ({e}); left untouched"
+            already = tree.getroot().get(MARKER_ATTR) == "1"
+            added = merge_menubar(tree)
+            if not added and already and not force:
+                return p, False, "already merged"
+            if added or force:
+                write_xml(tree, p)
+                return p, True, f"added menus: {', '.join(added) or '(forced)'}"
+            return p, False, "no changes needed"
+    p = gui / "menubar.xml"
+    write_xml(build_menubar_tree(), p)
+    return p, True, "created Premiere menubar.xml"
+
+
+# ---------- Shortcuts ----------
+
+def remap_kdenliverc(cfg):
+    """Remap only actions already present in [Shortcuts]. Returns (path,count)."""
+    rc = cfg / "kdenliverc"
+    if not rc.is_file():
+        return None, 0
+    cp = configparser.ConfigParser(interpolation=None)
+    cp.optionxform = str  # preserve case of action ids
+    cp.read(str(rc), encoding="utf-8")
+    if not cp.has_section("Shortcuts"):
+        return rc, 0
+    changed = 0
+    for action, seq in PREMIERE_SHORTCUTS.items():
+        if cp.has_option("Shortcuts", action) and cp.get("Shortcuts", action) != seq:
+            cp.set("Shortcuts", action, seq); changed += 1
+    if changed:
+        # ConfigParser rewrites lose comments/formatting: acceptable only
+        # because make_backup() already snapshotted kdenliverc first.
+        with rc.open("w", encoding="utf-8") as fh:
+            cp.write(fh)
+    return rc, changed
+
+
+def patch_shortcuts_xml(cfg):
+    p = cfg / "shortcuts.xml"
+    if not p.is_file():
+        return None, 0
+    try:
+        tree = ET.parse(str(p))
+    except ET.ParseError:
+        return p, 0
+    root = tree.getroot()
+    root.set(MARKER_ATTR, "1")
+    changed = 0
+    for sc in root.iter("shortcut"):
+        name = sc.get("name")
+        if name in PREMIERE_SHORTCUTS:
+            key = sc.find("key")
+            if key is not None and key.get("sequence") != PREMIERE_SHORTCUTS[name]:
+                key.set("sequence", PREMIERE_SHORTCUTS[name]); changed += 1
+    if changed:
+        write_xml(tree, p)
+    return p, changed
+
+
+# ---------- Layouts + theme ----------
+
+def premiere_layout(wid, name, panels):
+    return {"id": wid, "name": name, "kremiere_version": PATCHER_VERSION,
+            "panels": panels,
+            "timeline_options": {"show_audio_waveforms": True,
+                                 "show_video_thumbnails": True, "snap_to_playhead": True,
+                                 "linked_selection": True},
+            "shortcuts_mode": "premiere", "theme": "premiere_dark"}
+
+
+LAYOUTS = [
+    premiere_layout("premiere_editing", "Premiere Pro — Editing", {
+        "top_left": ["project_bin", "effects_controls"],
+        "top_right": ["source_monitor", "program_monitor"],
+        "bottom": ["timeline"],
+        "right": ["effects", "transitions", "audio_mixer", "info"]}),
+    premiere_layout("premiere_effects", "Premiere Pro — Effects", {
+        "top_left": ["project_bin"],
+        "top_right": ["program_monitor", "effects_controls"],
+        "bottom": ["timeline"],
+        "right": ["effects", "effect_stack", "transitions"]}),
+    premiere_layout("premiere_color_audio", "Premiere Pro — Color & Audio", {
+        "top_left": ["project_bin", "info"],
+        "top_right": ["program_monitor"],
+        "bottom": ["timeline", "audio_mixer"],
+        "right": ["effects", "audio_mixer", "history"]}),
+]
+
+
+def build_theme_tree():
+    root = ET.Element("kxmlguiversion", {"version": "1"})
+    style = ET.SubElement(root, "style", {"name": "premiere_dark"})
+    pal = ET.SubElement(style, "palette")
+    for role, val in [("window", "#232323"), ("base", "#1a1a1a"),
+                      ("alternate-base", "#2a2a2a"), ("window-text", "#d4d4d4"),
+                      ("text", "#e6e6e6"), ("button-text", "#d4d4d4"),
+                      ("highlight", "#0078d7"), ("highlighted-text", "#ffffff"),
+                      ("link", "#4da6ff"), ("button", "#3a3a3a"),
+                      ("light", "#4a4a4a"), ("mid", "#2f2f2f"),
+                      ("dark", "#1e1e1e"), ("shadow", "#000000")]:
+        c = ET.SubElement(pal, "color", {"name": role}); c.text = val
+    return ET.ElementTree(root)
+
+
+def patch_layouts_and_theme(cfg, created):
+    changed = 0
+    layouts = cfg / "layouts"; layouts.mkdir(exist_ok=True)
+    for data in LAYOUTS:
+        p = layouts / f"{data['id']}.json"
+        payload = json.dumps(data, indent=2) + "\n"
+        if p.is_file() and p.read_text(encoding="utf-8") == payload:
+            continue
+        if not p.exists():
+            created.append(p)
+        p.write_text(payload, encoding="utf-8"); changed += 1
+    themes = cfg / "themes"; themes.mkdir(exist_ok=True)
+    theme = themes / "premiere.kxmltheme"
+    if not theme.exists():
+        write_xml(build_theme_tree(), theme); created.append(theme); changed += 1
+    ref = cfg / "premiere_shortcuts.json"
+    payload = json.dumps(PREMIERE_SHORTCUTS, indent=2) + "\n"
+    if not (ref.is_file() and ref.read_text(encoding="utf-8") == payload):
+        if not ref.exists():
+            created.append(ref)
+        ref.write_text(payload, encoding="utf-8"); changed += 1
+    return changed
+
+
+# ---------- Commands ----------
+
+def apply(cfg_override=None, kxmlgui_override=None, force=False, dry_run=False):
+    cfg, gui = resolve_dirs(cfg_override, kxmlgui_override)
+    if not cfg.is_dir():
+        print(f"ERROR: config dir not found: {cfg}\nRun Kdenlive once, or pass --config-dir.")
+        return 1
+    if dry_run:
+        print(f"[dry-run] would patch menubar under {gui}, layouts/theme under {cfg}")
+        return 0
+    backup = None if (already_patched(cfg, gui) and not force) else make_backup(cfg, gui)
+    created = []
+    results = []
+
+    gui.mkdir(parents=True, exist_ok=True)
+    before = {p for p in gui.glob("*.xml")}
+    mpath, mchanged, mdetail = patch_menubar(gui, force)
+    if mpath not in before and not (gui / "kdenliveui.rc").exists():
+        created.append(mpath)
+    results.append(f"menubar: {mdetail}")
+
+    rc, n = remap_kdenliverc(cfg)
+    results.append(f"kdenliverc shortcuts remapped: {n}" if rc else "kdenliverc: not found (skipped)")
+    sp, n2 = patch_shortcuts_xml(cfg)
+    if sp:
+        results.append(f"shortcuts.xml remapped: {n2}")
+
+    n3 = patch_layouts_and_theme(cfg, created)
+    results.append(f"layout/theme files written: {n3}")
+
+    manifest = cfg / "kremiere.json"
+    prev_created, prev_backup = [], None
+    if manifest.is_file():
+        try:
+            prev = json.loads(manifest.read_text(encoding="utf-8"))
+            prev_created = prev.get("created_files", []) or []
+            prev_backup = prev.get("backup")
+        except Exception:
+            pass
+    manifest.write_text(json.dumps({
+        "version": PATCHER_VERSION, "patched_utc": datetime.now(timezone.utc).isoformat(),
+        "backup": str(backup) if backup else prev_backup,
+        "created_files": sorted(set(prev_created) | {str(p) for p in created}),
+        "patched_files": [str(mpath)] + ([str(rc)] if rc else []) +
+                         ([str(sp)] if sp else []),
+    }, indent=2), encoding="utf-8")
+    for r in results:
+        print(" ", r)
+    print("Apply: OK (backup taken first; rollback with `rollback`)")
+    return 0
+
+
+def _parse_ok_xml(p):
+    try:
+        return ET.parse(str(p)).getroot()
+    except Exception:
+        return None
+
+
+def verify(cfg_override=None, kxmlgui_override=None):
+    cfg, gui = resolve_dirs(cfg_override, kxmlgui_override)
+    checks = []
+
+    def check(name, ok, detail=""):
+        checks.append(ok); print(f"  [{'PASS' if ok else 'FAIL'}] {name} {detail}")
+
+    target = next((gui / n for n in ("kdenliveui.rc", "menubar.xml") if (gui / n).is_file()), None)
+    root = _parse_ok_xml(target) if target else None
+    menus = []
+    if root is not None:
+        mb = root.find("Menubar")
+        if mb is not None:
+            menus = [m.get("name") for m in mb.findall("Menu")]
+    check("menubar valid XML + Premiere menus",
+          root is not None and all(m in menus for m in ("clip", "sequence", "markers")),
+          f"({target.name if target else 'missing'}; menus={menus})")
+
+    for data in LAYOUTS:
+        p = cfg / "layouts" / f"{data['id']}.json"
+        ok = False
+        if p.is_file():
+            try:
+                ok = json.loads(p.read_text(encoding="utf-8")).get("id") == data["id"]
+            except Exception:
+                ok = False
+        check(f"layout {data['id']}.json", ok)
+
+    theme = cfg / "themes" / "premiere.kxmltheme"
+    check("theme valid XML", theme.is_file() and _parse_ok_xml(theme) is not None)
+
+    ref = cfg / "premiere_shortcuts.json"
+    ok = ref.is_file()
+    if ok:
+        try:
+            ok = len(json.loads(ref.read_text(encoding="utf-8"))) >= 10
+        except Exception:
+            ok = False
+    check("premiere_shortcuts.json reference", ok)
+
+    print(f"Verify: {sum(checks)}/{len(checks)} passed")
+    return 0 if all(checks) else 1
+
+
+def rollback(cfg_override=None, kxmlgui_override=None):
+    cfg, gui = resolve_dirs(cfg_override, kxmlgui_override)
+    dest = latest_backup(cfg)
+    if dest is None:
+        print("ERROR: no KREMIERE backup found"); return 1
+
+    # Remove files apply() created (recorded in kremiere.json), safely scoped.
+    manifest = cfg / "kremiere.json"
+    if manifest.is_file():
+        try:
+            for f in json.loads(manifest.read_text(encoding="utf-8")).get("created_files", []):
+                p = pathlib.Path(f)
+                if p.is_file() and (p.is_relative_to(cfg) or p.is_relative_to(gui)):
+                    p.unlink()
+        except Exception as e:
+            print(f"WARN: created-file cleanup: {e}")
+
+    for label, target in (("kdenlive_cfg", cfg), ("kxmlgui", gui)):
+        snap = dest / label
+        if not snap.is_dir():
+            continue
+        for item in snap.iterdir():
+            dst = target / item.name
+            if item.is_dir():
+                if dst.exists():
+                    shutil.rmtree(dst)
+                shutil.copytree(item, dst)
+            else:
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(item, dst)
+    if manifest.is_file() and not (dest / "kdenlive_cfg" / "kremiere.json").exists():
+        manifest.unlink()
+    for d in (cfg / "layouts", cfg / "themes"):
+        if d.is_dir() and not any(d.iterdir()):
+            d.rmdir()
+    print(f"Rollback: restored from {dest}")
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="kremiere", description=__doc__)
+    ap.add_argument("--config-dir", help="override Kdenlive config dir")
+    ap.add_argument("--kxmlgui-dir", help="override kxmlgui5/kdenlive dir")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("detect")
+    sub.add_parser("backup")
+    p = sub.add_parser("apply"); p.add_argument("--force", action="store_true")
+    p.add_argument("--dry-run", action="store_true")
+    sub.add_parser("verify")
+    sub.add_parser("rollback")
+    a = ap.parse_args(argv)
+    kw = {"cfg_override": a.config_dir, "kxmlgui_override": a.kxmlgui_dir}
+    if a.cmd == "detect":
+        detect(**kw); return 0
+    if a.cmd == "backup":
+        cfg, gui = resolve_dirs(a.config_dir, a.kxmlgui_dir)
+        return 0 if make_backup(cfg, gui) else 1
+    if a.cmd == "apply":
+        return apply(force=a.force, dry_run=a.dry_run, **kw)
+    if a.cmd == "verify":
+        return verify(**kw)
+    if a.cmd == "rollback":
+        return rollback(**kw)
+    return 2
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        print("Usage: python3 patcher.py <detect|backup|apply|verify|rollback>")
-        sys.exit(1)
-    
-    cmd = sys.argv[1]
-    
-    if cmd == "detect":
-        detect()
-    elif cmd == "backup":
-        backup()
-    elif cmd == "apply":
-        apply()
-    elif cmd == "verify":
-        verify()
-    elif cmd == "rollback":
-        rollback()
-    else:
-        print(f"Unknown command: {cmd}")
-        print("Usage: python3 patcher.py <detect|backup|apply|verify|rollback>")
-        sys.exit(1)
+    sys.exit(main())

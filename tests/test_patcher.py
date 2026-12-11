@@ -1,0 +1,79 @@
+"""Stdlib unittest suite: run `python -m unittest discover -s tests -v`."""
+import configparser
+import json
+import pathlib
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import patcher  # noqa: E402
+
+
+class CycleTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.cfg = self.tmp / "kdenlive"; self.cfg.mkdir()
+        self.gui = self.tmp / "kxmlgui5" / "kdenlive"; self.gui.mkdir(parents=True)
+        # Pre-existing user config that must survive apply+rollback.
+        rc = self.cfg / "kdenliverc"
+        rc.write_text("[Shortcuts]\nfile_save=Ctrl+S\nedit_undo=Ctrl+Z\ntool_selection=X\nmy_custom=Ctrl+Q\n\n[General]\nfoo=bar\n", encoding="utf-8")
+        self.rc_orig = rc.read_text(encoding="utf-8")
+        # Existing .rc with a custom menu: merge must preserve it.
+        root = ET.Element("kxmlguiversion", {"version": "1"})
+        mb = ET.SubElement(root, "Menubar")
+        for name in ("file", "edit", "myplugin"):
+            m = ET.SubElement(mb, "Menu", {"name": name})
+            t = ET.SubElement(m, "Text"); t.text = name
+        ET.ElementTree(root).write(str(self.gui / "kdenliveui.rc"), encoding="utf-8", xml_declaration=True)
+        self.rcgui_orig = (self.gui / "kdenliveui.rc").read_text(encoding="utf-8")
+
+    def run_apply(self):
+        return patcher.apply(cfg_override=str(self.cfg), kxmlgui_override=str(self.gui))
+
+    def test_apply_verify_idempotent_rollback(self):
+        self.assertEqual(self.run_apply(), 0)
+        self.assertEqual(patcher.verify(str(self.cfg), str(self.gui)), 0)
+
+        # Custom menu preserved, Premiere menus added.
+        menus = [m.get("name") for m in ET.parse(str(self.gui / "kdenliveui.rc")).getroot().find("Menubar").findall("Menu")]
+        self.assertIn("myplugin", menus)
+        for m in ("clip", "sequence", "markers", "graphics"):
+            self.assertIn(m, menus)
+        self.assertLess(menus.index("clip"), menus.index("sequence"))
+
+        # Only pre-existing actions remapped; custom key untouched.
+        cp = configparser.ConfigParser(interpolation=None); cp.optionxform = str
+        cp.read(str(self.cfg / "kdenliverc"), encoding="utf-8")
+        self.assertEqual(cp.get("Shortcuts", "tool_selection"), "V")
+        self.assertEqual(cp.get("Shortcuts", "my_custom"), "Ctrl+Q")
+        self.assertEqual(cp.get("General", "foo"), "bar")
+
+        # Idempotent: second apply produces identical file contents.
+        snapshot = {str(p): p.read_bytes() for p in self.cfg.rglob("*") if p.is_file() and p.name != "kremiere.json"}
+        snapshot.update({str(p): p.read_bytes() for p in self.gui.rglob("*") if p.is_file()})
+        self.assertEqual(self.run_apply(), 0)
+        for path, data in snapshot.items():
+            self.assertEqual(pathlib.Path(path).read_bytes(), data, path)
+
+        # Rollback restores originals and removes created files.
+        self.assertEqual(patcher.rollback(str(self.cfg), str(self.gui)), 0)
+        self.assertEqual((self.gui / "kdenliveui.rc").read_text(encoding="utf-8"), self.rcgui_orig)
+        text = (self.cfg / "kdenliverc").read_text(encoding="utf-8")
+        self.assertIn("tool_selection=X", text)
+        self.assertFalse((self.cfg / "layouts" / "premiere_editing.json").exists())
+        self.assertFalse((self.cfg / "premiere_shortcuts.json").exists())
+
+    def test_fresh_install_creates_menubar(self):
+        (self.gui / "kdenliveui.rc").unlink()
+        self.assertEqual(self.run_apply(), 0)
+        self.assertTrue((self.gui / "menubar.xml").is_file())
+        self.assertEqual(patcher.verify(str(self.cfg), str(self.gui)), 0)
+
+    def test_verify_fails_before_apply(self):
+        self.assertEqual(patcher.verify(str(self.cfg), str(self.gui)), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
