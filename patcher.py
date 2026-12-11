@@ -17,7 +17,7 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-PATCHER_VERSION = "1.5.0"
+PATCHER_VERSION = "1.6.0"
 MARKER_ATTR = "kremiere_premiere"
 
 # Premiere Pro defaults -> Kdenlive action ids that already exist in a user's
@@ -178,12 +178,14 @@ def resolve_dirs(cfg_override=None, kxmlgui_override=None):
     return candidate_locations()[0]
 
 
-def detect(cfg_override=None, kxmlgui_override=None):
+def detect(cfg_override=None, kxmlgui_override=None, quiet=False):
     cfg, gui = resolve_dirs(cfg_override, kxmlgui_override)
     info = {
         "kdenlive_cfg": str(cfg), "kxmlgui": str(gui),
         "kdenlive_cfg_exists": cfg.is_dir(), "kxmlgui_exists": gui.is_dir(),
     }
+    if quiet:
+        return info
     print(f"Kdenlive config: {cfg} (exists={info['kdenlive_cfg_exists']})")
     print(f"KXMLGUI:         {gui} (exists={info['kxmlgui_exists']})")
     if cfg.is_dir():
@@ -400,7 +402,7 @@ BASE_MAPPING = {
 }
 
 
-def premiere_layout(wid, name, panels, unmapped=(), reference="", splitter=None):
+def premiere_layout(wid, name, panels, unmapped=(), reference="", splitter=None, project_view="list"):
     """One Premiere-named workspace: panel geometry + Kdenlive dock mapping."""
     return {"id": wid, "name": name, "kremiere_version": PATCHER_VERSION,
             "reference_geometry": reference, "panels": panels,
@@ -409,6 +411,8 @@ def premiere_layout(wid, name, panels, unmapped=(), reference="", splitter=None)
                                      "right_column_width_pct": 20},
             "kdenlive_mapping": dict(BASE_MAPPING),
             "unmapped_panels": list(unmapped),
+            "project_options": {"view": project_view, "hover_scrub": True,
+                                "thumbnail_size": "medium"},
             "monitor_options": {"playback_resolution": "Full",
                                 "paused_resolution": "Full",
                                 "high_quality_playback": True,
@@ -425,7 +429,8 @@ def premiere_layout(wid, name, panels, unmapped=(), reference="", splitter=None)
                                  "track_height": "medium",
                                  "scroll_with_playhead": "page",
                                  "show_work_area_bar": True,
-                                 "sync_lock_by_default": False},
+                                 "sync_lock_by_default": False,
+                                 "filmstrip_thumbnails": True},
             "shortcuts_mode": "premiere", "theme": "premiere_dark"}
 
 
@@ -444,7 +449,8 @@ LAYOUTS = [
         "top_right": ["program_monitor"],
         "right": ["effects"],
         "bottom": ["timeline"]},
-        reference="Bins large top-left; Source | Program top; timeline bottom (selects/assembly cutting)"),
+        reference="Bins large top-left; Source | Program top; timeline bottom (selects/assembly cutting)",
+        project_view="icon"),
     premiere_layout("premiere_effects", "Premiere Pro — Effects", {
         "top_left": ["effect_controls"],
         "top_center": ["source_monitor"],
@@ -478,17 +484,27 @@ LAYOUTS = [
 ]
 
 
-def build_theme_tree():
+THEME_PALETTES = {
+    "premiere_dark": [("window", "#232323"), ("base", "#1a1a1a"),
+        ("alternate-base", "#2a2a2a"), ("window-text", "#d4d4d4"),
+        ("text", "#e6e6e6"), ("button-text", "#d4d4d4"),
+        ("highlight", "#0078d7"), ("highlighted-text", "#ffffff"),
+        ("link", "#4da6ff"), ("button", "#3a3a3a"), ("light", "#4a4a4a"),
+        ("mid", "#2f2f2f"), ("dark", "#1e1e1e"), ("shadow", "#000000")],
+    "premiere_light": [("window", "#f0f0f0"), ("base", "#ffffff"),
+        ("alternate-base", "#e8e8e8"), ("window-text", "#1a1a1a"),
+        ("text", "#1a1a1a"), ("button-text", "#1a1a1a"),
+        ("highlight", "#0078d7"), ("highlighted-text", "#ffffff"),
+        ("link", "#0066cc"), ("button", "#e0e0e0"), ("light", "#ffffff"),
+        ("mid", "#c8c8c8"), ("dark", "#a0a0a0"), ("shadow", "#000000")],
+}
+
+
+def build_theme_tree(style_name="premiere_dark"):
     root = ET.Element("kxmlguiversion", {"version": "1"})
-    style = ET.SubElement(root, "style", {"name": "premiere_dark"})
+    style = ET.SubElement(root, "style", {"name": style_name})
     pal = ET.SubElement(style, "palette")
-    for role, val in [("window", "#232323"), ("base", "#1a1a1a"),
-                      ("alternate-base", "#2a2a2a"), ("window-text", "#d4d4d4"),
-                      ("text", "#e6e6e6"), ("button-text", "#d4d4d4"),
-                      ("highlight", "#0078d7"), ("highlighted-text", "#ffffff"),
-                      ("link", "#4da6ff"), ("button", "#3a3a3a"),
-                      ("light", "#4a4a4a"), ("mid", "#2f2f2f"),
-                      ("dark", "#1e1e1e"), ("shadow", "#000000")]:
+    for role, val in THEME_PALETTES[style_name]:
         c = ET.SubElement(pal, "color", {"name": role}); c.text = val
     return ET.ElementTree(root)
 
@@ -505,9 +521,12 @@ def patch_layouts_and_theme(cfg, created):
             created.append(p)
         write_text_atomic(p, payload); changed += 1
     themes = cfg / "themes"; themes.mkdir(exist_ok=True)
-    theme = themes / "premiere.kxmltheme"
-    if not theme.exists():
-        write_xml(build_theme_tree(), theme); created.append(theme); changed += 1
+    for fname, style in (("premiere.kxmltheme", "premiere_dark"),
+                         ("premiere_light.kxmltheme", "premiere_light")):
+        theme = themes / fname
+        if not theme.exists():
+            write_xml(build_theme_tree(style), theme)
+            created.append(theme); changed += 1
     ref = cfg / "premiere_shortcuts.json"
     payload = json.dumps(PREMIERE_SHORTCUTS, indent=2) + "\n"
     if not (ref.is_file() and ref.read_text(encoding="utf-8") == payload):
@@ -577,12 +596,16 @@ def _parse_ok_xml(p):
         return None
 
 
-def verify(cfg_override=None, kxmlgui_override=None):
+def verify(cfg_override=None, kxmlgui_override=None, as_json=False):
     cfg, gui = resolve_dirs(cfg_override, kxmlgui_override)
     checks = []
+    results = []
 
     def check(name, ok, detail=""):
-        checks.append(ok); print(f"  [{'PASS' if ok else 'FAIL'}] {name} {detail}")
+        checks.append(ok)
+        results.append({"name": name, "ok": bool(ok), "detail": detail})
+        if not as_json:
+            print(f"  [{'PASS' if ok else 'FAIL'}] {name} {detail}")
 
     target = next((gui / n for n in ("kdenliveui.rc", "menubar.xml") if (gui / n).is_file()), None)
     root = _parse_ok_xml(target) if target else None
@@ -607,6 +630,8 @@ def verify(cfg_override=None, kxmlgui_override=None):
 
     theme = cfg / "themes" / "premiere.kxmltheme"
     check("theme valid XML", theme.is_file() and _parse_ok_xml(theme) is not None)
+    light = cfg / "themes" / "premiere_light.kxmltheme"
+    check("light theme valid XML", light.is_file() and _parse_ok_xml(light) is not None)
 
     ref = cfg / "premiere_shortcuts.json"
     ok = ref.is_file()
@@ -617,7 +642,11 @@ def verify(cfg_override=None, kxmlgui_override=None):
             ok = False
     check("premiere_shortcuts.json reference", ok)
 
-    print(f"Verify: {sum(checks)}/{len(checks)} passed")
+    if as_json:
+        print(json.dumps({"checks": results, "passed": sum(checks),
+                          "total": len(checks), "ok": all(checks)}))
+    else:
+        print(f"Verify: {sum(checks)}/{len(checks)} passed")
     return 0 if all(checks) else 1
 
 
@@ -667,20 +696,28 @@ def rollback(cfg_override=None, kxmlgui_override=None):
     return 0
 
 
-def list_backups(cfg_override=None, kxmlgui_override=None, keep=None):
+def list_backups(cfg_override=None, kxmlgui_override=None, keep=None, as_json=False):
     cfg, _gui = resolve_dirs(cfg_override, kxmlgui_override)
     root = backup_root(cfg)
     dirs = sorted((d for d in root.iterdir() if d.is_dir()), key=lambda d: d.name) if root.is_dir() else []
+    pruned = []
+    if keep is not None and keep >= 0 and len(dirs) > keep:
+        for d in dirs[: len(dirs) - keep]:
+            shutil.rmtree(d); pruned.append(d.name)
+        dirs = dirs[len(pruned):]
+    if as_json:
+        print(json.dumps({"backups": [d.name for d in dirs],
+                          "latest": dirs[-1].name if dirs else None,
+                          "pruned": pruned}))
+        return 0
     if not dirs:
         print(f"No KREMIERE backups under {root}")
         return 0
     latest = dirs[-1]
     for d in dirs:
         print(f"  {d.name}{'  (latest, rollback target)' if d == latest else ''}")
-    if keep is not None and keep >= 0 and len(dirs) > keep:
-        for d in dirs[: len(dirs) - keep]:
-            shutil.rmtree(d)
-            print(f"Pruned: {d.name}")
+    for name in pruned:
+        print(f"Pruned: {name}")
     return 0
 
 
@@ -688,6 +725,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="kremiere", description=__doc__)
     ap.add_argument("--config-dir", help="override Kdenlive config dir")
     ap.add_argument("--kxmlgui-dir", help="override kxmlgui5/kdenlive dir")
+    ap.add_argument("--json", action="store_true", dest="as_json",
+                    help="machine-readable JSON output (detect/verify/backups)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("detect")
     sub.add_parser("backup")
@@ -700,18 +739,21 @@ def main(argv=None):
     a = ap.parse_args(argv)
     kw = {"cfg_override": a.config_dir, "kxmlgui_override": a.kxmlgui_dir}
     if a.cmd == "detect":
-        detect(**kw); return 0
+        info = detect(quiet=a.as_json, **kw)
+        if a.as_json:
+            print(json.dumps(info))
+        return 0
     if a.cmd == "backup":
         cfg, gui = resolve_dirs(a.config_dir, a.kxmlgui_dir)
         return 0 if make_backup(cfg, gui) else 1
     if a.cmd == "apply":
         return apply(force=a.force, dry_run=a.dry_run, **kw)
     if a.cmd == "verify":
-        return verify(**kw)
+        return verify(as_json=a.as_json, **kw)
     if a.cmd in ("rollback", "uninstall"):
         return rollback(**kw)
     if a.cmd == "backups":
-        return list_backups(keep=a.keep, **kw)
+        return list_backups(keep=a.keep, as_json=a.as_json, **kw)
     return 2
 
 

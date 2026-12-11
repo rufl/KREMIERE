@@ -39,6 +39,8 @@ kremiere.exe uninstall  REM alias for rollback
 Options (before the subcommand): `--config-dir PATH`, `--kxmlgui-dir PATH`
 override auto-detection (also `KREMIERE_KDENLIVE_CFG` / `KREMIERE_KXMLGUI_DIR`).
 `apply --dry-run` prints intent without writing; `apply --force` re-merges.
+`--json` (before the subcommand) emits machine-readable output for
+`detect` / `verify` / `backups`, for scripts and agents.
 
 Backups live in a `.kremiere_backups` folder next to your Kdenlive config
 folder (never inside it), timestamped, with a `manifest.json`.
@@ -75,7 +77,7 @@ already provides those):
 | Tools | V/C/H/Z, Q/W ripple, E extend, Ctrl+K add-edit | done (gated) |
 | Workspaces | Assembly/Editing/Effects/Color/Audio/Text geometry + splitters | done |
 | Monitors | playback/paused resolution, safe margins, guides, loop | done (options) |
-| Theme | dark functional palette overlay | done |
+| Theme | dark + light functional palette overlays | done |
 | Atomic saves / recovery | atomic writes + timestamped backups | done |
 
 Hard limits (recorded per-layout in `unmapped_panels`): Kdenlive has one

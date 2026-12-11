@@ -179,5 +179,40 @@ class CycleTest(unittest.TestCase):
         text = json.loads((self.cfg / "layouts" / "premiere_text.json").read_text(encoding="utf-8"))
         self.assertIn("text_transcript", text["unmapped_panels"])
 
+    def test_context_menu_preserved_and_light_theme_and_views(self):
+        root = ET.Element("kxmlguiversion", {"version": "1"})
+        mb = ET.SubElement(root, "Menubar")
+        ET.SubElement(mb, "Menu", {"name": "file"})
+        cm = ET.SubElement(root, "ContextMenu", {"name": "timeline_clip"})
+        ET.SubElement(cm, "Action", {"name": "clip_properties"})
+        ET.ElementTree(root).write(str(self.gui / "kdenliveui.rc"), encoding="utf-8", xml_declaration=True)
+        self.assertEqual(self.run_apply(), 0)
+        got = ET.parse(str(self.gui / "kdenliveui.rc")).getroot()
+        cms = got.findall("ContextMenu")
+        self.assertEqual(len(cms), 1)
+        self.assertEqual(cms[0].findall("Action")[0].get("name"), "clip_properties")
+        self.assertTrue((self.cfg / "themes" / "premiere_light.kxmltheme").is_file())
+        asm = json.loads((self.cfg / "layouts" / "premiere_assembly.json").read_text(encoding="utf-8"))
+        self.assertEqual(asm["project_options"]["view"], "icon")
+        self.assertTrue(asm["timeline_options"]["filmstrip_thumbnails"])
+
+    def test_json_outputs(self):
+        import contextlib
+        import io
+        self.assertEqual(self.run_apply(), 0)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = patcher.main(["--json", "--config-dir", str(self.cfg),
+                               "--kxmlgui-dir", str(self.gui), "verify"])
+        self.assertEqual(rc, 0)
+        data = json.loads(buf.getvalue())
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["passed"], data["total"])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            patcher.main(["--json", "--config-dir", str(self.cfg),
+                          "--kxmlgui-dir", str(self.gui), "detect"])
+        self.assertIn("kdenlive_cfg", json.loads(buf.getvalue()))
+
 if __name__ == "__main__":
     unittest.main()
