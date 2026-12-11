@@ -2,9 +2,10 @@
 
 Canonical record of what KREMIERE is, how it evolved version by version,
 which public projects inspired which parts, and who to credit. Companion
-docs: `../README.md` (usage), `PARITY.md` (FilmCraft aims → KREMIERE
-status), `../NOTICE.md` (legal basis). If this file and the code disagree,
-the code wins — please open an issue.
+docs: `../README.md` (usage + graphical roadmap), `ROADMAP.md`
+(completion by phase, pending items), `PARITY.md` (FilmCraft aims →
+KREMIERE status), `../NOTICE.md` (legal basis). If this file and the
+code disagree, the code wins — please open an issue.
 
 ## What KREMIERE is
 
