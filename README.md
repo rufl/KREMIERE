@@ -32,6 +32,8 @@ kremiere.exe backup     REM manual snapshot to sibling .kremiere_backups\
 kremiere.exe apply      REM patch (backs up automatically first)
 kremiere.exe verify     REM check menubar/layouts/theme/shortcuts
 kremiere.exe rollback   REM restore latest backup, remove created files
+kremiere.exe backups [--keep N]  REM list backups; prune all but newest N
+kremiere.exe uninstall  REM alias for rollback
 ```
 
 Options (before the subcommand): `--config-dir PATH`, `--kxmlgui-dir PATH`

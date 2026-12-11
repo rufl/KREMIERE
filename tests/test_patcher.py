@@ -74,6 +74,38 @@ class CycleTest(unittest.TestCase):
     def test_verify_fails_before_apply(self):
         self.assertEqual(patcher.verify(str(self.cfg), str(self.gui)), 1)
 
+    def test_malformed_configs_left_untouched_not_crash(self):
+        bad_rc = self.cfg / "kdenliverc"
+        bad_rc.write_text("no section header\ntool_selection=X\n", encoding="utf-8")
+        bad_xml = self.gui / "kdenliveui.rc"
+        bad_xml.write_bytes(b"not xml at all")
+        self.assertEqual(self.run_apply(), 0)
+        self.assertEqual(bad_xml.read_bytes(), b"not xml at all")
+        self.assertIn("no section header", bad_rc.read_text(encoding="utf-8"))
+
+    def test_fresh_menubar_has_core_actions(self):
+        (self.gui / "kdenliveui.rc").unlink()
+        self.assertEqual(self.run_apply(), 0)
+        mb = ET.parse(str(self.gui / "menubar.xml")).getroot().find("Menubar")
+        by_name = {m.get("name"): m for m in mb.findall("Menu")}
+        file_actions = [a.get("name") for a in by_name["file"].findall("Action")]
+        self.assertIn("file_new", file_actions)
+        self.assertIn("file_save", file_actions)
+
+    def test_rollback_removes_orphan_menubar_without_manifest(self):
+        (self.gui / "kdenliveui.rc").unlink()
+        self.assertEqual(self.run_apply(), 0)
+        (self.cfg / "kremiere.json").unlink()
+        self.assertEqual(patcher.rollback(str(self.cfg), str(self.gui)), 0)
+        self.assertFalse((self.gui / "menubar.xml").exists())
+
+    def test_backups_prune_keeps_latest(self):
+        for _ in range(3):
+            patcher.make_backup(self.cfg, self.gui)
+        root = patcher.backup_root(self.cfg)
+        self.assertGreaterEqual(len(list(root.iterdir())), 3)
+        self.assertEqual(patcher.list_backups(str(self.cfg), str(self.gui), keep=1), 0)
+        self.assertEqual(len(list(root.iterdir())), 1)
 
 if __name__ == "__main__":
     unittest.main()

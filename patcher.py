@@ -17,7 +17,7 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-PATCHER_VERSION = "1.1.0"
+PATCHER_VERSION = "1.2.0"
 MARKER_ATTR = "kremiere_premiere"
 
 # Premiere Pro defaults -> Kdenlive action ids that already exist in a user's
@@ -68,10 +68,15 @@ PREMIERE_MENUS = [
     ("help", "&Help"),
 ]
 MENUBAR_ACTIONS = {
+    "file": ["file_new", "file_open", "file_save", "file_save_as", "file_quit"],
+    "edit": ["edit_undo", "edit_redo", "edit_cut", "edit_copy", "edit_paste", "edit_preferences"],
     "clip": ["clip_modify", "clip_speed_duration", "clip_properties"],
     "sequence": ["sequence_settings", "timeline_render_in_out"],
     "markers": ["add_marker", "next_marker", "previous_marker"],
     "graphics": ["new_title", "graphics_templates"],
+    "view": ["view_zoom_in", "view_zoom_out"],
+    "window": ["window_timeline", "window_effects", "window_project"],
+    "help": ["help_contents", "help_about"],
 }
 PREMIERE_ORDER = [name for name, _ in PREMIERE_MENUS]
 
@@ -167,9 +172,9 @@ def build_menubar_tree():
     for name, text in PREMIERE_MENUS:
         menu = ET.SubElement(menubar, "Menu", {"name": name})
         t = ET.SubElement(menu, "Text"); t.text = text
-        for action in MENUBAR_ACTIONS.get(name, []):
+        for i, action in enumerate(MENUBAR_ACTIONS.get(name, [])):
             ET.SubElement(menu, "Action", {"name": action})
-            if action == MENUBAR_ACTIONS.get(name, [""])[0]:
+            if i == 0 and name in ("clip", "sequence"):
                 ET.SubElement(menu, "Separator")
     return ET.ElementTree(root)
 
@@ -242,9 +247,13 @@ def remap_kdenliverc(cfg):
     rc = cfg / "kdenliverc"
     if not rc.is_file():
         return None, 0
-    cp = configparser.ConfigParser(interpolation=None)
+    cp = configparser.ConfigParser(interpolation=None, strict=False)
     cp.optionxform = str  # preserve case of action ids
-    cp.read(str(rc), encoding="utf-8")
+    try:
+        cp.read(str(rc), encoding="utf-8")
+    except (configparser.Error, UnicodeDecodeError, OSError) as e:
+        print(f"  WARN: kdenliverc unparseable ({e}); shortcuts left untouched")
+        return rc, 0
     if not cp.has_section("Shortcuts"):
         return rc, 0
     changed = 0
@@ -483,12 +492,36 @@ def rollback(cfg_override=None, kxmlgui_override=None):
             else:
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(item, dst)
+    # Orphan guard: our created menubar.xml may outlive a lost/deleted manifest.
+    orphan = gui / "menubar.xml"
+    if (orphan.is_file() and not (dest / "kxmlgui" / "menubar.xml").exists()
+            and not (dest / "kxmlgui" / "kdenliveui.rc").exists()):
+        r = _parse_ok_xml(orphan)
+        if r is not None and r.get(MARKER_ATTR) == "1":
+            orphan.unlink()
     if manifest.is_file() and not (dest / "kdenlive_cfg" / "kremiere.json").exists():
         manifest.unlink()
     for d in (cfg / "layouts", cfg / "themes"):
         if d.is_dir() and not any(d.iterdir()):
             d.rmdir()
     print(f"Rollback: restored from {dest}")
+    return 0
+
+
+def list_backups(cfg_override=None, kxmlgui_override=None, keep=None):
+    cfg, _gui = resolve_dirs(cfg_override, kxmlgui_override)
+    root = backup_root(cfg)
+    dirs = sorted((d for d in root.iterdir() if d.is_dir()), key=lambda d: d.name) if root.is_dir() else []
+    if not dirs:
+        print(f"No KREMIERE backups under {root}")
+        return 0
+    latest = dirs[-1]
+    for d in dirs:
+        print(f"  {d.name}{'  (latest, rollback target)' if d == latest else ''}")
+    if keep is not None and keep >= 0 and len(dirs) > keep:
+        for d in dirs[: len(dirs) - keep]:
+            shutil.rmtree(d)
+            print(f"Pruned: {d.name}")
     return 0
 
 
@@ -503,6 +536,8 @@ def main(argv=None):
     p.add_argument("--dry-run", action="store_true")
     sub.add_parser("verify")
     sub.add_parser("rollback")
+    sub.add_parser("uninstall")
+    b = sub.add_parser("backups"); b.add_argument("--keep", type=int, default=None)
     a = ap.parse_args(argv)
     kw = {"cfg_override": a.config_dir, "kxmlgui_override": a.kxmlgui_dir}
     if a.cmd == "detect":
@@ -514,8 +549,10 @@ def main(argv=None):
         return apply(force=a.force, dry_run=a.dry_run, **kw)
     if a.cmd == "verify":
         return verify(**kw)
-    if a.cmd == "rollback":
+    if a.cmd in ("rollback", "uninstall"):
         return rollback(**kw)
+    if a.cmd == "backups":
+        return list_backups(keep=a.keep, **kw)
     return 2
 
 
