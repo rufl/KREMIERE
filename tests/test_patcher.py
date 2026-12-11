@@ -279,6 +279,7 @@ class CycleTest(unittest.TestCase):
         cp = configparser.ConfigParser(interpolation=None); cp.optionxform = str
         cp.read(self.cfg / "kdenliverc", encoding="utf-8")
         self.assertEqual(cp.get("sdl", "window_background"), "#1d1d1d")
+        self.assertEqual(cp.get("sdl", "monitor_background"), "#1d1d1d")
         self.assertEqual(cp.get("unmanaged", "videoColor"), "#3d5a73")
         self.assertEqual(cp.get("unmanaged", "audioColor"), "#2e5941")
         self.assertEqual(cp.get("unmanaged", "thumbColor1"), "#96cdbc")

@@ -155,7 +155,7 @@ class LauncherCycleTest(unittest.TestCase):
         self.assertEqual(palette.read_bytes(),b"my existing scheme file")
 
     def test_skin_keeps_user_clip_colors_and_restores_on_deselect(self):
-        self.original+=b"[unmanaged]\nvideoColor=#ff0000\ntitleColor=#123456\nthumbColor1=#ff00ff\n[sdl]\nwindow_background=#535353\n"
+        self.original+=b"[unmanaged]\nvideoColor=#ff0000\ntitleColor=#123456\nthumbColor1=#ff00ff\n[sdl]\nwindow_background=#535353\nmonitor_background=#aabbcc\n"
         self.rc.write_bytes(self.original)
         self.apply(full_backup=False)
         parser=configparser.ConfigParser(); parser.optionxform=str; parser.read(self.rc,encoding="utf-8")
@@ -167,6 +167,7 @@ class LauncherCycleTest(unittest.TestCase):
         self.assertEqual(parser.get("unmanaged","imageColor"),"#37626b")
         self.assertEqual(parser.get("unmanaged","slideshowColor"),"#71593a")
         self.assertEqual(parser.get("sdl","window_background"),"#1d1d1d")
+        self.assertEqual(parser.get("sdl","monitor_background"),"#aabbcc")
         self.apply(full_backup=False,neutral_theme=False)
         parser=configparser.ConfigParser(); parser.optionxform=str; parser.read(self.rc,encoding="utf-8")
         self.assertEqual(parser.get("unmanaged","videoColor"),"#ff0000")
@@ -175,6 +176,7 @@ class LauncherCycleTest(unittest.TestCase):
         self.assertIsNone(parser.get("unmanaged","slideshowColor",fallback=None))
         self.assertIsNone(parser.get("unmanaged","audioColor",fallback=None))
         self.assertEqual(parser.get("sdl","window_background"),"#535353")
+        self.assertEqual(parser.get("sdl","monitor_background"),"#aabbcc")
         self.service.unpatch()
         self.assertEqual(self.rc.read_bytes(),self.original)
 
@@ -454,6 +456,11 @@ class NativePaletteTest(unittest.TestCase):
         self.assertEqual(parser['Colors:Header']['BackgroundNormal'],'32,32,32')
         self.assertEqual(parser['Colors:Window']['ForegroundInactive'],'110,110,110')
         self.assertEqual(parser['Colors:Window']['ForegroundLink'],'64,150,243')
+        scheme=native_appearance.scheme_text()
+        self.assertIn("[Colors:Header][Inactive]",scheme)
+        self.assertIn("[ColorEffects:Inactive]",scheme)
+        self.assertEqual(parser['WM']['activeBackground'],'42,42,42')
+        self.assertEqual(parser['WM']['inactiveBackground'],'29,29,29')
         self.assertEqual(theme.BG,native_appearance.hex_color(native_appearance.PANEL))
         self.assertEqual(theme.ACCENT,native_appearance.hex_color(native_appearance.ACCENT))
         self.assertEqual(theme.TEXT,native_appearance.hex_color(native_appearance.TEXT))

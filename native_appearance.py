@@ -89,9 +89,31 @@ def scheme_text():
         lines.append(f"[Colors:{group}]")
         lines.extend(key + '=' + ','.join(map(str, value)) for key, value in values.items())
         lines.append("")
+    faint = ','.join(map(str, TEXT_FAINT))
+    header_fg = {"ForegroundNormal": TEXT_DIM, "ForegroundInactive": TEXT_FAINT,
+                 "ForegroundActive": TIMECODE, "ForegroundLink": TIMECODE,
+                 "ForegroundVisited": (149, 127, 196), "ForegroundNegative": DANGER,
+                 "ForegroundNeutral": WARNING, "ForegroundPositive": POSITIVE,
+                 "DecorationFocus": FOCUS, "DecorationHover": TEXT_DIM}
+    lines.append("[Colors:Header][Inactive]")
+    lines.append("BackgroundNormal=" + ','.join(map(str, HOVER)))
+    lines.append("BackgroundAlternate=" + ','.join(map(str, HEADER)))
+    lines.extend(key + '=' + ','.join(map(str, value)) for key, value in header_fg.items())
+    lines.append("")
     lines.extend(["[ColorEffects:Disabled]", "Enable=true", "Color=29,29,29",
                   "ColorAmount=0.1", "ColorEffect=0", "ContrastAmount=0.55",
                   "ContrastEffect=1", "IntensityAmount=0", "IntensityEffect=0", ""])
+    lines.extend(["[ColorEffects:Inactive]", "ChangeSelectionColor=true",
+                  "Color=" + faint, "ColorAmount=0.025", "ColorEffect=2",
+                  "ContrastAmount=0.1", "ContrastEffect=2", "Enable=false",
+                  "IntensityAmount=0", "IntensityEffect=0", ""])
+    lines.extend(["[WM]",
+                  "activeBackground=" + ','.join(map(str, BUTTON)),
+                  "activeBlend=" + ','.join(map(str, TEXT)),
+                  "activeForeground=" + ','.join(map(str, TEXT)),
+                  "inactiveBackground=" + ','.join(map(str, PANEL)),
+                  "inactiveBlend=" + faint,
+                  "inactiveForeground=" + faint, ""])
     return "\n".join(lines)
 
 

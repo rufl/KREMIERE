@@ -67,13 +67,14 @@ have no exact dock equivalents; native panels above are the closest mapping.
   unverified live; the KDE scheme carries the skin (next bullet).
 - Dark skin (v1.15): original KDE scheme "Kremiere Dark"
   selected explicitly via `[UiSettings] ColorScheme`, concordant `.kxmltheme`
-  palettes refreshed in place, `[sdl] window_background` monitor surround and
-  `[unmanaged]` video/audio clip colors, plus the launcher's own Tk theme —
+  palettes refreshed in place, `[sdl]` monitor surrounds and `[unmanaged]`
+  per-type clip colors (groups completed 2026-12-11 with
+  `[ColorEffects:Inactive]`, inactive Header and `[WM]`), plus the launcher's own Tk theme —
   one palette from FilmCraft's measured Premiere 26 "Darkest" tokens.
   User-set non-default colors are preserved; deselect/unpatch restores
   baseline values. Custom-painted timeline/monitor surfaces and icons are
   not scheme-recolorable; see APPEARANCE.md.
-  Workspace tabs use plain names ("Editing/Assembly/Effects/Color/Audio/Text")
+  Workspace tabs use plain names ("Editing/Assembly/Effects/Color/Audio/Captions and Graphics")
   with no product prefix; no workspace, scheme or launcher label uses the Premiere Pro name.
 
 Identifiers and preference facts were checked against

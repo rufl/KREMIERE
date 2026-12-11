@@ -835,7 +835,7 @@ THEME_PALETTES = {
 # slideshow warm brown); unset (alpha 0) keeps Kdenlive's palette-derived
 # default, so only non-default values count as user choices.
 SKIN_DISPLAY_SETTINGS = {
-    "sdl": {"window_background": "#1d1d1d"},
+    "sdl": {"window_background": "#1d1d1d", "monitor_background": "#1d1d1d"},
     "unmanaged": {"videoColor": "#3d5a73", "audioColor": "#2e5941",
                   "titleColor": "#5b3d73", "imageColor": "#37626b",
                   "slideshowColor": "#71593a",
@@ -844,6 +844,7 @@ SKIN_DISPLAY_SETTINGS = {
                   "thumbColor1": "#96cdbc", "thumbColor2": "#7fbca6"},
 }
 SKIN_DEFAULTS = {("sdl", "window_background"): "#535353",
+                 ("sdl", "monitor_background"): "black",
                  ("unmanaged", "videoColor"): "#00000000",
                  ("unmanaged", "audioColor"): "#00000000",
                  ("unmanaged", "titleColor"): "#00000000",

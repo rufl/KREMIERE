@@ -36,7 +36,7 @@ native Kdenlive/KDE mechanisms (no binary/resource edits, no Adobe assets):
 |---|---|---|
 | All Qt widgets (panels, menus, lists, buttons) | Original KDE scheme `KremiereDark.colors` (name “Kremiere Dark”), selected via `[UiSettings] ColorScheme` in `kdenliverc` | Window/View `#1d1d1d`, Header/tab/alternate `#202020`, Button `#2a2a2a`, Selection `#2f6bdf`, text `#d1d1d1`, dim `#b0b0b0`, faint `#6e6e6e`, link `#4096f3`, focus decoration `#5794ec` |
 | Qt palette overlays | `premiere(_light/_black).kxmltheme` (updated in place on palette change) | Same tokens mapped to Qt roles; light variant uses FilmCraft's measured light greys |
-| Monitor surround | `[sdl] window_background` in `kdenliverc` (kcfg default `#535353`) | `#1d1d1d` |
+| Monitor surround | `[sdl] window_background` (kcfg default `#535353`) + `monitor_background` (kcfg default `black`, transparent-clip backdrop) in `kdenliverc` | both `#1d1d1d` |
 | Timeline clip bodies | `[unmanaged] videoColor` / `audioColor` / `titleColor` / `imageColor` / `slideshowColor` (alpha-0 = Kdenlive palette-derived default) | Video `#3d5a73`, audio `#2e5941`, title `#5b3d73`, image `#37626b`, slideshow `#71593a` (original dark tints approximating Premiere's per-type clip bodies) |
 | Kremiere launcher/Hub windows | Tk `clam` styles in `theme.py` | Same tokens (panel `#1d1d1d`, field `#0e0e0e`, primary `#2f6bdf`) |
 
@@ -61,6 +61,22 @@ Icons stay native Breeze (dark) — no Spectrum/Adobe icon files — and no
 per-app UI font key is written, so Kdenlive keeps the system font while the
 launcher uses bundled Source Sans 3.
 
+Extensions/mods research (2026-12-11): community Kdenlive themes (e.g.
+"Dark Mood") are plain `.colors` files — the same mechanism used here, with
+less complete token coverage. Kvantum could restyle Qt widgets far deeper,
+but Kdenlive's Windows install ships only the `breeze6` and
+`qmodernwindowsstyle` style plugins; the `[unmanaged] widgetstyle` rc key
+exists, yet forcing a style whose plugin is absent is unsafe, and bundling
+Kvantum (`kvantum-for-windows`, GPLv3) into the MIT release was rejected.
+Windhawk "Premiere Pro Theme" mods recolor Adobe's own binary and cannot
+apply to Kdenlive; their palette measurements were already superseded by
+FilmCraft's darker measured tokens. Icon themes (e.g. Papirus, GPLv3) would
+need a KDE-wide `kdeglobals` change and are not bundled; Kdenlive's
+`force_breeze` preference stays on. The shipped scheme now also defines the
+`[ColorEffects:Inactive]`, `[Colors:Header][Inactive]` and `[WM]` groups
+that Breeze Dark defines, so inactive-window and inactive-header surfaces
+use the same Premiere-dark greys.
+
 Live verification (2026-12-11, Kdenlive 26.08.3 on Windows, real profile):
 patched via launcher baseline, launched, and captured with `PrintWindow`.
 Welcome page and the generated Premiere editing workspace (renamed menus,
@@ -77,6 +93,13 @@ names (“Editing”, “Assembly”, …) with no product prefix; the previous 
 managed for deselect/backup compatibility, and superseded scheme files are
 removed on the next apply. A clean re-capture (wizard completed) showed no
 tab overlap — the earlier overlap was the modal wizard in the capture.
+Re-applied the same day with the completed scheme groups and
+`monitor_background`; clean exit persisted all skin keys (Kdenlive rewrites
+`ColorScheme` to the `KremiereDark` ID form, still recognized on deselect).
+A populated-timeline screenshot verifying clip-body colors on real clips
+remains pending: driving the start page/Project Bin add-menu by UIA and
+synthetic mouse/keyboard input proved unreliable under DPI scaling this
+session, so clip colors are verified in rc/code path and unit tests only.
 
 ## What we can do next without extracting Premiere resources
 
