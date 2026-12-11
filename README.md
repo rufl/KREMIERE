@@ -125,7 +125,8 @@ restore launcher backups with the launcher and CLI backups with the CLI.
 ## License and credits
 
 Kremiere code and original assets: MIT. Bundled Source Sans 3: SIL OFL 1.1 with
-its original notices and license, accessible in the launcher. Companion tools
+its original notices and license, accessible in the launcher. Bundled runtime
+notices are included under `licenses/` in packages and in the Licenses dialog. Companion tools
 retain their own licenses and are installed separately. Inspirations include
 Premiere's functional conventions, FilmCraft, PhotoGIMP, Blender's Industry
 Compatible keymap and Bforartists; no implementation/assets from those packs

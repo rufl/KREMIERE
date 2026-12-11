@@ -1,4 +1,4 @@
-﻿# v1.14.0 — Companion Workflows (Preview)
+# v1.14.0 — Companion Workflows (Preview)
 
 First packaged Kremiere release for Windows and Linux x86_64. This release also
 publishes the previously local v1.11–v1.13 refinements and launcher.
@@ -25,6 +25,7 @@ publishes the previously local v1.11–v1.13 refinements and launcher.
   source-media round trips and missing-tool links.
 - A small original creative `.cube` LUT builder and native Speech Editor workflow.
 - Source Sans 3 under OFL, native Breeze option and preserved user editor choices.
+- Bundled Python/Tcl/Tk/runtime license notices in the archive and Licenses dialog.
 - Native Windows/Linux build automation and frozen GUI/Hub/CLI rollback checks.
 
 ## Important limits

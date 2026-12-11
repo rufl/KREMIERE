@@ -141,7 +141,7 @@ class LauncherApp:
         links=ttk.Frame(outer); links.pack(fill="x", pady=(0, 10))
         self.button(links, "Kdenlive downloads", lambda: webbrowser.open(KDENLIVE_DOWNLOAD)).pack(side="left")
         self.button(links, "Kremiere project", lambda: webbrowser.open("https://github.com/rufl/KREMIERE")).pack(side="left", padx=8)
-        self.button(links, "Font license", self.font_license).pack(side="left")
+        self.button(links, "Licenses", self.font_license).pack(side="left")
         self.button(links, "Workflow Hub", self.open_hub).pack(side="left", padx=8)
         ttk.Label(outer, text=f"Launcher font: {self.font_family} · Kremiere {patcher.PATCHER_VERSION} · Independent project", style="Muted.TLabel").pack(anchor="w", pady=(0, 6))
         self.log=tk.Text(outer, height=6, bg="#17191d", fg="#c5cbd3", insertbackground="white", relief="flat", font=(self.font_family, 10), wrap="word", padx=10, pady=8)
@@ -181,13 +181,24 @@ class LauncherApp:
         text.configure(state="disabled")
 
     def font_license(self):
-        window=self.tk.Toplevel(self.root); window.title("Source Sans 3 — SIL Open Font License")
-        window.geometry("740x560")
-        text=self.tk.Text(window, wrap="word", padx=15, pady=15)
-        text.pack(fill="both", expand=True)
-        path=resource_dir() / "assets/fonts/LICENSE.md"
-        text.insert("1.0", path.read_text(encoding="utf-8") if path.is_file() else "License file missing; rebuild the launcher with assets/fonts included.")
-        text.configure(state="disabled")
+        window=self.tk.Toplevel(self.root); window.title("Kremiere — third-party licenses")
+        window.geometry("780x590")
+        choices={"Source Sans 3 — SIL OFL 1.1":resource_dir()/"assets/fonts/LICENSE.md"}
+        folder=resource_dir()/"runtime-licenses"
+        if not folder.is_dir(): folder=resource_dir()/"licenses"
+        if folder.is_dir():
+            choices.update({path.name:path for path in sorted(folder.iterdir()) if path.is_file()})
+        value=self.tk.StringVar(value=next(iter(choices)))
+        chooser=self.ttk.Combobox(window,textvariable=value,values=list(choices),state="readonly")
+        chooser.pack(fill="x",padx=12,pady=10)
+        text=self.tk.Text(window,wrap="word",padx=15,pady=15,bg="#17191d",fg="#e8eaed")
+        text.pack(fill="both",expand=True)
+        def display(_=None):
+            path=choices[value.get()]
+            text.configure(state="normal"); text.delete("1.0","end")
+            text.insert("1.0",path.read_text(encoding="utf-8-sig",errors="replace") if path.is_file() else "License file missing; rebuild with its assets included.")
+            text.configure(state="disabled")
+        chooser.bind("<<ComboboxSelected>>",display); display()
 
     def toggle_advanced(self):
         if self.advanced.get():

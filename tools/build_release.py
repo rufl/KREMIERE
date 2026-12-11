@@ -1,8 +1,9 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Build and smoke-test native Windows/Linux distribution archives."""
 from pathlib import Path
 import argparse
 import hashlib
+import importlib.metadata
 import json
 import os
 import platform
@@ -23,18 +24,33 @@ def run(args):
     return result
 
 
+def runtime_licenses():
+    dest=ROOT/'build/runtime-licenses'; dest.mkdir(parents=True,exist_ok=True)
+    for path in (ROOT/'licenses').iterdir():
+        if path.is_file(): shutil.copy2(path,dest/path.name)
+    python_notice=next((path for path in [Path(sys.base_prefix)/'LICENSE.txt',Path(sys.base_prefix)/'LICENSE'] if path.is_file()),ROOT/'licenses/Python-LICENSE-fallback.txt')
+    shutil.copy2(python_notice,dest/'Python-LICENSE.txt')
+    distribution=importlib.metadata.distribution('pyinstaller')
+    copying=next(distribution.locate_file(path) for path in distribution.files if str(path).endswith('COPYING.txt'))
+    shutil.copy2(copying,dest/'PyInstaller-COPYING.txt')
+    shutil.copy2(ROOT/'THIRD_PARTY_NOTICES.md',dest/'THIRD_PARTY_NOTICES.md')
+    return dest
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__); parser.add_argument('--skip-build',action='store_true'); args=parser.parse_args()
     suffix='.exe' if sys.platform=='win32' else ''
     target='windows-x86_64' if sys.platform=='win32' else 'linux-x86_64'
     if platform.machine().lower() not in ('amd64','x86_64'):
         raise SystemExit('This recipe publishes x86_64 artifacts only.')
+    runtime=runtime_licenses()
     if not args.skip_build:
         run([sys.executable,'-m','PyInstaller','--noconfirm','--onefile','--clean','--name','kremiere','patcher.py'])
         command=[sys.executable,'-m','PyInstaller','--noconfirm','--onefile','--clean','--name','kremiere-launcher']
         if sys.platform=='win32': command.append('--windowed')
         for name in ['SourceSans3-Regular.ttf.b64','LICENSE.md','PROVENANCE.json']:
             command += ['--add-data',str(ROOT/'assets/fonts'/name)+os.pathsep+'assets/fonts']
+        command += ['--add-data',str(runtime)+os.pathsep+'runtime-licenses']
         run(command+['launcher.py'])
     with tempfile.TemporaryDirectory(prefix='kremiere-release-smoke-') as name:
         temp=Path(name)
@@ -59,11 +75,12 @@ def main():
     stage=ROOT/'build'/name; stage.mkdir(parents=True,exist_ok=True)
     for binary in ['kremiere','kremiere-launcher']:
         path=stage/(binary+suffix); shutil.copy2(ROOT/'dist'/(binary+suffix),path); path.chmod(0o755)
-    for file in ['README.md','LICENSE','NOTICE.md']:
+    for file in ['README.md','LICENSE','NOTICE.md','THIRD_PARTY_NOTICES.md']:
         shutil.copy2(ROOT/file,stage/file)
     docs=stage/'docs'; docs.mkdir(exist_ok=True)
     for file in (ROOT/'docs').glob('*.md'): shutil.copy2(file,docs/file.name)
     shutil.copy2(ROOT/'assets/fonts/LICENSE.md',stage/'SourceSans3-LICENSE.md')
+    shutil.copytree(runtime,stage/'licenses',dirs_exist_ok=True)
     (stage/'BUILD_INFO.json').write_text(json.dumps({'version':patcher.PATCHER_VERSION,'platform':target,'python':platform.python_version(),'source_commit':os.environ.get('GITHUB_SHA','local')},indent=2)+'\n',encoding='utf-8')
     artifacts=[]
     if suffix:
