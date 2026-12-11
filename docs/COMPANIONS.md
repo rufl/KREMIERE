@@ -149,6 +149,29 @@ project copy** (v1.18.0) instead writes a `*_synced.kdenlive` with each
 clip's timeline entries slipped in source time by its delay (refusing slips
 before source start or past source end); verify sync in Kdenlive before use.
 
+## Media review (feature branch after v1.18.0)
+
+The Hub **Media review** window picks one source file and, optionally, an SRT
+whose timings describe that same source. **Analyze** runs FFmpeg
+`blackdetect` / `freezedetect` / `silencedetect` scans plus loudness
+measurement and ffprobe stream metadata, without modifying the source or the
+open project. QC events and SRT segments form one searchable review list
+(all times are source-media times) with preview. **Save JSON report** writes
+a new `<source>_review.json` beside the source (unique name; never
+overwrites). This is a single-source review, not a project-wide index and
+not timeline inspection.
+
+## Dialogue ducking (feature branch after v1.18.0)
+
+The Hub **Dialogue ducking** window takes a music file and a dialogue file
+aligned from the same start time (time zero). FFmpeg `sidechaincompress`
+renders a new `<music>_ducked.wav` (defaults: −30 dBFS threshold, 8:1
+ratio, 25 ms attack, 400 ms release; all four are adjustable in the window).
+The dialogue is the compressor sidechain only — it is not mixed into the
+output — and the render length is the music file's duration. Import the
+result into Kdenlive explicitly; it creates no live track-volume keyframes
+and does not follow later timeline edits or track routing.
+
 ## Boundaries
 
 - Calls are source-file round trips, not access to Kdenlive's selected timeline

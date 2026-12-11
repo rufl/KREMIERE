@@ -1,4 +1,4 @@
-> Current v1.18 capability review: [WORKFLOW_GAPS.md](WORKFLOW_GAPS.md).
+> Current post-v1.18.0 feature-branch capability review: [WORKFLOW_GAPS.md](WORKFLOW_GAPS.md).
 > The FilmCraft table below records historical targets, not measured runtime parity.
 > Native Speech Editor, Glaxnimate and OTIO cover substantial parts of older gaps.
 
@@ -41,10 +41,11 @@ engine/codec/plugin work outside a config patcher.
 | Atomic saves, auto-save versions, crash recovery | atomic writes + timestamped backups + rollback | done |
 | Measured parity tool in CI (their G7) + agent surface | `kremiere parity [--min N] [--json]` scores menus/shortcuts/workspaces/themes on the installed config; CLI `--json` for scripts/agents | partial |
 | Agent surface: CLI/control channel/MCP, 650+ commands | config-layer CLI only (no engine commands to expose) | partial |
-| Essential Sound loudness / Enhance Speech | Hub FFmpeg tools: loudnorm measure/normalize to LUFS presets, afftdn denoise with hum notches | partial (rendered WAV copies; no track automation; RNNoise model deferred) |
+| Essential Sound loudness / Enhance Speech / auto-ducking | Hub FFmpeg tools: loudnorm measure/normalize to LUFS presets, afftdn denoise with hum notches, source-stem dialogue ducking via `sidechaincompress` | partial (rendered WAV copies; no timeline-track automation/keyframes; RNNoise model deferred) |
 | Text-based editing | Native Speech Editor (source ranges) + Hub transcribe panel (SRT, clickable preview, range renders, clip markers) | partial/native (no sequence-wide ripple text editing) |
 | Scene detection / markers | FFmpeg `scdet` chapters plus timeline guide markers written into a project copy | partial (copy-project only) |
 | Multicam sync | Audio cross-correlation offsets (CSV/JSON) from the Hub | partial (manual nudge in Kdenlive; no automatic clip placement) |
+| Source media QC / search | Hub media review: black/frozen/silence scans, loudness, SRT range search, JSON report | partial (single source, source-media times; no project-wide index) |
 | Own codecs, GPU compositor, exact integer time | Kdenlive/MLT provides engine | n/a |
 | Interchange (FCP7 XML, FCPXML, AAF/OMF, EDL, OTIO), `.prproj` import | not config-layer; depends on Kdenlive version's native import/export | n/a (verify in your Kdenlive) |
 | Plugins (VST3/OpenFX/UXP), AI features, localization | Kdenlive native plugin hosts where present; patcher adds none | n/a |

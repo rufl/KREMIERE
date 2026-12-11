@@ -107,6 +107,7 @@ back when a tool has no native round-trip format.
 | Rough cuts | Optional Auto-Editor CLI exports a new `.kdenlive` project; built-in silence-trim render needs no extra install | Whole-source loudness/silence cuts; installed CLI/project acceptance still pending |
 | Audio tools | Loudness measure/normalize (LUFS presets), afftdn denoise with 50/60 Hz hum notches, and dialogue-triggered ducking of a separate music stem | Rendered WAV copies, no timeline-track automation; RNNoise model path deferred |
 | Markers and sync | Scene cuts as timeline guides in a project copy; multicam delays applied as source slips in a project copy (CSV/JSON reports retained) | Copy-project only; verify sync in Kdenlive before use |
+| Source media QC / search | Hub media review: black/frozen/silence scans, loudness, searchable SRT ranges with preview, JSON report | Single source file at source-media times; no timeline inspection or project-wide index yet |
 | Source / Program | Kdenlive Clip / Project Monitor | Independent native widgets and behavior |
 | Menu/theme overlays | Original configuration/reference files; KDE color scheme verified live in Kdenlive 26.08.3 | Custom-painted surfaces (timeline ruler/playhead, monitor overlays) are not recolorable via config |
 | Release validation | 137 unit tests on this branch; native frozen smoke checks on both OSes for v1.18.0 | Not a side-by-side Premiere test or a certification of native Kdenlive integration |
@@ -121,7 +122,7 @@ flowchart LR
     A[Reversible launcher] --> B[Image-grounded workspaces]
     B --> C[Native companion connections]
     C --> D[Windows and Linux packages]
-    D --> G[FFmpeg media tools, transcribe panel, project markers, multicam sync, color presets, render queue]
+    D --> G[FFmpeg media tools, transcribe panel, project markers, multicam sync, color presets, render queue, media review, dialogue ducking]
     G --> E[Real-media/live acceptance]
     E --> F[Optional licensed icon theme]
     classDef done fill:#1f6f43,color:#fff,stroke:none

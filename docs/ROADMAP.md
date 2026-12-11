@@ -1,6 +1,6 @@
 # Roadmap and completion
 
-Updated 2026-12-11 for v1.18.0. Completion here describes delivered work, not a
+Updated 2026-12-11 for v1.18.0 plus the unreleased feature branch (media review, dialogue ducking). Completion here describes delivered work, not a
 percentage of Premiere fidelity. Historical config-file counts are not a measure
 of working UI features.
 
@@ -31,16 +31,24 @@ flowchart TB
 | Built-in FFmpeg media tools (loudness, silence trim, scene chapters, denoise/dehum, static reframe, scene markers into project copy) | Implemented in v1.16.0, extended in v1.17.0 | Discovered Kdenlive-bundled/PATH ffmpeg only; generated-media tests pass, skipped without ffmpeg; real-footage acceptance pending |
 | Transcribe panel (user whisper.cpp + model) and multicam audio sync | Implemented in v1.17.0 | Stdlib FFT correlation; whisper binary/model user-supplied, live transcription acceptance pending |
 | Color presets into project copy, melt render queue, B-roll suggestions | Implemented in v1.18.0 | Native lift/gamma/gain filters (service verified against Kdenlive effect XML; graded sample rendered by melt); melt job integration on generated media; suggestions panel generates no timeline placement |
-| Media QC, transcript range search, and source-stem ducking | Feature branch after v1.18.0 | Generated-audio/video tests and Hub construction checks pass; live Kdenlive return and real-media acceptance remain |
+| Media QC, transcript range search, and source-stem ducking | Feature branch after v1.18.0 | Generated-audio/video tests (137 tests on this branch) and Hub construction checks pass; live Kdenlive return and real-media acceptance remain |
 | Remaining candidate CLIs (Piper TTS, RNNoise denoise, optical-flow, music Remix, tracked reframe, AI upscale) | Assessed, deferred | Source-stem dialogue ducking now uses FFmpeg; other candidates need additional models, analysis or real-media acceptance |
 | Dark skin: original KDE scheme, clip colors, monitor surround | Delivered in v1.15, live-verified | Windows live launch on Kdenlive 26.08.3, measured panel/header tokens; custom-painted timeline/monitor surfaces are outside config reach |
 | Screenshot-verified workspace geometry | Delivered in v1.15 | Layouts checked against recent Adobe workspace, Color Mode and Audio screenshots; Text workspace renamed Captions and Graphics |
 | Installed Kdenlive validation | Partially delivered (Windows) | Done: live launch, skin + plain workspace tabs, clean-exit settings persistence. Remaining first priority: populated-timeline clip-color capture, 1366x768/4K-DPI layouts, Linux live run, and companion dispatch (Video Edit Clip, SVG reload, .rawr background, rough-cut project loading) |
-| Durable job/output return | Partially delivered | Offset/report files exist (multicam CSV/JSON, rough-cut job.json, melt render logs); cancellation/completion tracking still planned |
+| Durable job/output return | Partially delivered | Offset/report files exist (multicam CSV/JSON, rough-cut job.json, melt render logs, media-review JSON report); cancellation/completion tracking still planned |
 | Unified color controls | Native engineering needed | Presets now write native filters into a project copy; a live dock still needs parameter/keyframe API access |
 | Sequence-wide transcript editing | Native engineering needed | Word/source/sequence timing, ripple edits, linked audio and undo; source-transcript editing already exists |
 | Reusable parameterized graphics | Planned | Original native title/graphics templates; no promise of .mogrt compatibility |
 | Panel context menus and wider shortcut coverage | Pending native evidence | Add only real actions verified against installed config; retain custom choices |
+
+## Immediate next work, in order
+
+1. **Live Kdenlive handoff acceptance** — verify video Edit Clip opening the Hub and finished outputs returning to the Project Bin; check Kdenlive custom media jobs as an entry point. The installed app decides this, not the docs.
+2. **Durable job manager** — persistent FFmpeg/melt status, progress, cancellation and logs, with explicit open-output / import-result actions.
+3. **Project-wide media search** — extend single-source review to multiple clips, transcripts, metadata and scene ranges (SQLite index; visual AI search stays optional).
+4. **Editable transcript cleanup** — filler/pause review with preview, exported as a separate editable rough-cut project; native Speech Editor already builds sequences from selected source text.
+5. **Music duration matching** — optional beat detection (e.g. `aubiotrack`) with previewable cut/crossfade arrangements; needs real-music listening tests before it ships.
 
 ## Correcting the old closed list
 

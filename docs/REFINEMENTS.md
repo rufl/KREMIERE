@@ -130,13 +130,14 @@ not an affiliate or sponsor.
 
 ## Validation and delivery
 
-130 unittest cases pass (full discover run, 2026-12-11), including native
+137 unittest cases pass (full discover run, 2026-12-11), including native
 action remapping, both XML forms, preference restoration, repeated-apply
 idempotence, widget duplication, corrupt frame references, contiguous rows,
 Premiere-dark token concordance across KDE scheme/Qt palettes/launcher
 theme, user-color preservation and skin restore, legacy dev-scheme backup
 extension, in-place theme palette updates, FFmpeg media tools on generated
-media (loudness/silence/denoise/reframe/scenes), project marker XML, and
-multicam-sync correlation. Live Kdenlive 26.08.3 verification of the
+media (loudness/silence/denoise/reframe/scenes), project marker XML,
+multicam-sync correlation, media-review QC/range search, and dialogue
+ducking level drop/recovery. Live Kdenlive 26.08.3 verification of the
 skin/layout followed separately (see APPEARANCE.md); a marked project copy
 was rendered by melt. No side-by-side Premiere parity test was performed.
