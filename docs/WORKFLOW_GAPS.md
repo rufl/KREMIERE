@@ -28,12 +28,12 @@ native bridge, and Flatpak external-app dispatch is not certified.
 | Animated vector graphics / callouts | Native Create animation and timeline Edit Clip | Glaxnimate .rawr; native integration supplies timeline background preview | Not Dynamic Link or a full Essential Graphics replacement |
 | Interview / transcript assembly | Native Speech Editor in Captions and Graphics workspace | Configured Whisper/Vosk; use native source-transcript controls | Existing assembled sequences are not automatically ripple-edited from text |
 | Automatic first-pass cuts | Hub action: Auto-Editor CLI (editable project); built-in Hub FFmpeg silence trim (rendered copy, no extra install) | `--export kdenlive` to a separate project, with log and job parameters | Loudness/silence-based, not semantic editing; actual installed CLI/Kdenlive acceptance pending |
-| Captions and correction | Native subtitle tracks and speech recognition | Subtitle Edit, SRT/ASS/VTT | Caption text is not an edit-decision list |
-| Audio restoration and loudness | Native audio effects and mixer; Hub FFmpeg tools measure/normalize loudness to LUFS presets | Audacity, a separate WAV output | No shared track automation, ducking against dialogue, or automatic source/timeline replacement |
+| Captions and correction | Native subtitle tracks and speech recognition; Hub transcribe panel (user whisper.cpp binary + model) for SRT files, clickable preview, range renders | Subtitle Edit, SRT/ASS/VTT | Caption text is not an edit-decision list; panel needs a user-installed whisper-cli and model |
+| Audio restoration and loudness | Native audio effects and mixer; Hub FFmpeg tools measure/normalize loudness to LUFS presets and render afftdn-denoised/dehummed WAV copies | Audacity, a separate WAV output | No shared track automation, ducking against dialogue, or automatic source/timeline replacement; RNNoise (arnndn) model path still deferred |
 | Stabilization | Native stabilization where suitable | Gyroflow, new video render with compatible motion data/profile | Metadata dependent; inspect crop, timing and sync |
 | Advanced compositing | Native effects/compositions | Natron Read nodes, .ntp projects, new render or image sequence | Heavier optional app; no shared live effect graph |
 | Smooth playback / difficult media | Native proxies, preview rendering and edit-friendly transcodes | External FFmpeg only for a specific unsupported conversion | Do not add a second media pipeline merely to duplicate native functions |
-| Scene/chapter markers | Hub scene detection (FFmpeg `scdet`) writes chapter SRT + cut CSV beside the source | Review the chapter file against footage | Reference files only; not imported timeline markers |
+| Scene/chapter markers | Hub scene detection (FFmpeg `scdet`) writes chapter SRT + cut CSV, and can write scene cuts as timeline guide markers into a copy of the project (`.kdenlive` MLT XML) | Review the chapter file against footage | Project copy only (source project never modified); marker types use Kdenlive's default categories |
 | Editorial interchange | Native OpenTimelineIO import/export | .otio timeline exchange | Effect/graphics/render fidelity requires testing; no general .prproj/AAF translator |
 | Source / Program operation | Native Clip / Project Monitor | No extra player needed | Focus, trim and transport behavior require native Kdenlive improvements |
 
@@ -92,10 +92,11 @@ closes before completion, `job.json` may still say `running`; inspect the log an
 output manually. Reopening or reapplying a patch does not cancel external jobs.
 
 [whisper.cpp](https://github.com/ggml-org/whisper.cpp) is a credible small-runtime
-candidate for a later offline caption runner. It still needs a compatible model
-and audio preparation. SRT output alone cannot replace the Speech Editor's native
-range insertion. Adding another model manager now would duplicate setup without
-solving sequence-wide text editing, so no runner is claimed here.
+offline caption runner driven through the Hub transcribe panel.
+SRT output alone cannot replace the Speech Editor's native range insertion.
+The Hub transcription panel therefore stays a caption/preview tool: it drives
+a user-installed whisper-cli + model to produce SRT files, a clickable
+transcript with range renders, and clip markers in a project copy.
 
 ## Changes implemented in v1.16.0
 
@@ -107,6 +108,31 @@ copy (WAV/MKV, sources untouched); scene detection writes chapter SRT/CSV.
 Generated-media integration tests verify loudness accuracy (within 2 LU),
 audio and video silence trims, and scene cuts, and skip when ffmpeg is absent.
 
+## Changes implemented in v1.17.0
+
+Gap-plan build-out, all inside the Kdenlive + ffmpeg workflow (no new full
+apps, nothing downloaded or bundled):
+
+- **Denoise/dehum** in Media tools: `afftdn` noise-floor presets (Light/
+  Standard/Strong) plus optional 50/60 Hz hum notch harmonics, rendered to a
+  new WAV.
+- **Transcribe/captions panel** (`transcribe.py`): drives a user-installed
+  whisper.cpp `whisper-cli` + model file; clickable segment/word list with
+  ffplay preview, SRT export, rendered range clips, and transcript markers
+  written onto the bin clip in a project copy.
+- **Scene markers into project** (`project_markers.py`): scene cuts become
+  timeline guide markers in a `*_marked.kdenlive` copy (Gen ≥1.1 sequence
+  tractor guides, legacy main_bin guides, and bin-clip markers supported;
+  schema cross-checked against Kdenlive's own test project and OTIO adapter,
+  marked copy rendered by melt).
+- **Static auto-reframe**: 9:16/1:1/4:5/21:9 center crop or cropdetect-based
+  crop (letterbox removal) rendered to a new MKV. Motion-tracked reframing
+  remains deferred.
+- **Multicam audio sync** (`multicam.py`): pure-stdlib FFT cross-correlation
+  (10 ms envelope + waveform refinement) over the first 3 minutes of each
+  clip; reports per-clip delay and saves CSV/JSON offsets to apply in
+  Kdenlive. 119 tests, generated-media cases included.
+
 ## Candidate small CLIs — assessed, not yet onboard
 
 Verified locally 2026-12-11: Kdenlive's bundled ffmpeg 8.1 (system ffmpeg 9.1
@@ -114,20 +140,21 @@ also checked) already provides `loudnorm`, `silencedetect`, `scdet`, `vidstab`,
 `arnndn` and `minterpolate` filters plus libx264/aac encoders, so the onboard
 tools above need no new installs. Still missing, smallest viable bridge first:
 
-- **Auto captions runner** — whisper.cpp single binary + user-supplied model
-  → SRT. Deferred: Kdenlive Speech Editor already wraps Whisper/Vosk config;
-  a second runner must prove timeline value beyond another SRT file.
+- **Auto captions runner** — shipped in v1.17.0 as the Hub transcribe panel
+  (user whisper.cpp binary + model): SRT export, clickable preview, range
+  renders, clip markers. Live transcription with a real model still pending.
 - **Text-to-speech voiceover** (Premiere TTS) — Piper single binary + voice
   model. Deferred: per-voice model licensing/download and real-voice checks.
-- **Speech denoise** (Premiere Enhance Speech) — ffmpeg `arnndn` exists but
-  needs an RNNoise model file. Deferred: model acceptance on real speech.
+- **RNNoise speech denoise** (Premiere Enhance Speech) — `afftdn` denoise
+  shipped in v1.17.0; ffmpeg `arnndn` still needs an RNNoise model file.
+  Deferred: model acceptance on real speech.
 - **Optical-flow slow motion** — ffmpeg `minterpolate` exists; render cost and
   artifacts on real footage unverified.
 - **Auto-ducking / Remix** — need dialogue/music routing and beat detection;
   the filename handoff exposes neither timeline tracks nor a beat grid
   (aubio is the small-CLI candidate for beats).
-- **Auto Reframe** — a static crop is easy; motion-tracked reframing is not
-  available from ffmpeg filters alone.
+- **Tracked Auto Reframe** — static center/cropdetect reframe shipped in
+  v1.17.0; motion-tracked reframing is not available from ffmpeg filters alone.
 - **AI upscale** — realesrgan-ncnn single binary + models; heavyweight,
   unverified here.
 

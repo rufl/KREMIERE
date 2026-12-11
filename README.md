@@ -61,7 +61,12 @@ provided in this release.
   Existing external-editor choices are preserved unless replacement is selected.
 - **FFmpeg media tools (no extra installs):** the Hub reuses the ffmpeg Kdenlive
   ships to measure/normalize loudness (LUFS presets), render a silence-trimmed
-  copy, and write scene-chapter files. New files only; import results into the bin.
+  copy, denoise/dehum audio, statically reframe to 9:16/1:1/4:5, write
+  scene-chapter files, and put scene cuts as timeline markers into a copy of
+  your project. New files only; import results into the bin.
+- **Transcribe panel + multicam sync:** drive your own whisper.cpp binary/model
+  for clickable transcripts, SRT captions, range renders and clip markers; sync
+  multicam clips by audio cross-correlation (offset report included).
 - **Small creative LUT builder:** export an original `.cube` look from exposure,
   contrast, saturation and warm-tint controls; apply it with native Apply LUT.
   It is a display-referred creative transform, not log/HDR color management.

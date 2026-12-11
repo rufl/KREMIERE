@@ -329,15 +329,140 @@ def trimmed_output_path(source, has_video):
     return unique_output(source.with_name(source.stem + "_trimmed" + suffix))
 
 
+# label -> afftdn noise floor (dB); lower = stronger reduction
+DENOISE_PRESETS = {"Light (nf -20 dB)": -20.0, "Standard (nf -25 dB)": -25.0,
+                   "Strong (nf -30 dB)": -30.0}
+HUM_OPTIONS = {"None": None, "50 Hz mains hum": 50, "60 Hz mains hum": 60}
+# label -> (ratio width, ratio height)
+REFRAME_RATIOS = {"9:16 vertical": (9, 16), "1:1 square": (1, 1),
+                  "4:5 portrait": (4, 5), "21:9 wide": (21, 9)}
+
+
+def build_denoise_filter(nf=-25.0, hum_hz=None):
+    """afftdn noise-floor reduction, optionally with mains-hum notches."""
+    parts = [f"afftdn=nf={float(nf):g}"]
+    if hum_hz:
+        for multiple in (1, 2, 3):
+            parts.append(f"equalizer=f={int(hum_hz) * multiple}:width_type=o:width=0.5:g=-18")
+    return ",".join(parts)
+
+
+def denoised_output_path(source):
+    return unique_output(Path(source).with_name(Path(source).stem + "_denoised.wav"))
+
+
+def denoise_audio(ffmpeg, source, output, nf=-25.0, hum_hz=None):
+    """Render a denoised/dehummed WAV copy (audio only; source untouched)."""
+    source = _check_source(source)
+    output = Path(output).expanduser().resolve()
+    if output == source:
+        raise ValueError("Refusing to overwrite the source media.")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    result = _run([str(ffmpeg), "-y", "-v", "error", "-i", str(source), "-vn",
+                   "-af", build_denoise_filter(nf, hum_hz),
+                   "-c:a", "pcm_s16le", str(output)])
+    if result.returncode != 0 or not output.is_file() or output.stat().st_size == 0:
+        raise RuntimeError(f"FFmpeg denoise failed:\n{(result.stderr or '')[-2000:]}")
+    return output
+
+
+def probe_video_size(ffmpeg, source):
+    source = _check_source(source)
+    ffprobe = sibling_ffprobe(ffmpeg)
+    if ffprobe:
+        result = _run([str(ffprobe), "-hide_banner", "-v", "quiet", "-print_format",
+                       "json", "-show_streams", str(source)])
+        if result.returncode == 0:
+            try:
+                for stream in json.loads(result.stdout).get("streams", []):
+                    if stream.get("codec_type") == "video" and stream.get("width"):
+                        return int(stream["width"]), int(stream["height"])
+            except (ValueError, TypeError):
+                pass
+    result = _run([str(ffmpeg), "-hide_banner", "-i", str(source)])
+    match = re.search(r"Video:[^\n]*?(\d{2,5})x(\d{2,5})", result.stderr or "")
+    if match:
+        return int(match.group(1)), int(match.group(2))
+    raise RuntimeError("Could not determine the video frame size (no ffprobe and no ffmpeg Video line).")
+
+
+def crop_dimensions(width, height, ratio_w, ratio_h):
+    """Largest centered even-dimension crop of ratio_w:ratio_h inside frame."""
+    width, height = int(width), int(height)
+    if width * ratio_h > height * ratio_w:
+        crop_w, crop_h = height * ratio_w // ratio_h, height
+    else:
+        crop_w, crop_h = width, width * ratio_h // ratio_w
+    crop_w = max(2, crop_w - crop_w % 2)
+    crop_h = max(2, crop_h - crop_h % 2)
+    return crop_w, crop_h, (width - crop_w) // 2, (height - crop_h) // 2
+
+
+def parse_cropdetect(text):
+    matches = re.findall(r"crop=(\d+):(\d+):(\d+):(\d+)", text or "")
+    if not matches:
+        return None
+    return tuple(int(value) for value in matches[-1])
+
+
+def detect_crop(ffmpeg, source, max_frames=300):
+    """Steady detected content crop (e.g. inside letterbox bars)."""
+    source = _check_source(source)
+    result = _run([str(ffmpeg), "-hide_banner", "-i", str(source),
+                   "-vf", "cropdetect=limit=24:round=2:reset=0",
+                   "-frames:v", str(max_frames), "-f", "null", "-"])
+    crop = parse_cropdetect(result.stderr or "")
+    if crop is None:
+        raise RuntimeError("cropdetect found no crop rectangle.")
+    return crop
+
+
+def reframed_output_path(source, ratio_w, ratio_h):
+    return unique_output(Path(source).with_name(
+        f"{Path(source).stem}_reframe_{ratio_w}x{ratio_h}.mkv"))
+
+
+def reframe_video(ffmpeg, source, output, rect):
+    """Render a statically reframed (cropped) copy. Center/static only."""
+    source = _check_source(source)
+    output = Path(output).expanduser().resolve()
+    if output == source:
+        raise ValueError("Refusing to overwrite the source media.")
+    crop_w, crop_h, x, y = (int(v) for v in rect)
+    info = probe_media(ffmpeg, source)
+    args = [str(ffmpeg), "-y", "-v", "error", "-i", str(source),
+            "-vf", f"crop={crop_w}:{crop_h}:{x}:{y},format=yuv420p",
+            "-c:v", _video_encoder(ffmpeg), "-preset", "veryfast", "-crf", "18"]
+    if info["has_audio"]:
+        args += ["-c:a", "aac", "-b:a", "192k"]
+    args.append(str(output))
+    result = _run(args)
+    if result.returncode != 0 or not output.is_file() or output.stat().st_size == 0:
+        raise RuntimeError(f"FFmpeg reframe failed:\n{(result.stderr or '')[-2000:]}")
+    return output
+
+
+def scene_markers_to_project(ffmpeg, source, project_path):
+    """Detect scene cuts and write timeline guides into a project copy."""
+    from project_markers import add_timeline_markers
+    info = probe_media(ffmpeg, source)
+    if not info["has_video"]:
+        raise ValueError("Scene detection needs a video stream.")
+    cuts = detect_scene_cuts(ffmpeg, source)
+    output = add_timeline_markers(project_path, cuts, default_comment="Scene cut",
+                                  marker_type=5)
+    return output, len(cuts)
+
+
 def show_media_tools(parent, media):
     import threading
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox
     ffmpeg = find_ffmpeg()
     window = tk.Toplevel(parent); window.title("Media tools (FFmpeg)")
-    window.geometry("700x430")
+    window.geometry("700x590")
     body = ttk.Frame(window, padding=20); body.pack(fill="both", expand=True)
-    ttk.Label(body, text="Loudness, silence trim and scene chapters", style="Title.TLabel").pack(anchor="w")
+    ttk.Label(body, text="Loudness, silence trim, scene chapters, denoise, reframe", style="Title.TLabel").pack(anchor="w")
     source_var = tk.StringVar(value=str(Path(media).resolve()) if media else "")
     row = ttk.Frame(body); row.pack(fill="x", pady=(12, 4))
     ttk.Entry(row, textvariable=source_var).pack(side="left", fill="x", expand=True)
@@ -355,6 +480,19 @@ def show_media_tools(parent, media):
     row = ttk.Frame(body); row.pack(fill="x", pady=4)
     ttk.Label(row, text="Loudness preset", width=18).pack(side="left")
     ttk.Combobox(row, textvariable=preset_var, values=list(LOUDNESS_PRESETS), state="readonly").pack(side="left")
+    denoise_var = tk.StringVar(value=next(iter(DENOISE_PRESETS)))
+    row = ttk.Frame(body); row.pack(fill="x", pady=4)
+    ttk.Label(row, text="Denoise", width=18).pack(side="left")
+    ttk.Combobox(row, textvariable=denoise_var, values=list(DENOISE_PRESETS), state="readonly").pack(side="left")
+    hum_var = tk.StringVar(value=next(iter(HUM_OPTIONS)))
+    ttk.Label(row, text="Hum notch", width=12).pack(side="left", padx=(10, 2))
+    ttk.Combobox(row, textvariable=hum_var, values=list(HUM_OPTIONS), state="readonly", width=16).pack(side="left")
+    reframe_var = tk.StringVar(value=next(iter(REFRAME_RATIOS)))
+    row = ttk.Frame(body); row.pack(fill="x", pady=4)
+    ttk.Label(row, text="Reframe", width=18).pack(side="left")
+    ttk.Combobox(row, textvariable=reframe_var, values=list(REFRAME_RATIOS), state="readonly").pack(side="left")
+    cropmode_var = tk.StringVar(value="Center crop")
+    ttk.Combobox(row, textvariable=cropmode_var, values=["Center crop", "Detected crop (black bars)"], state="readonly", width=22).pack(side="left", padx=(10, 0))
     status_var = tk.StringVar(value="Measure first, or pick a preset and normalize." if ffmpeg else "")
     ttk.Label(body, textvariable=status_var, wraplength=640).pack(anchor="w", pady=10)
     buttons = []
@@ -409,8 +547,37 @@ def show_media_tools(parent, media):
         srt_path.write_text(chapters_srt(cuts, duration), encoding="utf-8")
         csv_path.write_text(cuts_csv(cuts), encoding="utf-8")
         return f"Found {len(cuts)} scene cuts. Chapters: {srt_path.name}, cuts: {csv_path.name}."
+    def do_denoise(source):
+        hum = HUM_OPTIONS[hum_var.get()]
+        output = denoised_output_path(source)
+        denoise_audio(ffmpeg, source, output, DENOISE_PRESETS[denoise_var.get()], hum)
+        label = f"denoised ({denoise_var.get()}" + (f", {hum} Hz hum notch)" if hum else ")")
+        return f"Rendered {label} audio → {output.name}. Import it into Kdenlive."
+    def do_reframe(source):
+        ratio_w, ratio_h = REFRAME_RATIOS[reframe_var.get()]
+        if cropmode_var.get().startswith("Detected"):
+            rect = detect_crop(ffmpeg, source)
+        else:
+            width, height = probe_video_size(ffmpeg, source)
+            rect = crop_dimensions(width, height, ratio_w, ratio_h)
+        output = reframed_output_path(source, ratio_w, ratio_h)
+        reframe_video(ffmpeg, source, output, rect)
+        return (f"Reframed to {reframe_var.get()} ({rect[0]}x{rect[1]}) → {output.name}. "
+                "Static center crop — import it into Kdenlive.")
+    def do_project_markers(source):
+        project = filedialog.askopenfilename(parent=window, filetypes=[("Kdenlive project", "*.kdenlive")])
+        if not project:
+            return "Cancelled."
+        output, count = scene_markers_to_project(ffmpeg, source, project)
+        return f"Detected scene cuts and wrote {count} timeline markers into project copy {output.name}."
     for label, fn in [("Measure loudness", do_measure), ("Normalize loudness", do_normalize),
                       ("Remove silences", do_trim), ("Scene chapters", do_scenes)]:
+        button = ttk.Button(body, text=label, command=lambda fn=fn: busy(fn, None))
+        button.pack(anchor="w", pady=2)
+        buttons.append(button)
+    for label, fn in [("Denoise / dehum audio", do_denoise),
+                      ("Render reframed copy", do_reframe),
+                      ("Scene markers into project copy…", do_project_markers)]:
         button = ttk.Button(body, text=label, command=lambda fn=fn: busy(fn, None))
         button.pack(anchor="w", pady=2)
         buttons.append(button)

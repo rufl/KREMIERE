@@ -322,3 +322,16 @@ caught a concat pad-ordering bug in the video trim path before release.
 Candidate small CLIs for the remaining gaps (whisper.cpp captions, Piper
 TTS, RNNoise denoise, optical-flow slow motion, ducking/remix, Auto Reframe,
 AI upscale) are assessed in WORKFLOW_GAPS.md with deferral reasons. 102 tests.
+
+## v1.17.0 — 2026-12-11 — Gap-plan CLI bridges (denoise, transcribe, markers, reframe, multicam sync)
+
+Build-out of the CLI/XML gap plan, stdlib only, no new full apps: Media tools
+gained afftdn denoise with 50/60 Hz hum notches and static reframe renders
+(center or cropdetect crop, 9:16/1:1/4:5/21:9). `transcribe.py` drives a
+user-installed whisper.cpp binary + model (clickable transcript, ffplay
+preview, SRT export, range renders, bin-clip markers). `project_markers.py`
+writes scene cuts as timeline guides into a marked project copy (schema from
+Kdenlive's test project + OTIO adapter; marked copy rendered by melt).
+`multicam.py` syncs clips by pure-Python FFT cross-correlation and reports
+offset CSV/JSON. Deferred items (RNNoise model, TTS, optical-flow, ducking,
+tracked reframe, AI upscale) remain assessed in WORKFLOW_GAPS.md. 119 tests.

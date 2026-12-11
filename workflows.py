@@ -223,11 +223,19 @@ def show_hub(root, state_dir, media=None):
                 ttk.Button(row, text="Not installed — website", command=lambda url=info["url"]:webbrowser.open(url)).pack(side="right")
     refresh()
     from ffmpeg_tools import find_ffmpeg as _find_ffmpeg
-    ttk.Label(frame, text=f"Media tools (FFmpeg) — loudness, silence trim, scene chapters: {_find_ffmpeg() or 'FFmpeg not found'}", font=("TkDefaultFont", 14)).pack(anchor="w", pady=(12, 4))
+    ttk.Label(frame, text=f"Media tools (FFmpeg) — loudness, silence trim, scene chapters, denoise, reframe: {_find_ffmpeg() or 'FFmpeg not found'}", font=("TkDefaultFont", 14)).pack(anchor="w", pady=(12, 4))
     def media_tools():
         from ffmpeg_tools import show_media_tools
         show_media_tools(root, selected.get() or None)
     ttk.Button(frame, text="Open media tools", command=media_tools).pack(anchor="w", pady=6)
+    def transcript_tools():
+        from transcribe import show_transcript
+        show_transcript(root, selected.get() or None)
+    ttk.Button(frame, text="Transcribe / captions panel", command=transcript_tools).pack(anchor="w", pady=2)
+    def multicam_tools():
+        from multicam import show_multicam_sync
+        show_multicam_sync(root, None, selected.get() or None)
+    ttk.Button(frame, text="Multicam audio sync", command=multicam_tools).pack(anchor="w", pady=2)
     controls={}
     ttk.Separator(frame).pack(fill="x", pady=14)
     ttk.Label(frame, text="Creative Look → .cube LUT", font=("TkDefaultFont", 14)).pack(anchor="w")
