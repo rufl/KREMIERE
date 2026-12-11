@@ -244,5 +244,14 @@ class CycleTest(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("BELOW MINIMUM", buf.getvalue())
 
+    def test_timecode_and_export_options(self):
+        self.assertEqual(self.run_apply(), 0)
+        for wid in ("premiere_editing", "premiere_color", "premiere_text"):
+            data = json.loads((self.cfg / "layouts" / f"{wid}.json").read_text(encoding="utf-8"))
+            self.assertEqual(data["timecode_options"]["timecode_format"], "timecode")
+            self.assertEqual(data["timecode_options"]["audio_time_units"], "samples")
+            self.assertTrue(data["export_options"]["preview_frame_stepping"])
+            self.assertTrue(data["export_options"]["match_source"])
+
 if __name__ == "__main__":
     unittest.main()

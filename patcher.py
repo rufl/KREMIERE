@@ -17,7 +17,7 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-PATCHER_VERSION = "1.7.0"
+PATCHER_VERSION = "1.8.0"
 MARKER_ATTR = "kremiere_premiere"
 
 # Premiere Pro defaults -> Kdenlive action ids that already exist in a user's
@@ -439,6 +439,16 @@ def premiere_layout(wid, name, panels, unmapped=(), reference="", splitter=None,
             "transition_options": {"drag_to_slide_resize": True,
                                    "drag_cut_moves_both": True,
                                    "ab_preview_sliders": True},
+            "timecode_options": {"timecode_format": "timecode",
+                                 "drop_frame": "auto",
+                                 "audio_time_units": "samples",
+                                 "show_timecodes_on_clips": False},
+            "export_options": {"preview_reduced_resolution": True,
+                               "preview_frame_stepping": True,
+                               "preview_range_navigation": True,
+                               "preview_audio": True,
+                               "match_source": True,
+                               "render_at_maximum_depth": False},
             "shortcuts_mode": "premiere", "theme": "premiere_dark"}
 
 

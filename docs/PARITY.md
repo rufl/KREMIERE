@@ -18,6 +18,8 @@ engine/codec/plugin work outside a config patcher.
 | Keyboard preset (143 commands) | 76 gated remaps incl. Q/W/E, J/K/L, nudge/slip, `]`/`[` gain, workspace keys | partial (only existing actions remapped) |
 | All trim tools + Trim/Slip monitors | shortcuts + tools reference; Kdenlive trim UI is native | partial/native |
 | Monitor view options (resolutions, safe margins, guides, loop, magnification) | `monitor_options` in every layout JSON | done (as documented targets) |
+| Exact time formats (timecode / frames / audio samples) | `timecode_options` in every layout JSON | done (options) |
+| Export preview navigation (#1388), Export mode (M6.5) | `export_options`: reduced-res preview, frame stepping, range nav, match-source targets; Kdenlive Render UI is native | partial |
 | Timeline display: filmstrip, waveforms, heights, scroll | `timeline_options` incl. `filmstrip_thumbnails`, page-scroll | done (options) / partial (Kdenlive rendering native) |
 | Project panel views (list/icon/freeform), hover scrub | `project_options.view` (Assembly = icon) + `views_available` incl. freeform | partial |
 | Effect Controls rows/keyframes/graphs, draggable divider (#640-643) | `effect_controls_options` (divider, row lines, keyframe indicators); dock = Effect Stack | partial/native |
