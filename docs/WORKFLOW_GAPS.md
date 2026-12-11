@@ -130,8 +130,23 @@ apps, nothing downloaded or bundled):
   remains deferred.
 - **Multicam audio sync** (`multicam.py`): pure-stdlib FFT cross-correlation
   (10 ms envelope + waveform refinement) over the first 3 minutes of each
-  clip; reports per-clip delay and saves CSV/JSON offsets to apply in
-  Kdenlive. 119 tests, generated-media cases included.
+  clip; reports per-clip delay and saves CSV/JSON offsets. v1.18.0 also applies
+  the delays as source slips (entry in/out) in a `*_synced.kdenlive` copy,
+  refusing slips before source start or past source end; timeline positions
+  are unchanged. 130 tests, generated-media cases included.
+- **Color presets into project** (`color_presets.py`, v1.18.0): original
+  lift/gamma/gain preset values written as Kdenlive's native
+  `lift_gamma_gain` MLT filter (parameter names taken from Kdenlive's own
+  effect XML) onto timeline entries in a `*_graded.kdenlive` copy, plus
+  ffmpeg `signalstats` frame readback. A graded real sample project was
+  rendered by bundled melt. Still not a live Lumetri panel: no masks,
+  scopes sync, or HDR/log transforms.
+- **Background render queue** (`render_queue.py`, v1.18.0): sequential melt
+  jobs (MP4/MKV/WAV presets) from the Hub, new output + log file per job;
+  Kdenlive's own proxy/render settings remain the native route for projects.
+- **B-roll suggestions** (`broll.py`, v1.18.0): scene-cut windows plus SRT
+  segments matching user keywords, listed for preview/range render. No
+  automatic timeline placement (that needs native timeline APIs).
 
 ## Candidate small CLIs — assessed, not yet onboard
 

@@ -66,7 +66,12 @@ provided in this release.
   your project. New files only; import results into the bin.
 - **Transcribe panel + multicam sync:** drive your own whisper.cpp binary/model
   for clickable transcripts, SRT captions, range renders and clip markers; sync
-  multicam clips by audio cross-correlation (offset report included).
+  multicam clips by audio cross-correlation, save offset reports, or apply the
+  delays as source slips directly in a project copy (`*_synced.kdenlive`).
+- **Color presets, render queue, B-roll:** original lift/gamma/gain presets
+  written as Kdenlive's native effect into a project copy (`*_graded.kdenlive`,
+  with ffmpeg signalstats frame readback); a background melt render queue for
+  projects/media; and B-roll suggestions from scene cuts + transcript keywords.
 - **Small creative LUT builder:** export an original `.cube` look from exposure,
   contrast, saturation and warm-tint controls; apply it with native Apply LUT.
   It is a display-referred creative transform, not log/HDR color management.
@@ -89,15 +94,15 @@ back when a tool has no native round-trip format.
 | Area | Available | Boundary |
 |---|---|---|
 | Workspace positions | Generated KDDockWidgets layouts and startup setting, live-launched on Kdenlive 26.08.3 (Windows) | Native minimum sizes/DPI and multi-size behavior can still change the result |
-| Color | Native effects/scopes, Apply LUT, bundled LUT builder, optional Natron | No Lumetri panel replica or automatic HDR/log pipeline |
+| Color | Native effects/scopes, Apply LUT, bundled LUT builder, original lift/gamma/gain presets into a project copy, optional Natron | No live Lumetri-style panel replica, masks, or automatic HDR/log pipeline |
 | Titles/motion | Native titles, editable SVG generator/Inkscape, Glaxnimate `.rawr` integration | No `.mogrt`, Essential Graphics or Dynamic Link compatibility |
 | Text editing | Native Speech Editor inserts selected source-transcript ranges; Hub transcribe panel (user whisper.cpp binary/model) exports SRT, previews transcript ranges and writes clip markers | Models must be configured/supplied; not sequence-wide text deletion |
 | Rough cuts | Optional Auto-Editor CLI exports a new `.kdenlive` project; built-in silence-trim render needs no extra install | Whole-source loudness/silence cuts; installed CLI/project acceptance still pending |
 | Audio tools | Loudness measure/normalize (LUFS presets), afftdn denoise with 50/60 Hz hum notches via Hub FFmpeg tools | Rendered WAV copies, no timeline-track automation; RNNoise model path deferred |
-| Markers and sync | Scene cuts as timeline guides in a project copy; multicam audio sync offsets (CSV/JSON) by cross-correlation | Copy-project/report only; clips are nudged manually in Kdenlive |
+| Markers and sync | Scene cuts as timeline guides in a project copy; multicam delays applied as source slips in a project copy (CSV/JSON reports retained) | Copy-project only; verify sync in Kdenlive before use |
 | Source / Program | Kdenlive Clip / Project Monitor | Independent native widgets and behavior |
 | Menu/theme overlays | Original configuration/reference files; KDE color scheme verified live in Kdenlive 26.08.3 | Custom-painted surfaces (timeline ruler/playhead, monitor overlays) are not recolorable via config |
-| Release validation | 119 unit tests and native frozen smoke checks on both OSes | Not a side-by-side Premiere test or a certification of native Kdenlive integration |
+| Release validation | 130 unit tests and native frozen smoke checks on both OSes | Not a side-by-side Premiere test or a certification of native Kdenlive integration |
 
 See the [capability map and prioritized integration work](docs/WORKFLOW_GAPS.md) for
 color, graphics, transcript editing, audio, stabilization and interchange.
@@ -109,7 +114,7 @@ flowchart LR
     A[Reversible launcher] --> B[Image-grounded workspaces]
     B --> C[Native companion connections]
     C --> D[Windows and Linux packages]
-    D --> G[FFmpeg media tools, transcribe panel, project markers, multicam sync]
+    D --> G[FFmpeg media tools, transcribe panel, project markers, multicam sync, color presets, render queue]
     G --> E[Real-media/live acceptance]
     E --> F[Optional licensed icon theme]
     classDef done fill:#1f6f43,color:#fff,stroke:none

@@ -183,9 +183,9 @@ def _load(project_path):
     return tree, tree.getroot(), project_path
 
 
-def _save(tree, source, output):
+def _save(tree, source, output, suffix="_marked"):
     if output is None:
-        output = _unique_output(source.with_name(source.stem + "_marked" + source.suffix))
+        output = _unique_output(source.with_name(source.stem + suffix + source.suffix))
     else:
         output = Path(output).expanduser().resolve()
         if output == source:
@@ -315,3 +315,88 @@ def add_clip_markers(project_path, media_path, points, default_comment="Marker",
     if main_bin is not None:
         _ensure_categories(main_bin, [m["type"] for m in merged])
     return _save(tree, source, output)
+
+def parse_timecode(value, fps):
+    """Entry in/out value -> frame number. Accepts clock or plain frames."""
+    text = str(value).strip()
+    if ":" not in text:
+        return int(float(text))
+    parts = text.split(":")
+    hours, minutes = int(parts[0]), int(parts[1])
+    rest = parts[2]
+    if len(parts) > 3:  # HH:MM:SS:FF
+        seconds = int(rest) + int(parts[3]) / float(fps)
+    else:
+        seconds = float(rest)
+    return int(round(((hours * 60 + minutes) * 60 + seconds) * float(fps)))
+
+
+def format_timecode(frames, fps, clock=True):
+    if not clock:
+        return str(int(frames))
+    total_ms = int(round(frames / float(fps) * 1000))
+    hours, rem = divmod(total_ms, 3600000)
+    minutes, rem = divmod(rem, 60000)
+    seconds, millis = divmod(rem, 1000)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d}.{millis:03d}"
+
+
+def timeline_entries(root, media_path=None):
+    """Yield (entry, producer) for timeline entries, optionally one bin clip."""
+    by_id = {e.get("id"): e for e in root.iter() if e.get("id")}
+    target_id = None
+    if media_path is not None:
+        target_id = _get(find_bin_producer(root, media_path), "kdenlive:id")
+    for playlist in root.findall("playlist"):
+        if playlist.get("id") == "main_bin":
+            continue
+        for entry in playlist.findall("entry"):
+            producer = by_id.get(entry.get("producer"))
+            if producer is None:
+                continue
+            if target_id is not None and _get(producer, "kdenlive:id") != target_id:
+                continue
+            yield entry, producer
+
+
+def slip_clips(project_path, slips, output=None):
+    """Project copy with timeline entries slipped in source time by delay.
+
+    ``slips`` maps media path -> delay seconds (positive = content starts
+    later, so entry in/out move later in the source). Timeline positions
+    are unchanged; only source in/out shift. Returns (output, counts).
+    """
+    tree, root, source = _load(project_path)
+    fps = project_fps(root)
+    pending = []
+    counts = {}
+    for media, delay in slips.items():
+        if not delay:
+            continue
+        delta = int(round(float(delay) * fps))
+        count = 0
+        for entry, producer in timeline_entries(root, media):
+            start = parse_timecode(entry.get("in"), fps)
+            end = parse_timecode(entry.get("out"), fps)
+            new_start, new_end = start + delta, end + delta
+            if new_start < 0:
+                raise ValueError(f"Slip for {Path(media).name} moves a clip before its source start.")
+            length = _get(producer, "length")
+            if length:
+                try:
+                    if new_end >= int(float(length)):
+                        raise ValueError(f"Slip for {Path(media).name} runs past the end of its source media.")
+                except ValueError:
+                    raise
+                except (TypeError, OverflowError):
+                    pass
+            pending.append((entry, new_start, new_end))
+            count += 1
+        if count == 0:
+            raise ValueError(f"No timeline entries use {Path(media).name}; cannot slip it.")
+        counts[str(media)] = count
+    for entry, new_start, new_end in pending:
+        clock = ":" in str(entry.get("in"))
+        entry.set("in", format_timecode(new_start, fps, clock))
+        entry.set("out", format_timecode(new_end, fps, clock))
+    return _save(tree, source, output, "_synced"), counts

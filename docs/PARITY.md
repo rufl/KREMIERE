@@ -1,4 +1,4 @@
-> Current v1.17 capability review: [WORKFLOW_GAPS.md](WORKFLOW_GAPS.md).
+> Current v1.18 capability review: [WORKFLOW_GAPS.md](WORKFLOW_GAPS.md).
 > The FilmCraft table below records historical targets, not measured runtime parity.
 > Native Speech Editor, Glaxnimate and OTIO cover substantial parts of older gaps.
 

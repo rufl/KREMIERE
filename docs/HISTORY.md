@@ -335,3 +335,14 @@ Kdenlive's test project + OTIO adapter; marked copy rendered by melt).
 `multicam.py` syncs clips by pure-Python FFT cross-correlation and reports
 offset CSV/JSON. Deferred items (RNNoise model, TTS, optical-flow, ducking,
 tracked reframe, AI upscale) remain assessed in WORKFLOW_GAPS.md. 119 tests.
+
+## v1.18.0 — 2026-12-11 — Gap plan round 2 (XML slips, color presets, melt queue, B-roll)
+
+Multicam delays can now be applied as source slips in a project copy
+(`project_markers.slip_clips`, bounds-checked). `color_presets.py` writes
+original lift/gamma/gain presets as Kdenlive's native `lift_gamma_gain`
+filter into a graded project copy (service/params verified from Kdenlive's
+effect XML; graded sample rendered by melt) with signalstats readback.
+`render_queue.py` adds a sequential background melt queue (new output + log
+per job); `broll.py` lists scene-cut/keyword B-roll suggestions for preview
+and range render, without automatic timeline placement. 130 tests.

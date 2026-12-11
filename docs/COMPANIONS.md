@@ -144,8 +144,10 @@ camera/audio files. Each file's first three minutes are decoded to 8 kHz mono
 audio and cross-correlated (pure-standard-library FFT over a 10 ms RMS
 envelope, then waveform refinement), reporting each clip's delay relative to
 the reference plus a correlation coefficient. **Save offsets** writes
-`<reference>_sync_offsets.csv/.json` beside the reference. Apply the delay by
-nudging each clip in Kdenlive; the tool does not move timeline clips itself.
+`<reference>_sync_offsets.csv/.json` beside the reference. **Apply slips to
+project copy** (v1.18.0) instead writes a `*_synced.kdenlive` with each
+clip's timeline entries slipped in source time by its delay (refusing slips
+before source start or past source end); verify sync in Kdenlive before use.
 
 ## Boundaries
 

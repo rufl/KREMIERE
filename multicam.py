@@ -3,8 +3,8 @@
 Each clip is decoded to 8 kHz mono WAV with ffmpeg, reduced to a 10 ms RMS
 envelope, and the reference/other envelopes are cross-correlated with a
 pure-Python FFT. A second, finer pass correlates decimated waveforms around
-the coarse lag. Results are offsets only: apply them in Kdenlive by nudging
-each clip (or use the written CSV/JSON as a record). Sync uses the first
+the coarse lag. Results are offsets (CSV/JSON), or apply them as source slips
+in a project copy via the GUI button. Sync uses the first
 ``seconds`` of each file, so clips should start at roughly the same moment.
 """
 from __future__ import annotations
@@ -341,3 +341,23 @@ def show_multicam_sync(parent, ffmpeg=None, media=None):
     save_button = ttk.Button(body, text="Save offsets (CSV + JSON)", command=do_save)
     save_button.pack(anchor="w", pady=2)
     buttons.append(save_button)
+    def do_apply():
+        rows = state["rows"]
+        if not rows:
+            messagebox.showerror("Multicam sync", "Run a sync first.", parent=window)
+            return
+        project = filedialog.askopenfilename(parent=window, filetypes=[("Kdenlive project", "*.kdenlive")])
+        if not project:
+            return
+        try:
+            from project_markers import slip_clips
+            slips = {row["file"]: row["delay_seconds"] for row in rows}
+            output, counts = slip_clips(project, slips)
+            detail = ", ".join(f"{Path(p).name}: {n} clip(s)" for p, n in counts.items())
+            status_var.set(f"Slipped in project copy {output.name} ({detail}). Open it in Kdenlive and verify sync before use.")
+        except (ValueError, OSError) as exc:
+            messagebox.showerror("Multicam sync", str(exc), parent=window)
+
+    apply_button = ttk.Button(body, text="Apply slips to project copy…", command=do_apply)
+    apply_button.pack(anchor="w", pady=2)
+    buttons.append(apply_button)

@@ -1,6 +1,6 @@
 # Roadmap and completion
 
-Updated 2026-12-11 for v1.17.0. Completion here describes delivered work, not a
+Updated 2026-12-11 for v1.18.0. Completion here describes delivered work, not a
 percentage of Premiere fidelity. Historical config-file counts are not a measure
 of working UI features.
 
@@ -30,12 +30,13 @@ flowchart TB
 | Editable Auto-Editor handoff | Implemented in v1.14.1 | Explicit command/output/log contract tested with test doubles; live export/load acceptance pending |
 | Built-in FFmpeg media tools (loudness, silence trim, scene chapters, denoise/dehum, static reframe, scene markers into project copy) | Implemented in v1.16.0, extended in v1.17.0 | Discovered Kdenlive-bundled/PATH ffmpeg only; generated-media tests pass, skipped without ffmpeg; real-footage acceptance pending |
 | Transcribe panel (user whisper.cpp + model) and multicam audio sync | Implemented in v1.17.0 | Stdlib FFT correlation; whisper binary/model user-supplied, live transcription acceptance pending |
+| Color presets into project copy, melt render queue, B-roll suggestions | Implemented in v1.18.0 | Native lift/gamma/gain filters (service verified against Kdenlive effect XML; graded sample rendered by melt); melt job integration on generated media; suggestions panel generates no timeline placement |
 | Remaining candidate CLIs (Piper TTS, RNNoise denoise, optical-flow, ducking/remix, tracked reframe, AI upscale) | Assessed, deferred | See WORKFLOW_GAPS.md candidates; each needs a user-provided binary/model path and real-media acceptance |
 | Dark skin: original KDE scheme, clip colors, monitor surround | Delivered in v1.15, live-verified | Windows live launch on Kdenlive 26.08.3, measured panel/header tokens; custom-painted timeline/monitor surfaces are outside config reach |
 | Screenshot-verified workspace geometry | Delivered in v1.15 | Layouts checked against recent Adobe workspace, Color Mode and Audio screenshots; Text workspace renamed Captions and Graphics |
 | Installed Kdenlive validation | Partially delivered (Windows) | Done: live launch, skin + plain workspace tabs, clean-exit settings persistence. Remaining first priority: populated-timeline clip-color capture, 1366x768/4K-DPI layouts, Linux live run, and companion dispatch (Video Edit Clip, SVG reload, .rawr background, rough-cut project loading) |
-| Durable job/output return | Partially delivered | Offset/report files exist (multicam CSV/JSON, rough-cut job.json); cancellation/completion tracking still planned |
-| Unified color controls | Native engineering needed | Validate native effect presets first; live dock needs parameter/keyframe API access |
+| Durable job/output return | Partially delivered | Offset/report files exist (multicam CSV/JSON, rough-cut job.json, melt render logs); cancellation/completion tracking still planned |
+| Unified color controls | Native engineering needed | Presets now write native filters into a project copy; a live dock still needs parameter/keyframe API access |
 | Sequence-wide transcript editing | Native engineering needed | Word/source/sequence timing, ripple edits, linked audio and undo; source-transcript editing already exists |
 | Reusable parameterized graphics | Planned | Original native title/graphics templates; no promise of .mogrt compatibility |
 | Panel context menus and wider shortcut coverage | Pending native evidence | Add only real actions verified against installed config; retain custom choices |

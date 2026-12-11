@@ -236,6 +236,18 @@ def show_hub(root, state_dir, media=None):
         from multicam import show_multicam_sync
         show_multicam_sync(root, None, selected.get() or None)
     ttk.Button(frame, text="Multicam audio sync", command=multicam_tools).pack(anchor="w", pady=2)
+    def color_presets():
+        from color_presets import show_color_presets
+        show_color_presets(root, None, selected.get() or None)
+    ttk.Button(frame, text="Color presets (lift/gamma/gain)", command=color_presets).pack(anchor="w", pady=2)
+    def render_queue():
+        from render_queue import show_render_queue
+        show_render_queue(root)
+    ttk.Button(frame, text="Render queue (melt, background)", command=render_queue).pack(anchor="w", pady=2)
+    def broll_tools():
+        from broll import show_broll
+        show_broll(root, None, selected.get() or None)
+    ttk.Button(frame, text="B-roll suggestions", command=broll_tools).pack(anchor="w", pady=2)
     controls={}
     ttk.Separator(frame).pack(fill="x", pady=14)
     ttk.Label(frame, text="Creative Look → .cube LUT", font=("TkDefaultFont", 14)).pack(anchor="w")
