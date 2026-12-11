@@ -1,0 +1,161 @@
+# History, versions, inspirations, and credits
+
+Canonical record of what KREMIERE is, how it evolved version by version,
+which public projects inspired which parts, and who to credit. Companion
+docs: `../README.md` (usage), `PARITY.md` (FilmCraft aims → KREMIERE
+status), `../NOTICE.md` (legal basis). If this file and the code disagree,
+the code wins — please open an issue.
+
+## What KREMIERE is
+
+A zero-dependency Python (stdlib only) **configuration patcher** that
+restructures Kdenlive's user-level config so its menus, keyboard shortcuts,
+workspace layouts, and theme follow Adobe Premiere Pro conventions:
+menu order, panel positions, and single-key tools an editor's hands
+already know. It writes only user config (KXMLGUI `menubar.xml`,
+`kdenliverc` `[Shortcuts]`, `shortcuts.xml`, layout JSON, `.kxmltheme`
+palettes) — no binaries, no resource edits, no Kdenlive code changes.
+Idempotent, atomic writes, timestamped backups before every change,
+one-command rollback/uninstall. Shipped as `patcher.py` plus a standalone
+Windows exe built with PyInstaller (`build_exe.bat`) for users without
+Python.
+
+KREMIERE is **not** a video editor and contains no engine: Kdenlive (via
+MLT) does all editing/rendering. KREMIERE is unaffiliated with Adobe,
+KDE, or FilmCraft — see `../NOTICE.md`.
+
+## Origin
+
+Work began 2026-12-10 as a scratch prototype (detect/backup/apply/
+verify/rollback over Kdenlive config folders). Because the primary
+checkout had permission problems, development happened in an `ovnfs`
+staging checkout and was published to
+[github.com/rufl/KREMIERE](https://github.com/rufl/KREMIERE) on
+2026-12-11 with the full commit history intact.
+
+## Version history
+
+Versions are the `PATCHER_VERSION` string in `patcher.py`. One round of
+work per minor version; dates are commit dates.
+
+| Version | Commit | Date | What landed |
+|---|---|---|---|
+| (pre-1.0) | `3c5dde6` | 2026-12-10 | Empty initial commit: "KREMIERE Premiere Pro Kdenlive Skin and Patcher" |
+| (pre-1.0) | `40a7370` | 2026-12-11 | First working prototype: syntax fixes, cross-platform config detection (`%LOCALAPPDATA%\kdenlive`, `kxmlgui5`), basic KXMLGUI + theme patching |
+| 1.1.0 | `13d803a` | 2026-12-11 | Real KXMLGUI merge (parse + insert + reorder, preserve foreign nodes), Premiere shortcut/layout/theme definitions, `--config-dir`/`--kxmlgui-dir` overrides, unittest suite, PyInstaller exe build |
+| 1.2.0 | `ff99f24` | 2026-12-11 | Malformed-config guards, fresh-install menubar authoring, orphan-backup handling in rollback, `backups` listing + prune, `uninstall` command |
+| 1.3.0 | `61e08cf` | 2026-12-11 | Atomic writes (temp file + replace), `shortcuts.xml` key creation, backup manifest gate, legacy layout detection/warnings |
+| 1.4.0 | `43572aa` | 2026-12-11 | FilmCraft-parity round 1: 5 Premiere workspaces (Assembly/Editing/Effects/Color/Audio) with panel geometry + Kdenlive dock mapping, tool keys Q/W ripple, E extend, Ctrl+K add-edit, `NOTICE.md` legal basis |
+| 1.5.0 | `a0f3974` | 2026-12-11 | FilmCraft keyboard/monitor parity: shortcut map grown to the 77-entry gated set (J/K/L, nudge/slip, `]`/`[` gain, trim keys), monitor display options, splitter ratios, 6th workspace (Text) |
+| 1.6.0 | `d9e2a51` | 2026-12-11 | Light theme variant (`premiere_light`), project panel view options (list/icon/freeform, hover scrub), `--json` machine-readable output for `detect`/`verify`/`backups`, `docs/PARITY.md` created |
+| 1.7.0 | `b3c2afc` | 2026-12-11 | `kremiere parity [--min N]` measurement command (FilmCraft G7 translated), effect-controls + transition options, monitor Button Editor flag, middle-mouse pan flag, project-view options per workspace |
+| 1.8.0 | `6ba4959` | 2026-12-11 | Timecode/time-unit display options (timecode/frames/audio samples, drop-frame auto) and export preview/mode options (reduced-res preview, frame stepping, range navigation, match-source) in every layout, from FilmCraft's roadmap items |
+| 1.9.0 | `6d2fd1b` | 2026-12-11 | Ecosystem round: third `premiere_black` palette, square timeline clip corners, workspace reset/lock options, Source/Program → Clip/Project Monitor mapping correction (per Kdenlive 26.08 manual), ecosystem survey in `PARITY.md` |
+| 1.10.0 | `4c6715d` | 2026-12-11 | **Real Kdenlive dock layouts**: generated `*_kddock.json` for all 6 workspaces in Kdenlive's actual Manage Layouts format (KDDockWidgets serialization v3, widget uniqueNames and schema per upstream KDE/kdenlive `data/layouts/editing.json`); scopes widgets (waveform/vectorscope/RGB parade/histogram) now placed in Color; `verify` +6 checks, `parity` workspaces scored over 12 files. Published to GitHub the same day |
+
+Earlier rounds (1.4–1.8) systematically mined FilmCraft's published
+docs — `ui-parity.md`, `keyboard.md`, `monitors.md`,
+`target-app-parity.md`, `gaps.md` (G1–G20), and `roadmap.md` — and
+translated every config-layer-translatable item; engine items
+(codecs, GPU compositor, interchange formats) were recorded as n/a in
+`PARITY.md` rather than faked. Round 9 surveyed other Premiere-like
+projects (below). Round 10 fixed the biggest structural gap: the
+documented layout JSONs alone don't move Kdenlive docks — the
+`*_kddock.json` files do (load in a live Kdenlive still to be verified
+by a user with an install; structurally diffed against upstream).
+
+## Inspirations and sources consulted
+
+Only public documentation and functional conventions were consulted;
+no code, assets, text, logos, or screenshots were copied from any
+project (see `../NOTICE.md`). Ideas taken, with provenance:
+
+- **Adobe Premiere Pro** (target conventions): menu order
+  (File/Edit/Clip/Sequence/Markers/Graphics/View/Window/Help),
+  workspace names and panel positions, keyboard conventions
+  (I/O in/out, `,`/`.` frame step, J/K/L shuttle, V/C/H/Z tools),
+  monitor/timeline display options, brightness-range theming.
+  Adobe, Premiere Pro, and related marks belong to Adobe Inc.;
+  KREMIERE uses the names nominatively only.
+- **FilmCraft** ([storytold/filmcraft](https://github.com/storytold/filmcraft),
+  and its forks filmcraft-desktop / artcraft-android): a clean-room
+  Premiere Pro reimplementation whose published parity docs (menus
+  ~92%, keyboard ~90%, UI/UX ~60% ready; gap list G1–G20; roadmap
+  M0–M16) supplied the *checklist of aims* KREMIERE translates to the
+  config layer — workspaces, keyboard preset, monitor options, exact
+  time formats, export preview navigation, measured-parity tooling.
+  Goals only; no FilmCraft code or text in this repo.
+- **Wabcut** ([sorsama/wabcut](https://github.com/sorsama/wabcut)):
+  Qt6 NLE built on Premiere shortcuts; its `docs/premiere-parity.md`
+  (109 feature areas) independently confirms the same menu order and
+  workspace keys KREMIERE uses. Adopted from it: the *square timeline
+  clip corners* appearance option and workspace Reset/Save/Lock
+  concepts (→ `workspace_options`). Its engine features (auditions,
+  track groups, background render) are n/a at the config layer.
+- **CakeDev4k/premiere-pro-theme**: a Windhawk mod that recolors
+  Premiere itself with a choice of very dark palettes. The
+  multiple-dark-palettes idea → KREMIERE's third `premiere_black`
+  overlay. (KREMIERE writes Kdenlive config; it does not modify any
+  Adobe binary.)
+- **Community Kdenlive shortcut presets** (e.g. zahntron's
+  DaVinci-Resolve-for-Kdenlive,
+  [github.com/zahntron/Davinci-Resolve-Shortcuts-for-Kdenlive](https://github.com/zahntron/Davinci-Resolve-Shortcuts-for-Kdenlive)):
+  precedent for the gated-remap rule KREMIERE follows — only remap
+  actions that already exist in the user's config, never invent ids.
+- **KDE Kdenlive upstream** ([github.com/KDE/kdenlive](https://github.com/KDE/kdenlive)
+  and the 26.08 manual's "Customizing the Interface" chapter): the
+  ground truth for config formats — `kdenliverc` `[Shortcuts]`,
+  KXMLGUI menubar structure, Manage Layouts export format
+  (`layoutcollection.cpp`), KDDockWidgets serialization v3, and the
+  24 dock widget uniqueNames used in `*_kddock.json`. Format facts
+  and functional names only; Kdenlive itself is GPL-licensed and is
+  a runtime dependency of users, not part of this repo.
+- **Surveyed and rejected**: Olive (olive-editor) — different UI
+  direction, nothing transferable to a config patcher; Velo / Kadro —
+  modern non-Premiere UX, nothing transferable; FilmCraft forks —
+  same upstream docs already mined, no new surface.
+
+## Credits
+
+- **KREMIERE** — written by the repository owner
+  ([rufl](https://github.com/rufl)) with AI-assisted development,
+  2026-12-10/11. All code, layout data, and theme values in this repo
+  are original work under the repo's license terms.
+- **Kdenlive / KDE Project / MLT / Qt / KDDockWidgets** — the editor,
+  engine, GUI toolkit, and docking library KREMIERE configures.
+  Kdenlive is free software (GPL); thank you to its contributors.
+- **Adobe Inc.** — Premiere Pro's functional conventions (menu names,
+  panel layout ideas, key bindings) are the interoperability target.
+  Trademarks belong to Adobe; no affiliation or endorsement implied.
+- **FilmCraft / ArtCraft** (storytold et al.) — published clean-room
+  parity documentation that supplied the aims checklist translated
+  here. No code or text copied.
+- **Wabcut** (sorsama) — independent Premiere-parity effort whose
+  public parity doc corroborated menu/workspace conventions and
+  contributed the square-corners and workspace-lock ideas above.
+- **CakeDev4k** — premiere-pro-theme palettes idea (third dark theme).
+- **zahntron** — DaVinci-Resolve-for-Kdenlive shortcut preset;
+  precedent for gated remapping of existing actions.
+- **Python Software Foundation** — Python standard library only; no
+  third-party runtime dependencies.
+- **PyInstaller** — build-time only, used by `build_exe.bat` to
+  produce the standalone Windows exe; not bundled source.
+
+## Current state (v1.10.0)
+
+- `patcher.py` (~970 lines, stdlib only): commands `detect`, `backup`,
+  `apply`, `verify`, `rollback`/`uninstall`, `backups`, `parity`;
+  all with `--json` where scripting-relevant, `--dry-run`,
+  `--force`, `--config-dir`, `--kxmlgui-dir`
+- 77 gated Premiere shortcut remaps, 9 Premiere-order menus merged
+  into KXMLGUI (existing `ContextMenu` nodes preserved)
+- 6 documented workspaces + 6 real `*_kddock.json` dock layouts
+  (Assembly/Editing/Effects/Color/Audio/Text)
+- 3 theme overlays: `premiere_dark`, `premiere_light`, `premiere_black`
+- 20 unittests (`tests/test_patcher.py`); full apply→verify→rollback
+  cycle covered on temp configs
+- Known unverified item: loading `*_kddock.json` in a live Kdenlive
+  install (structurally validated against upstream, not yet run
+  in-app); documented hard limits (no Lumetri/Essential-Graphics/
+  text-based editing equivalents) are recorded per-layout in
+  `unmapped_panels` and in `PARITY.md`

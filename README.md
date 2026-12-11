@@ -90,6 +90,12 @@ This project is not affiliated with Adobe, KDE, or FilmCraft — see
 `NOTICE.md`. Only functional conventions (names, positions, keys) are
 mirrored; no logos, artwork, fonts, or copied assets/text.
 
+Full version-by-version history, inspirations, and credits:
+[`docs/HISTORY.md`](docs/HISTORY.md); FilmCraft-aim mapping:
+[`docs/PARITY.md`](docs/PARITY.md).
+
 ## License
 
-MIT — see `LICENSE` if present in repo root.
+MIT — see [`LICENSE`](LICENSE). (Third-party trademarks and projects
+referenced for interoperability belong to their owners — see
+`NOTICE.md`.)
