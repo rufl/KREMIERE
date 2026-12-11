@@ -427,7 +427,13 @@ def main(argv=None):
             from theme import apply_theme
             from workflows import show_hub
             apply_theme(root); show_hub(root, LauncherService().state_dir, args.media)
-            result={"patcher_version":patcher.PATCHER_VERSION, "workflow_hub_initialized":True}
+            from workflow_recipes import RECIPES, write_lower_third
+            import tempfile
+            with tempfile.TemporaryDirectory(prefix="kremiere-svg-check-") as temp:
+                svg=write_lower_third(Path(temp)/"title.svg", "Test & title", "Editable SVG")
+                exported=svg.is_file()
+            result={"patcher_version":patcher.PATCHER_VERSION, "workflow_hub_initialized":True,
+                    "workflow_recipes":len(RECIPES), "svg_title_exported":exported}
         else:
             app=LauncherApp(root, auto_start=False)
             result={"patcher_version":patcher.PATCHER_VERSION, "gui_initialized":True,

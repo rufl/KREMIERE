@@ -1,0 +1,119 @@
+# Bridging the remaining editing gaps
+
+Reviewed 2026-12-11. Kremiere v1.14.1 source refinements. Companion applications
+remain optional and separately installed. This is a practical capability map,
+not a claim of Premiere compatibility or a measured fidelity percentage.
+
+## What the main UI can actually call
+
+Kdenlive's native image/audio **Edit Clip** commands can open Inkscape/Audacity;
+its animation editor path connects Glaxnimate. Native video **Edit Clip** can call
+the packaged Kremiere launcher with a source filename and open the Workflow Hub.
+Existing custom editor choices are preserved by default. These settings are
+included in patch backups and restored by unpatch. See [setup](COMPANIONS.md).
+
+The filename interface does not expose the current playhead, a selected timeline
+range, unsaved edits, effect parameters, track routing or render jobs. We cannot
+turn an independent application into a dock with synchronized state just by
+adding a command. The source-mode Python launcher still lacks this single-binary
+native bridge, and Flatpak external-app dispatch is not certified.
+
+## Capability and interchange map
+
+| Need | Use first | Optional focused tool / interchange | Remaining gap |
+|---|---|---|---|
+| Basic color, curves, selective corrections | Native Effect Stack and scopes in Color workspace | LUTCalc generates camera/gamut .cube files; native Apply LUT consumes them | No single Lumetri-style panel, automatic camera detection or validated HDR monitoring |
+| Repeatable creative look | Bundled exposure/contrast/saturation/tint LUT builder | 17-point .cube output | Display-referred, clipped transform; no masks, tracking or keyframes in a LUT |
+| Lower thirds and title styling | Native titles; new original SVG lower-third generator | Inkscape image Edit Clip, SVG or transparent PNG | Font rendering varies; no .mogrt parameters or responsive-design engine |
+| Animated vector graphics / callouts | Native Create animation and timeline Edit Clip | Glaxnimate .rawr; native integration supplies timeline background preview | Not Dynamic Link or a full Essential Graphics replacement |
+| Interview / transcript assembly | Native Speech Editor in Text workspace | Configured Whisper/Vosk; use native source-transcript controls | Existing assembled sequences are not automatically ripple-edited from text |
+| Automatic first-pass cuts | New Hub action: Auto-Editor CLI | --export kdenlive to a separate project, with log and job parameters | Loudness-based, not semantic editing; actual installed CLI/Kdenlive acceptance pending |
+| Captions and correction | Native subtitle tracks and speech recognition | Subtitle Edit, SRT/ASS/VTT | Caption text is not an edit-decision list |
+| Audio restoration | Native audio effects and mixer | Audacity, a separate WAV output | No shared track automation or automatic source/timeline replacement |
+| Stabilization | Native stabilization where suitable | Gyroflow, new video render with compatible motion data/profile | Metadata dependent; inspect crop, timing and sync |
+| Advanced compositing | Native effects/compositions | Natron Read nodes, .ntp projects, new render or image sequence | Heavier optional app; no shared live effect graph |
+| Smooth playback / difficult media | Native proxies, preview rendering and edit-friendly transcodes | External FFmpeg only for a specific unsupported conversion | Do not add a second media pipeline merely to duplicate native functions |
+| Editorial interchange | Native OpenTimelineIO import/export | .otio timeline exchange | Effect/graphics/render fidelity requires testing; no general .prproj/AAF translator |
+| Source / Program operation | Native Clip / Project Monitor | No extra player needed | Focus, trim and transport behavior require native Kdenlive improvements |
+
+Native color options are documented in the [color-effects index](https://docs.kdenlive.org/en/effects_and_filters/video_effects/color_image_correction.html).
+Choose effects available in your installed build; a tutorial name is not a guarantee
+that every distribution ships the same MLT/frei0r filters.
+[LUTCalc](https://github.com/cameramanben/LUTCalc) provides log/gamut LUT generation
+and preview tools. Its source carries GPLv2; it is linked, not bundled. Follow
+upstream instructions for local/browser operation. The Hub does not upload media
+or preselect a camera transform. Match input encoding, output space and range,
+then check charts/scopes before production use.
+
+The [Glaxnimate integration guide](https://docs.kdenlive.org/en/titles_and_graphics/graphics_and_animations/glaxnimate.html)
+explains native background preview and animation duration handling. This is the
+strongest existing live graphics round trip; preserve it rather than replacing
+it with a generic process launch.
+
+Kdenlive's [Speech Editor guide](https://docs.kdenlive.org/en/effects_and_filters/speech_to_text.html)
+documents source selection, transcript-driven sequence/playlist creation and
+Vosk non-speech removal. This corrects the older blanket ?no text-based editing?
+roadmap entry. Recognition engines/models need user setup.
+
+Native [OTIO import/export](https://docs.kdenlive.org/en/user_interface/menu/file_menu.html)
+provides a more useful editorial interchange route than promising arbitrary XML
+compatibility. Verify a small multitrack example with markers first. Effects,
+fonts, transitions and render settings need separate inspection.
+
+## Changes implemented in v1.14.1
+
+- Eight task recipes in the Hub: color, graphics, transcript, rough cut, audio,
+  stabilization/compositing, playback/interchange and monitor operation. Each
+  identifies the handoff steps and the capability that remains outside it.
+- Original editable lower-third SVG export: name, detail and accent color,
+  transparent 1920 x 1080 canvas, escaped text, no embedded/proprietary assets.
+  Import above footage and use native Transform/keyframes for simple motion.
+  Inkscape remains the typography/layout editor; the generator is a starting asset.
+- Optional Auto-Editor CLI discovery and a **Create rough cut** action. It requests
+  a new `.kdenlive` project from the whole source using explicit loudness/margin
+  values. A unique output folder stores `job.json`, `auto-editor.log` and the new
+  project. An explicit process exit and XML-root check distinguish export success
+  from failure; they do not prove the project loads correctly in Kdenlive.
+- No installed program/model is downloaded or updated. Existing project files are
+  not selected as rough-cut destinations. The native source filename is passed as
+  a separate argument, never shell text.
+
+[Auto-Editor](https://github.com/WyattBlue/auto-editor) currently documents
+`--export kdenlive`; older builds may not support it. Its repository is under the
+Unlicense, while upstream notes separate licensing for some distributed binaries
+and proprietary app assets. Choose the open-source CLI build; Kremiere bundles
+none of its code or binaries. This is loudness-based first-pass editing, not
+word-level sequence editing. Open the exported project separately and inspect
+media paths, frame rate, cut points, audio sync and all tracks.
+
+When the rough-cut window closes, its external process continues. If the Hub
+closes before completion, `job.json` may still say `running`; inspect the log and
+output manually. Reopening or reapplying a patch does not cancel external jobs.
+
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp) is a credible small-runtime
+candidate for a later offline caption runner. It still needs a compatible model
+and audio preparation. SRT output alone cannot replace the Speech Editor's native
+range insertion. Adding another model manager now would duplicate setup without
+solving sequence-wide text editing, so no runner is claimed here.
+
+## Work that would make the next real difference
+
+1. **Installed-app acceptance:** exercise video Edit Clip, SVG rendering/reload,
+   .rawr background preview, and Auto-Editor output on native Windows and Linux
+   Kdenlive. Current tests validate the launcher/UI/contracts with test doubles.
+2. **Durable job tracking and return:** model source, selected range, frame rate,
+   audio channels, expected outputs and cancellation. Show finished outputs for
+   explicit import; do not silently relink every use of a shared source.
+3. **Native color workflow:** validate a reusable grouped effect stack against
+   installed filter IDs and build-specific parameter schemas. A unified dock needs
+   a Kdenlive extension/fork with native parameter/keyframe access.
+4. **Transcript timeline bridge:** represent word timestamps as source time,
+   sequence time, edit decisions and ripple operations; test linked audio, gaps,
+   nested sequences and undo. Filename/SRT handoffs alone do not provide this.
+5. **Template parameters:** native title-template support or a documented graphics
+   manifest can expose text/color/duration. Implement it with original templates;
+   avoid claiming .mogrt/After Effects expression compatibility.
+
+These are engineering requirements, not closed ?n/a? items. The config patcher
+can organize and launch tools now; synchronized live panels and timeline mutation
+need a supported native API or narrowly scoped Kdenlive code changes.

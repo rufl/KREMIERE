@@ -234,3 +234,22 @@ frozen GUI/Hub/CLI checks. First public packaged release includes the previously
 local v1.11–v1.13 work. PhotoGIMP/Diolinux, Blender and Bforartists receive idea
 credits; no code/assets were copied. See CREATIVE_PACK_REVIEW.md, COMPANIONS.md
 and RELEASE-v1.14.0.md for implementation, distribution and remaining limits.
+
+
+## v1.14.1 ? 2026-12-11 ? Practical gap mitigation
+
+Added eight task recipes, an original editable SVG lower-third generator and
+an optional Auto-Editor CLI rough-cut export with isolated output, recorded
+parameters and logs. Existing native companion settings remain backed up and
+reversible; no engine commands or live timeline integration are invented.
+
+Reviewed LUTCalc (Ben Turley, GPLv2 source), Auto-Editor (WyattBlue/contributors,
+Unlicense repository; distributed binary/app licensing varies) and whisper.cpp
+(ggml-org/contributors, optional future runner). These are linked or separately
+launched tools; no code/assets are copied. Source filenames and explicit CLI
+arguments are the handoff contract. Full native app acceptance remains pending.
+
+Replaced the obsolete roadmap that marked all text-based editing as unavailable.
+Native Speech Editor already provides source-transcript assembly, and native OTIO
+provides editorial interchange. Earlier v1.10 snapshot wording about ?no equivalents?
+is historical, superseded by WORKFLOW_GAPS.md and the current roadmap.

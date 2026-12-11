@@ -1,6 +1,6 @@
 ﻿# Companion workflows and remaining gaps
 
-v1.14 uses supported Kdenlive extension points, not fictional KXMLGUI commands.
+v1.14+ uses supported Kdenlive extension points, not fictional KXMLGUI commands.
 The launcher writes `[env] defaultimageapp`, `defaultaudioapp`, `defaultvideoapp`
 and `glaxnimatePath` only for available tools. This matches the
 [Default Apps manual](https://docs.kdenlive.org/en/getting_started/configure_kdenlive/configuration_environment.html)
@@ -22,6 +22,17 @@ Kdenlive supplies a source-media filename, which opens the Workflow Hub instead
 of the setup window. From the launcher, **Workflow Hub** opens the same tools
 without a media file. Source-mode Python has no single executable entry point for
 this native bridge, so the video connection is enabled only in packaged builds.
+
+## Task recipes and original titles (v1.14.1)
+
+The Hub has eight task recipes with specific handoff steps and limits. Under
+**Titles / motion graphics**, choose **Create lower third** to export an original
+transparent SVG with editable name/detail text and accent color. The saved SVG
+becomes the selected Hub file. Open Inkscape to refine it, import it above footage
+in Kdenlive, and use native Transform/keyframes for simple motion. System fonts
+can render differently; this is a starting asset rather than an Adobe template.
+
+For the full reviewed capability map, see [WORKFLOW_GAPS.md](WORKFLOW_GAPS.md).
 
 ## Graphics and motion
 
@@ -77,8 +88,22 @@ deletion across an already assembled sequence.
 installed companion for correcting/timing SRT/ASS/VTT files. The Hub opens supported
 subtitle files; import corrected subtitles into Kdenlive. Its platform/package
 requirements are those of Subtitle Edit, not requirements imposed on all Kremiere
-users. Auto-Editor and whisper.cpp were considered as optional rough-cut and
-transcription tools; no automatic timeline conversion or model runner is claimed.
+users. A whisper.cpp runner remains a candidate; no model runner is claimed.
+
+## Editable automatic rough cuts (v1.14.1)
+
+Configure the separately installed **Auto-Editor CLI**. Choose a video/audio source
+in the Hub, click **Create rough cut**, inspect the loudness threshold and speech
+margin, then choose a destination folder. A unique job folder holds a new
+`rough-cut.kdenlive`, `auto-editor.log` and `job.json`. The CLI is called with
+`--export kdenlive`, separate arguments and `--no-open`. No existing project is
+overwritten. Open the exported project separately and check the cuts, media paths,
+frame rate and sync. This processes the whole source by loudness, not by meaning
+or by the current timeline range. Older CLI builds can fail; inspect the log.
+
+Closing the job window lets the external process continue. If the Hub exits too,
+the recorded status may remain `running`; inspect the log/output manually. Export
+success means a zero exit and an MLT XML root, not verified live Kdenlive loading.
 
 ## Boundaries
 
@@ -93,7 +118,8 @@ transcription tools; no automatic timeline conversion or model runner is claimed
   tests on installed software.
 
 No companion code or binaries are redistributed. Glaxnimate, Inkscape, Audacity,
-Gyroflow, Natron and Subtitle Edit retain their own licenses. Follow each upstream
+Gyroflow, Natron, Subtitle Edit and Auto-Editor retain their own licenses.
+LUTCalc is a linked color-tool reference; its code is not redistributed. Follow each upstream
 project's license when obtaining or redistributing it independently.
 
 Frozen launches restore host library search paths before starting Kdenlive or a

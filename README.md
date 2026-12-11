@@ -7,7 +7,7 @@ no Adobe branding or proprietary application resources are included.
 
 **[Download Windows and Linux releases](https://github.com/rufl/KREMIERE/releases)** ·
 [Launcher guide](docs/LAUNCHER.md) · [Companion workflows](docs/COMPANIONS.md) ·
-[History and credits](docs/HISTORY.md)
+[Remaining gaps and mitigations](docs/WORKFLOW_GAPS.md) ? [History and credits](docs/HISTORY.md)
 
 ## Start editing
 
@@ -54,6 +54,8 @@ provided in this release.
 - **Companion workflows:** optional Glaxnimate, Inkscape and Audacity connections
   use Kdenlive's native commands. Video **Edit Clip** can open the bundled
   Workflow Hub, with optional Gyroflow, Natron and Subtitle Edit launch buttons.
+  The Hub includes task recipes, an editable SVG lower-third generator and an
+  optional Auto-Editor CLI action that exports a separate editable rough-cut project.
   Existing external-editor choices are preserved unless replacement is selected.
 - **Small creative LUT builder:** export an original `.cube` look from exposure,
   contrast, saturation and warm-tint controls; apply it with native Apply LUT.
@@ -75,11 +77,15 @@ back when a tool has no native round-trip format.
 |---|---|---|
 | Workspace positions | Generated KDDockWidgets layouts and startup setting | Native minimum sizes/DPI can change the result; real installed-app validation remains open |
 | Color | Native effects/scopes, Apply LUT, bundled LUT builder, optional Natron | No Lumetri panel replica or automatic HDR/log pipeline |
-| Titles/motion | Native titles, SVG editing with Inkscape, Glaxnimate `.rawr` integration | No `.mogrt`, Essential Graphics or Dynamic Link compatibility |
+| Titles/motion | Native titles, editable SVG generator/Inkscape, Glaxnimate `.rawr` integration | No `.mogrt`, Essential Graphics or Dynamic Link compatibility |
 | Text editing | Native Speech Editor inserts selected source-transcript ranges | Models must be configured; not sequence-wide text deletion |
+| Rough cuts | Optional Auto-Editor CLI exports a new `.kdenlive` project | Whole-source loudness cuts; installed CLI/project acceptance still pending |
 | Source / Program | Kdenlive Clip / Project Monitor | Independent native widgets and behavior |
 | Menu/theme overlays | Original configuration/reference files | File presence does not prove runtime menu/theme activation |
 | Release validation | Unit/GUI tests and native frozen smoke checks on both OSes | Not a side-by-side Premiere test or a certification of native Kdenlive integration |
+
+See the [capability map and prioritized integration work](docs/WORKFLOW_GAPS.md) for
+color, graphics, transcript editing, audio, stabilization and interchange.
 
 ## Roadmap
 

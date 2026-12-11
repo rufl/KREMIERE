@@ -62,3 +62,15 @@ Glaxnimate, Inkscape, Audacity, Gyroflow, Natron or Subtitle Edit through docume
 native integration or explicit user launch. Those projects retain their own
 licenses; no companion executable/code is redistributed. Creative LUT generation,
 workflow UI and desktop-entry code are original MIT-licensed Kremiere code.
+
+
+## v1.14.1 companion research and original graphics
+
+LUTCalc by Ben Turley (cameramanben) is a linked GPLv2 color-tool reference.
+Auto-Editor by WyattBlue and contributors is an optional separately installed CLI;
+its repository is Unlicensed/public domain, while distributed app/binary licensing
+must be checked upstream. whisper.cpp (ggml-org and contributors) is recorded as a
+future offline-transcription candidate, not bundled or installed. No code, models,
+project artwork or binaries from these projects are included. The lower-third SVG
+generator and workflow/job code are original MIT-licensed Kremiere code and use
+system sans-serif fonts without embedding proprietary font resources.

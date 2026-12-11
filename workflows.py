@@ -17,6 +17,7 @@ TOOLS = {
     "audacity": {"name":"Audacity", "role":"Audio cleanup / mixing", "url":"https://www.audacityteam.org/", "commands":["audacity"], "windows":["Audacity/Audacity.exe"], "setting":"defaultaudioapp", "suffixes":[".wav", ".flac", ".mp3", ".ogg", ".aiff"]},
     "gyroflow": {"name":"Gyroflow", "role":"Gyro-based video stabilization", "url":"https://gyroflow.xyz/", "commands":["gyroflow", "Gyroflow"], "windows":["Gyroflow/gyroflow.exe"], "suffixes":[".mp4", ".mov", ".mkv", ".gyroflow"]},
     "subtitleedit": {"name":"Subtitle Edit", "role":"Subtitle timing / correction", "url":"https://github.com/SubtitleEdit/subtitleedit", "commands":["subtitleedit", "SubtitleEdit"], "windows":["Subtitle Edit/SubtitleEdit.exe"], "suffixes":[".srt", ".ass", ".vtt"]},
+    "autoeditor": {"name":"Auto-Editor CLI", "role":"Loudness-based editable rough cut", "url":"https://github.com/WyattBlue/auto-editor", "commands":["auto-editor"], "windows":["auto-editor/auto-editor.exe"], "suffixes":[]},
     "natron": {"name":"Natron", "role":"Optional node compositing / color", "url":"https://natrongithub.github.io/", "commands":["Natron", "natron"], "windows":["INRIA/Natron-2.5.0/bin/Natron.exe", "Natron/bin/Natron.exe"], "suffixes":[".ntp"]},
 }
 SPEECH_URL="https://docs.kdenlive.org/en/effects_and_filters/speech_to_text.html"
@@ -96,6 +97,8 @@ def configure_native(rc, config, hub_executable=None, previous_bindings=None):
 
 
 def tool_command(tool, executable, media=None):
+    if tool == "autoeditor":
+        raise ValueError("Use Create rough cut to choose output and review parameters.")
     if tool not in TOOLS or not Path(executable).is_file():
         raise ValueError("Select an installed companion executable first.")
     command=[str(Path(executable).resolve())]
@@ -138,7 +141,7 @@ def show_tool_setup(parent, state_dir):
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox
     window=tk.Toplevel(parent); window.title("Companion workflows")
-    window.geometry("920x590")
+    window.geometry("920x630")
     config=load_settings(state_dir); found=discover_tools(config); paths={}
     body=ttk.Frame(window, padding=18); body.pack(fill="both", expand=True)
     ttk.Label(body, text="Connect optional tools through Kdenlive’s native Edit Clip and animation commands.", wraplength=860).pack(anchor="w", pady=(0, 10))
@@ -193,6 +196,8 @@ def show_hub(root, state_dir, media=None):
             selected.set(value)
     ttk.Button(row, text="Choose media", command=choose).pack(side="left", padx=6)
     ttk.Label(frame, text="A round trip uses source media, not the current timeline selection or its effects. Save a new render and import it back into Kdenlive. Animation editing uses the native .rawr integration.", wraplength=830).pack(anchor="w", pady=(0, 12))
+    from workflow_recipes import show_recipe_panel
+    show_recipe_panel(frame, root, selected.set)
     tools_frame=ttk.Frame(frame); tools_frame.pack(fill="x")
     def refresh():
         for widget in tools_frame.winfo_children():
@@ -205,11 +210,15 @@ def show_hub(root, state_dir, media=None):
             if found[key]:
                 def launch(tool=key, exe=found[key]):
                     try:
-                        from processes import spawn_external
-                        spawn_external(tool_command(tool, exe, selected.get() or None), close_fds=True)
+                        if tool == "autoeditor":
+                            from roughcut import show_roughcut
+                            show_roughcut(root, exe, selected.get() or None)
+                        else:
+                            from processes import spawn_external
+                            spawn_external(tool_command(tool, exe, selected.get() or None), close_fds=True)
                     except (OSError, ValueError) as exc:
                         messagebox.showerror("Companion", str(exc), parent=root)
-                ttk.Button(row, text="Open tool", command=launch).pack(side="right")
+                ttk.Button(row, text="Create rough cut" if key == "autoeditor" else "Open tool", command=launch).pack(side="right")
             else:
                 ttk.Button(row, text="Not installed — website", command=lambda url=info["url"]:webbrowser.open(url)).pack(side="right")
     refresh()

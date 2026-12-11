@@ -1,3 +1,7 @@
+> Current v1.14.1 capability review: [WORKFLOW_GAPS.md](WORKFLOW_GAPS.md).
+> The FilmCraft table below records historical targets, not measured runtime parity.
+> Native Speech Editor, Glaxnimate and OTIO cover substantial parts of older gaps.
+
 > v1.11 review (2026-12-11): counts below are historical config milestones,
 > not measured Premiere fidelity. Display specs and theme overlays are not
 > proof of runtime behavior. See [refinements](REFINEMENTS.md) for current evidence.
