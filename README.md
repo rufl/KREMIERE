@@ -105,7 +105,7 @@ back when a tool has no native round-trip format.
 | Titles/motion | Native titles, editable SVG generator/Inkscape, Glaxnimate `.rawr` integration | No `.mogrt`, Essential Graphics or Dynamic Link compatibility |
 | Text editing | Native Speech Editor inserts selected source-transcript ranges; Hub transcribe panel (user whisper.cpp binary/model) exports SRT, previews transcript ranges and writes clip markers | Models must be configured/supplied; not sequence-wide text deletion |
 | Rough cuts | Optional Auto-Editor CLI exports a new `.kdenlive` project; built-in silence-trim render needs no extra install | Whole-source loudness/silence cuts; installed CLI/project acceptance still pending |
-| Audio tools | Loudness measure/normalize (LUFS presets), afftdn denoise with 50/60 Hz hum notches via Hub FFmpeg tools | Rendered WAV copies, no timeline-track automation; RNNoise model path deferred |
+| Audio tools | Loudness measure/normalize (LUFS presets), afftdn denoise with 50/60 Hz hum notches, and dialogue-triggered ducking of a separate music stem | Rendered WAV copies, no timeline-track automation; RNNoise model path deferred |
 | Markers and sync | Scene cuts as timeline guides in a project copy; multicam delays applied as source slips in a project copy (CSV/JSON reports retained) | Copy-project only; verify sync in Kdenlive before use |
 | Source / Program | Kdenlive Clip / Project Monitor | Independent native widgets and behavior |
 | Menu/theme overlays | Original configuration/reference files; KDE color scheme verified live in Kdenlive 26.08.3 | Custom-painted surfaces (timeline ruler/playhead, monitor overlays) are not recolorable via config |
