@@ -61,6 +61,31 @@ python -m unittest discover -s tests -v
 Covers the apply → verify → re-apply (idempotent) → rollback cycle on a
 throwaway config, including preservation of custom menus/shortcut keys.
 
+## Parity goals, translated from FilmCraft's clean-room aims
+
+FilmCraft pursues functional parity with Premiere Pro: same panels,
+workspaces, tools and shortcuts, rebuilt clean-room. KREMIERE applies the
+same targets at Kdenlive's config layer (no engine/codec work — Kdenlive
+already provides those):
+
+| Aim | KREMIERE translation | Status |
+|---|---|---|
+| Menus | Premiere menu order merged into KXMLGUI | done |
+| Keyboard | Premiere keys remapped where actions exist | done |
+| Tools | V/C/H/Z, Q/W ripple, E extend, Ctrl+K add-edit | done (gated) |
+| Workspaces | Assembly/Editing/Effects/Color/Audio geometry | done |
+| Theme | dark functional palette overlay | done |
+| Atomic saves / recovery | atomic writes + timestamped backups | done |
+
+Hard limits (recorded per-layout in `unmapped_panels`): Kdenlive has one
+Monitor widget (no Source/Program split), no Lumetri-equivalent color
+panel or scopes dock, no Essential Graphics equivalent. Layouts document
+the target geometry regardless, so the mapping is explicit, not implied.
+
+This project is not affiliated with Adobe, KDE, or FilmCraft — see
+`NOTICE.md`. Only functional conventions (names, positions, keys) are
+mirrored; no logos, artwork, fonts, or copied assets/text.
+
 ## License
 
 MIT — see `LICENSE` if present in repo root.

@@ -139,5 +139,31 @@ class CycleTest(unittest.TestCase):
             patcher.detect(str(self.cfg), str(self.gui))
         self.assertIn("legacy residue", buf.getvalue())
 
+    def test_five_named_workspaces_with_geometry_and_mapping(self):
+        self.assertEqual(self.run_apply(), 0)
+        ids = ["premiere_assembly", "premiere_editing", "premiere_effects",
+               "premiere_color", "premiere_audio"]
+        for wid in ids:
+            p = self.cfg / "layouts" / f"{wid}.json"
+            self.assertTrue(p.is_file(), wid)
+            data = json.loads(p.read_text(encoding="utf-8"))
+            self.assertEqual(data["id"], wid)
+            self.assertIn("kdenlive_mapping", data)
+            self.assertIn("unmapped_panels", data)
+        editing = json.loads((self.cfg / "layouts" / "premiere_editing.json").read_text(encoding="utf-8"))
+        self.assertEqual(editing["panels"]["top_center"], ["source_monitor"])
+        self.assertEqual(editing["panels"]["top_right"], ["program_monitor"])
+        self.assertEqual(editing["panels"]["bottom"], ["timeline"])
+        self.assertIn("lumetri_color", editing["unmapped_panels"])
+        self.assertFalse((self.cfg / "layouts" / "premiere_color_audio.json").exists())
+
+    def test_new_premiere_tool_keys_in_reference(self):
+        self.assertEqual(self.run_apply(), 0)
+        ref = json.loads((self.cfg / "premiere_shortcuts.json").read_text(encoding="utf-8"))
+        self.assertEqual(ref["add_edit"], "Ctrl+K")
+        self.assertEqual(ref["lift"], ";")
+        self.assertEqual(ref["ripple_trim_head_to_playhead"], "Q")
+        self.assertEqual(ref["extend_edit_to_playhead"], "E")
+
 if __name__ == "__main__":
     unittest.main()

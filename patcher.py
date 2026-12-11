@@ -17,7 +17,7 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-PATCHER_VERSION = "1.3.0"
+PATCHER_VERSION = "1.4.0"
 MARKER_ATTR = "kremiere_premiere"
 
 # Premiere Pro defaults -> Kdenlive action ids that already exist in a user's
@@ -46,6 +46,13 @@ PREMIERE_SHORTCUTS = {
     "set_out_point": "O",
     "insert_clip": ",",
     "overwrite_clip": ".",
+    # Lift / extract / add-edit / ripple-to-playhead (Premiere: ; ' Ctrl+K Q W E)
+    "lift": ";",
+    "extract": "'",
+    "add_edit": "Ctrl+K",
+    "ripple_trim_head_to_playhead": "Q",
+    "ripple_trim_tail_to_playhead": "W",
+    "extend_edit_to_playhead": "E",
     # Tools: Premiere single keys. Kdenlive action names vary by version;
     # applied only where the action id already exists in the user's config.
     "tool_selection": "V",
@@ -315,9 +322,26 @@ def patch_shortcuts_xml(cfg):
 
 # ---------- Layouts + theme ----------
 
-def premiere_layout(wid, name, panels):
+BASE_MAPPING = {
+    "project_bin": "Project Bin",
+    "effect_controls": "Effect Stack",
+    "source_monitor": "Monitor widget, source tab (Kdenlive: single Monitor, no dual split)",
+    "program_monitor": "Monitor widget, timeline/program tab",
+    "timeline": "Timeline",
+    "effects": "Effects",
+    "transitions": "Transitions",
+    "history": "History",
+    "audio_mixer": "Audio Mixer",
+    "markers": "Timeline guides/markers (partial)",
+}
+
+
+def premiere_layout(wid, name, panels, unmapped=(), reference=""):
+    """One Premiere-named workspace: panel geometry + Kdenlive dock mapping."""
     return {"id": wid, "name": name, "kremiere_version": PATCHER_VERSION,
-            "panels": panels,
+            "reference_geometry": reference, "panels": panels,
+            "kdenlive_mapping": dict(BASE_MAPPING),
+            "unmapped_panels": list(unmapped),
             "timeline_options": {"show_audio_waveforms": True,
                                  "show_video_thumbnails": True, "snap_to_playhead": True,
                                  "linked_selection": True},
@@ -326,20 +350,41 @@ def premiere_layout(wid, name, panels):
 
 LAYOUTS = [
     premiere_layout("premiere_editing", "Premiere Pro — Editing", {
-        "top_left": ["project_bin", "effects_controls"],
-        "top_right": ["source_monitor", "program_monitor"],
-        "bottom": ["timeline"],
-        "right": ["effects", "transitions", "audio_mixer", "info"]}),
-    premiere_layout("premiere_effects", "Premiere Pro — Effects", {
-        "top_left": ["project_bin"],
-        "top_right": ["program_monitor", "effects_controls"],
-        "bottom": ["timeline"],
-        "right": ["effects", "effect_stack", "transitions"]}),
-    premiere_layout("premiere_color_audio", "Premiere Pro — Color & Audio", {
-        "top_left": ["project_bin", "info"],
+        "top_left": ["project_bin", "effect_controls"],
+        "top_center": ["source_monitor"],
         "top_right": ["program_monitor"],
-        "bottom": ["timeline", "audio_mixer"],
-        "right": ["effects", "audio_mixer", "history"]}),
+        "right": ["lumetri_color", "essential_graphics", "history", "markers"],
+        "bottom": ["timeline"]},
+        unmapped=("lumetri_color", "essential_graphics"),
+        reference="Project+Effect Controls top-left; Source | Program monitors top-center/right; timeline full-width bottom"),
+    premiere_layout("premiere_assembly", "Premiere Pro — Assembly", {
+        "top_left": ["project_bin"],
+        "top_center": ["source_monitor"],
+        "top_right": ["program_monitor"],
+        "right": ["effects"],
+        "bottom": ["timeline"]},
+        reference="Bins large top-left; Source | Program top; timeline bottom (selects/assembly cutting)"),
+    premiere_layout("premiere_effects", "Premiere Pro — Effects", {
+        "top_left": ["effect_controls"],
+        "top_center": ["source_monitor"],
+        "top_right": ["program_monitor"],
+        "right": ["effects", "transitions"],
+        "bottom": ["timeline"]},
+        reference="Effect Controls top-left; Program Monitor center; Effects/Transitions browser right"),
+    premiere_layout("premiere_color", "Premiere Pro — Color", {
+        "left": ["scopes"],
+        "top_right": ["program_monitor"],
+        "right": ["lumetri_color"],
+        "bottom": ["project_bin", "timeline"]},
+        unmapped=("lumetri_color", "scopes"),
+        reference="Scopes left of Program Monitor; Lumetri panel right; bins+timeline below"),
+    premiere_layout("premiere_audio", "Premiere Pro — Audio", {
+        "top_left": ["audio_clip_mixer"],
+        "top_right": ["program_monitor"],
+        "right": ["audio_mixer", "history"],
+        "bottom": ["timeline", "audio_mixer"]},
+        unmapped=("audio_clip_mixer",),
+        reference="Clip mixer top-left; Program Monitor top-right; track mixer right; timeline bottom"),
 ]
 
 
