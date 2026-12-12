@@ -538,3 +538,19 @@ encoding, CRF, target bitrate and probed source bitrate. The Hub slow-mo
 panel defaults to `2.0,source-bitrate`. Generated-media directional
 tests (warm shifts the R-B channel balance, lift raises blacks) and
 bitrate-mode renders pass on Windows and in a Linux container. 222 tests.
+
+## Unreleased (feature branch after v1.21.0) - 2026-12-12 - Kernel doctor + render verification
+
+`media_kernel.py` gains `doctor`: a JSON report of the FFmpeg version
+and ffprobe sibling, per-command filter readiness (`minterpolate`,
+vidstabdetect/transform, `lut3d`, `curves`/`eq`/`colorbalance`,
+`arnndn`), the `minterpolate` vsb spelling, `libx264` and the hardware
+encoders present in the build (NVENC/QSV/AMF/VideoToolbox/VA-API), and
+the `KREMIERE_RNNOISE_MODEL` env; it exits nonzero when FFmpeg is
+missing. All render commands now verify outputs before reporting
+success (video stream present; duration within max(0.75 s, 10%) of the
+expectation — slowmo expects source × factor) and record
+`verification` plus an immutable `source_revision` (size / mtime_ns /
+duration) in every JSON report. Reports, including `--report` copies,
+are written atomically via a temp sibling + replace. Generated-media
+tests pass on Windows and in a Linux container. 228 tests.

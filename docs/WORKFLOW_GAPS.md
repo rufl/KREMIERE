@@ -161,7 +161,7 @@ apps, nothing downloaded or bundled):
   a new music-only WAV from separate dialogue and music stems aligned at
   time zero. Threshold, ratio, attack and release are adjustable in the Hub.
   It does not create live track-volume keyframes or follow timeline edits.
-  Generated-media tests cover both tools (222 tests); live
+  Generated-media tests cover both tools (228 tests); live
   Kdenlive return and real-footage acceptance remain pending.
 
 ## Candidate small CLIs — assessed, not yet onboard
@@ -196,6 +196,13 @@ tools above need no new installs. Still missing, smallest viable bridge first:
   exposure/contrast/saturation, temperature and presets. Next in the
   target profile: xfade transition renders and animated lower thirds
   (motion + text), both as kernel commands.
+- **Kernel reliability (doctor + verification)** — shipped after
+  v1.21.0: `doctor` probes the FFmpeg build per command (filters,
+  vsb spelling, encoders incl. hardware); every kernel render verifies
+  its output (streams + duration tolerance) before reporting success
+  and stamps an immutable source revision into the JSON report,
+  written atomically. Next: hardware-encode option when doctor
+  approves, golden-frame regression tests.
 - **Auto-ducking / Remix** — source-stem ducking is available in the Hub;
   automatic timeline keyframes still need dialogue/music track routing.
   Music Remix still needs beat and structure detection (aubio is a

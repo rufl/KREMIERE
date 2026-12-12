@@ -216,11 +216,21 @@ centers, full-res crop render at the target `--ratio` W:H), `clog3`
 FFmpeg `lut3d`; LUTs are user-supplied, never bundled), and `grade`
 (DaVinci-style parametric primaries — lift/gamma/gain curve, exposure/
 contrast/saturation, temperature — warm/cool/vivid/muted presets; no
-LUT). Each renders a new `<stem>_slowmo.mkv` / `<stem>_stabilized.mkv` /
-`<stem>_reframed.mkv` / `<stem>_709.mkv` / `<stem>_graded.mkv` beside
-the source plus a JSON report, prints the report as one JSON line on
-stdout, and exits nonzero with a clear error when the FFmpeg build
-lacks the filter. Hub panels (**Optical-flow slow-mo**, **Stabilize
+LUT). A diagnostic `doctor` command reports the FFmpeg version and
+ffprobe sibling, per-command filter readiness, the `vsb`/`vsbmc`
+spelling, `libx264` and the hardware encoders present in the build
+(NVENC/QSV/AMF/VideoToolbox/VA-API), and the RNNoise model env; it
+exits nonzero when FFmpeg itself is missing. Each renders a new
+`<stem>_slowmo.mkv` / `<stem>_stabilized.mkv` / `<stem>_reframed.mkv` /
+`<stem>_709.mkv` / `<stem>_graded.mkv` beside the source plus a JSON
+report, prints the report as one JSON line on stdout, and exits
+nonzero with a clear error when the FFmpeg build lacks the filter.
+Every render report records an immutable `source_revision` (size,
+modification time and duration of the exact source rendered) and a
+post-render `verification` (output probed: video stream present and
+duration within tolerance of the expectation; a mismatch fails the
+job instead of reporting success). Reports are written atomically
+(temp sibling + replace), so a crash never leaves truncated JSON.
 video**, **Tracked reframe**, **Canon C-Log 3 to Rec.709**,
 **Parametric grade**) spawn the kernel under Job manager records
 (`media-kernel-slowmo`, `media-kernel-stabilize`,

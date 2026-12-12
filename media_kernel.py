@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import subprocess
 import sys
 import tempfile
@@ -209,12 +210,112 @@ def _require_ffmpeg(ffmpeg):
     return ffmpeg
 
 
+def _source_revision(source, duration=None):
+    """Immutable source snapshot recorded in every report: size and
+    modification time identify the exact file that was rendered, so a
+    later report can be checked against the source it came from."""
+    stat = source.stat()
+    return {"size": stat.st_size, "modified_ns": stat.st_mtime_ns,
+            "duration": duration}
+
+
+def _verify_output(ffmpeg, output, expected_duration=None):
+    """Probe a finished render before trusting it: a video stream must
+    be present and the duration must land within tolerance
+    (max(0.75 s, 10%)) of the expectation. Returns a verification dict;
+    raises RuntimeError on mismatch."""
+    info = probe_media(ffmpeg, output)
+    if not info["has_video"]:
+        raise RuntimeError(f"Output verification failed: {output} has no "
+                           "video stream.")
+    duration = _duration(ffmpeg, output, info)
+    if expected_duration is not None:
+        tolerance = max(0.75, 0.1 * expected_duration)
+        if abs(duration - expected_duration) > tolerance:
+            raise RuntimeError(
+                f"Output verification failed: expected duration "
+                f"~{expected_duration:g}s, got {duration:g}s ({output}).")
+    return {"verified": True, "duration": duration, "has_video": True,
+            "has_audio": info["has_audio"], "size": output.stat().st_size}
+
+
+def _write_json_atomic(path, payload):
+    """Write JSON via a temp sibling + replace, so a crash mid-write
+    never leaves a truncated report behind."""
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False)
+                       + "\n", encoding="utf-8")
+        tmp.replace(path)
+    finally:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
 def _write_report(source, kind, report):
     path = unique_output(source.with_name(f"{source.stem}_{kind}.json"))
     report["report"] = str(path)
-    path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n",
-                    encoding="utf-8")
+    _write_json_atomic(path, report)
     return path
+
+
+DOCTOR_FILTERS = ("minterpolate", "vidstabdetect", "vidstabtransform",
+                 "lut3d", "curves", "eq", "colorbalance", "arnndn")
+HW_ENCODERS = ("h264_nvenc", "hevc_nvenc", "av1_nvenc", "h264_qsv",
+               "hevc_qsv", "av1_qsv", "h264_amf", "hevc_amf", "av1_amf",
+               "h264_videotoolbox", "hevc_videotoolbox", "h264_vaapi",
+               "hevc_vaapi")
+
+
+def _parse_encoders(text):
+    """Encoder names from `ffmpeg -encoders` output (flags token first)."""
+    names = set()
+    for line in (text or "").splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and len(parts[0]) >= 4 and parts[1][0].isalnum():
+            names.add(parts[1])
+    return names
+
+
+def probe_capabilities(ffmpeg):
+    """Doctor report: what this FFmpeg build actually supports, per
+    kernel command. Diagnostic only; installs nothing."""
+    report = {"tool": "media_kernel", "command": "doctor",
+              "ffmpeg": str(ffmpeg) if ffmpeg else None,
+              "available": bool(ffmpeg), "version": None, "ffprobe": None,
+              "filters": {}, "vsb_option": None, "encoders": {},
+              "hardware_encoders": [], "commands": {},
+              "rnnoise_model": os.environ.get("KREMIERE_RNNOISE_MODEL")
+              or None}
+    if not ffmpeg:
+        return report
+    found_probe = sibling_ffprobe(ffmpeg)
+    report["ffprobe"] = str(found_probe) if found_probe else None
+    version = _run([str(ffmpeg), "-hide_banner", "-version"])
+    lines = (version.stdout or "").splitlines()
+    report["version"] = lines[0] if lines else None
+    filters = {name: has_filter(ffmpeg, name) for name in DOCTOR_FILTERS}
+    report["filters"] = filters
+    encoders = _parse_encoders(
+        _run([str(ffmpeg), "-hide_banner", "-encoders"]).stdout or "")
+    report["encoders"] = {"libx264": "libx264" in encoders}
+    report["hardware_encoders"] = [name for name in HW_ENCODERS
+                                   if name in encoders]
+    if filters["minterpolate"]:
+        report["vsb_option"] = _minterpolate_vsb_option(ffmpeg)
+    has_x264 = report["encoders"]["libx264"]
+    report["commands"] = {
+        "slowmo": bool(filters["minterpolate"] and has_x264),
+        "stabilize": bool(filters["vidstabdetect"]
+                          and filters["vidstabtransform"] and has_x264),
+        "trackreframe": True,
+        "clog3": bool(filters["lut3d"] and has_x264),
+        "grade": bool(all(filters[name] for name in
+                          ("curves", "eq", "colorbalance")) and has_x264),
+    }
+    return report
 
 
 def render_slowmo(ffmpeg, source, factor=2.0, crf=None,
@@ -262,6 +363,7 @@ def render_slowmo(ffmpeg, source, factor=2.0, crf=None,
                            "(optical-flow slow motion); try another build.")
     fps = probe_fps(ffmpeg, source)
     duration = _duration(ffmpeg, source, info)
+    revision = _source_revision(source, duration)
     output = unique_output(source.with_name(source.stem + "_slowmo.mkv"))
     args = build_slowmo_args(ffmpeg, source, output, factor, fps,
                              has_audio=info["has_audio"],
@@ -271,13 +373,15 @@ def render_slowmo(ffmpeg, source, factor=2.0, crf=None,
     if result.returncode != 0 or not output.is_file() or output.stat().st_size == 0:
         raise RuntimeError(
             f"FFmpeg slow-motion render failed: {(result.stderr or '')[-1500:]}")
+    verification = _verify_output(ffmpeg, output, duration * factor)
     report = {"tool": "media_kernel", "command": "slowmo",
               "source": str(source), "output": str(output),
               "factor": factor, "encoding": encoding, "crf": crf,
               "video_bitrate": video_bitrate,
               "source_video_bitrate": source_video_bitrate,
               "source_fps": fps,
-              "target_fps": fps * factor, "duration": duration}
+              "target_fps": fps * factor, "duration": duration,
+              "source_revision": revision, "verification": verification}
     _write_report(source, "slowmo", report)
     return output, report
 
@@ -297,6 +401,7 @@ def render_stabilize(ffmpeg, source, smoothing=10):
             raise RuntimeError(f"This FFmpeg build lacks the {name} filter "
                                "(stabilization); try another build.")
     duration = _duration(ffmpeg, source, info)
+    revision = _source_revision(source, duration)
     output = unique_output(source.with_name(source.stem + "_stabilized.mkv"))
     transforms = output.with_name(output.stem + ".trf")
     try:
@@ -314,9 +419,11 @@ def render_stabilize(ffmpeg, source, smoothing=10):
     if result.returncode != 0 or not output.is_file() or output.stat().st_size == 0:
         raise RuntimeError(
             f"FFmpeg stabilization render failed: {(result.stderr or '')[-1500:]}")
+    verification = _verify_output(ffmpeg, output, duration)
     report = {"tool": "media_kernel", "command": "stabilize",
               "source": str(source), "output": str(output),
-              "smoothing": smoothing, "duration": duration}
+              "smoothing": smoothing, "duration": duration,
+              "source_revision": revision, "verification": verification}
     _write_report(source, "stabilize", report)
     return output, report
 
@@ -471,6 +578,8 @@ def render_track_reframe(ffmpeg, source, ratio=(9, 16)):
     info = probe_media(ffmpeg, source)
     if not info["has_video"]:
         raise ValueError("The source has no video stream to reframe.")
+    source_duration = _duration(ffmpeg, source, info)
+    revision = _source_revision(source, source_duration)
     from processes import spawn_external
     width, height = _probe_dimensions(ffmpeg, source)
     fps = probe_fps(ffmpeg, source) or 25.0
@@ -544,10 +653,12 @@ def render_track_reframe(ffmpeg, source, ratio=(9, 16)):
             err_log.seek(0)
             tail = err_log.read().decode("utf-8", "replace")[-1500:]
             raise RuntimeError(f"FFmpeg tracked-reframe render failed: {tail}")
+    verification = _verify_output(ffmpeg, output, source_duration)
     report = {"tool": "media_kernel", "command": "trackreframe",
               "source": str(source), "output": str(output),
               "ratio": f"{ratio[0]}:{ratio[1]}", "crop": [win_w, win_h],
-              "frames": index, "duration": _duration(ffmpeg, source, info)}
+              "frames": index, "duration": source_duration,
+              "source_revision": revision, "verification": verification}
     _write_report(source, "trackreframe", report)
     return output, report
 
@@ -589,6 +700,7 @@ def render_canon_log3(ffmpeg, source, lut):
         raise RuntimeError("This FFmpeg build lacks the lut3d filter "
                            "(Canon Log conversion); try another build.")
     duration = _duration(ffmpeg, source, info)
+    revision = _source_revision(source, duration)
     output = unique_output(source.with_name(source.stem + "_709.mkv"))
     result = _run(build_clog3_args(ffmpeg, source, lut, output,
                                    has_audio=info["has_audio"]))
@@ -596,10 +708,12 @@ def render_canon_log3(ffmpeg, source, lut):
             or output.stat().st_size == 0:
         raise RuntimeError("FFmpeg Canon Log conversion failed: "
                            f"{(result.stderr or result.stdout or '')[-1500:]}")
+    verification = _verify_output(ffmpeg, output, duration)
     report = {"tool": "media_kernel", "command": "clog3",
               "source": str(source), "output": str(output),
               "lut": str(lut), "input": "Canon C-Log 3 (C-Gamut)",
-              "output_profile": "Rec.709 (via LUT)", "duration": duration}
+              "output_profile": "Rec.709 (via LUT)", "duration": duration,
+              "source_revision": revision, "verification": verification}
     _write_report(source, "clog3", report)
     return output, report
 
@@ -706,6 +820,7 @@ def render_grade(ffmpeg, source, preset=None, crf=18, **overrides):
             raise RuntimeError(f"This FFmpeg build lacks the {name} filter "
                                "(parametric grade); try another build.")
     duration = _duration(ffmpeg, source, info)
+    revision = _source_revision(source, duration)
     output = unique_output(source.with_name(source.stem + "_graded.mkv"))
     result = _run(build_grade_args(ffmpeg, source, output, params,
                                    has_audio=info["has_audio"], crf=crf))
@@ -713,10 +828,12 @@ def render_grade(ffmpeg, source, preset=None, crf=18, **overrides):
             or output.stat().st_size == 0:
         raise RuntimeError("FFmpeg grade render failed: "
                            f"{(result.stderr or result.stdout or '')[-1500:]}")
+    verification = _verify_output(ffmpeg, output, duration)
     report = {"tool": "media_kernel", "command": "grade",
               "source": str(source), "output": str(output),
               "preset": preset, "params": params, "crf": crf,
-              "duration": duration}
+              "duration": duration,
+              "source_revision": revision, "verification": verification}
     _write_report(source, "grade", report)
     return output, report
 
@@ -787,6 +904,10 @@ def main(argv=None):
                        help="x264 quality 0..51, lower is better (default 18)")
     grade.add_argument("--report", type=Path,
                        help="also write the JSON report to this path")
+    doctor = subparsers.add_parser(
+        "doctor", help="report FFmpeg filters/encoders this build supports")
+    doctor.add_argument("--report", type=Path,
+                        help="also write the JSON report to this path")
     args = parser.parse_args(argv)
     ffmpeg = Path(args.ffmpeg) if args.ffmpeg else find_ffmpeg()
     try:
@@ -808,6 +929,8 @@ def main(argv=None):
             _output, report = render_grade(ffmpeg, args.source,
                                            preset=args.preset, crf=args.crf,
                                            **overrides)
+        elif args.command == "doctor":
+            report = probe_capabilities(ffmpeg)
         else:
             _output, report = render_track_reframe(
                 ffmpeg, args.source, _parse_ratio(args.ratio))
@@ -816,14 +939,12 @@ def main(argv=None):
         return 1
     if args.report:
         try:
-            args.report.write_text(
-                json.dumps(report, indent=2, ensure_ascii=False) + "\n",
-                encoding="utf-8")
+            _write_json_atomic(args.report, report)
         except OSError as exc:
             _emit(f"media-kernel: error: cannot write report: {exc}", sys.stderr)
             return 1
     _emit(json.dumps(report), sys.stdout)
-    return 0
+    return 0 if args.command != "doctor" or report.get("available") else 1
 
 
 if __name__ == "__main__":

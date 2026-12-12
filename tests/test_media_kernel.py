@@ -64,6 +64,29 @@ class PureTest(unittest.TestCase):
                     "ffmpeg", "in.mp4", "out.mkv", 2.0, 10.0,
                     video_bitrate=bad)
 
+    def test_parse_encoders_skips_legend(self):
+        text = ("Encoders:\n V..... = Video\n A..... = Audio\n ------\n"
+                " V....D libx264 libx264 H.264\n"
+                " V..... h264_nvenc NVIDIA NVENC\n A..... aac AAC\n")
+        self.assertEqual(media_kernel._parse_encoders(text),
+                         {"libx264", "h264_nvenc", "aac"})
+
+    def test_probe_capabilities_without_ffmpeg(self):
+        report = media_kernel.probe_capabilities(None)
+        self.assertFalse(report["available"])
+        self.assertIsNone(report["ffmpeg"])
+        self.assertEqual(report["commands"], {})
+
+    def test_source_revision_fields(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "x.mkv"
+            path.write_bytes(b"12345")
+            revision = media_kernel._source_revision(path, 2.5)
+            self.assertEqual(revision["size"], 5)
+            self.assertEqual(revision["modified_ns"],
+                             path.stat().st_mtime_ns)
+            self.assertEqual(revision["duration"], 2.5)
+
     def test_slowmo_encoding_validation_precedes_ffmpeg(self):
         for kwargs in (
                 {"crf": 12, "preserve_source_bitrate": True},
@@ -149,6 +172,28 @@ class GeneratedKernelTest(unittest.TestCase):
         self.assertEqual(report["factor"], 2.0)
         duration = _duration(self.ffmpeg, output, probe_media(self.ffmpeg, output))
         self.assertAlmostEqual(duration, 4.0, delta=0.6)
+
+    def test_render_report_revision_and_verification(self):
+        if not all(media_kernel.has_filter(self.ffmpeg, name)
+                   for name in ("curves", "eq", "colorbalance")):
+            self.skipTest("ffmpeg build lacks grade filters")
+        _output, report = media_kernel.render_grade(
+            self.ffmpeg, self.source, preset="warm")
+        self.assertTrue(report["verification"]["verified"])
+        self.assertTrue(report["verification"]["has_video"])
+        revision = report["source_revision"]
+        self.assertEqual(revision["size"], self.source.stat().st_size)
+        self.assertEqual(revision["modified_ns"],
+                         self.source.stat().st_mtime_ns)
+
+    def test_verify_output_duration_mismatch_raises(self):
+        if not all(media_kernel.has_filter(self.ffmpeg, name)
+                   for name in ("curves", "eq", "colorbalance")):
+            self.skipTest("ffmpeg build lacks grade filters")
+        output, _report = media_kernel.render_grade(
+            self.ffmpeg, self.source, preset="warm")
+        with self.assertRaises(RuntimeError):
+            media_kernel._verify_output(self.ffmpeg, output, 999.0)
 
     def test_slowmo_explicit_bitrate_render(self):
         if not media_kernel.has_filter(self.ffmpeg, "minterpolate"):
@@ -248,6 +293,18 @@ class CliTest(unittest.TestCase):
             self.assertEqual(report["command"], "trackreframe")
             self.assertEqual(report["crop"], [240, 240])
             self.assertTrue(Path(report["output"]).is_file())
+
+    def test_doctor_cli_json_report(self):
+        result = self.run_kernel("doctor")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout.strip().splitlines()[-1])
+        self.assertEqual(report["command"], "doctor")
+        self.assertTrue(report["available"])
+        self.assertTrue(report["encoders"]["libx264"])
+        self.assertIn("minterpolate", report["filters"])
+        self.assertEqual(set(report["commands"]),
+                         {"slowmo", "stabilize", "trackreframe",
+                          "clog3", "grade"})
 
     def test_cli_error_exit_and_stderr(self):
         result = self.run_kernel("slowmo", str(REPO / "does-not-exist.mp4"))
