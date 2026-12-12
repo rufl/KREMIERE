@@ -678,3 +678,13 @@ alternative to the kernel ``clog3`` render. The source project is untouched
 and the grade stays editable in Kdenlive; the .cube is not copied and must
 travel with the copy. Installed-app Effect Stack recognition of the
 inserted effect remains pending live acceptance. 274 tests.
+
+## Unreleased (after v1.24.0) - 2026-12-12 - Piper text to speech
+
+``tts.py`` adds a Hub **Text to speech (Piper)** panel in the whisper.cpp
+pattern: user-installed ``piper`` binary (PATH or chosen) plus a
+user-chosen voice ``.onnx`` (optional explicit ``.onnx.json`` config,
+length scale 0.1-10). ``synthesize`` sends the text on stdin, renders a
+spoken WAV, verifies non-empty output, and writes a JSON report beside
+it; the job is registered in the Job manager. No model bundled or
+downloaded; real-voice listening acceptance pending. 280 tests.

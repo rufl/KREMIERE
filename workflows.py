@@ -274,6 +274,10 @@ def show_hub(root, state_dir, media=None):
         from music_fit import show_music_fit
         show_music_fit(root, selected.get() or None, job_store=job_store())
     ttk.Button(frame, text="Fit music to duration", command=music_fit).pack(anchor="w", pady=2)
+    def text_to_speech():
+        from tts import show_tts
+        show_tts(root, job_store=job_store())
+    ttk.Button(frame, text="Text to speech (Piper WAV)", command=text_to_speech).pack(anchor="w", pady=2)
     def denoise_tools():
         from denoise import show_denoise
         show_denoise(root, selected.get() or None, job_store=job_store())

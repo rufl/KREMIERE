@@ -122,6 +122,12 @@ renders selected ranges, and writes transcript markers onto the bin clip in
 a project copy. Nothing is downloaded or bundled; Kdenlive's own Speech
 Editor remains the native source-transcript workflow.
 
+Since after v1.24.0 the Hub **Text to speech (Piper)** panel follows the
+same user-supplied-binary pattern: choose a Piper executable and a voice
+model (`.onnx`; its `.onnx.json` config is auto-detected or chosen
+explicitly), type the text, and get a spoken WAV plus a JSON report,
+tracked in the Job manager. No voice model is bundled or downloaded.
+
 ## Editable automatic rough cuts (v1.14.1)
 
 Configure the separately installed **Auto-Editor CLI**. Choose a video/audio source

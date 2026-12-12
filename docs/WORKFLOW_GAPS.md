@@ -161,7 +161,7 @@ apps, nothing downloaded or bundled):
   a new music-only WAV from separate dialogue and music stems aligned at
   time zero. Threshold, ratio, attack and release are adjustable in the Hub.
   It does not create live track-volume keyframes or follow timeline edits.
-  Generated-media tests cover both tools (274 tests); live
+  Generated-media tests cover both tools (280 tests); live
 Kdenlive return and real-footage acceptance remain pending.
 
 ## Candidate small CLIs — assessed, not yet onboard
@@ -174,8 +174,11 @@ tools above need no new installs. Still missing, smallest viable bridge first:
 - **Auto captions runner** — shipped in v1.17.0 as the Hub transcribe panel
   (user whisper.cpp binary + model): SRT export, clickable preview, range
   renders, clip markers. Live transcription with a real model still pending.
-- **Text-to-speech voiceover** (Premiere TTS) — Piper single binary + voice
-  model. Deferred: per-voice model licensing/download and real-voice checks.
+- **Text-to-speech voiceover** (Premiere TTS) — shipped after v1.24.0 as
+  the Hub Piper panel (`tts.py`): user-installed `piper` binary + voice
+  `.onnx` (config auto-detected or explicit), text on stdin, spoken WAV
+  + JSON report out, registered in the Job manager. Nothing bundled or
+  downloaded; real-voice listening acceptance pending.
 - **RNNoise speech denoise** (Premiere Enhance Speech) — `afftdn` denoise
   shipped in v1.17.0; user-model `arnndn` panel shipped in v1.21.0.
   Deferred: real-speech acceptance.
