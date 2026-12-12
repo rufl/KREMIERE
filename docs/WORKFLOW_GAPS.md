@@ -129,7 +129,7 @@ apps, nothing downloaded or bundled):
   marked copy rendered by melt).
 - **Static auto-reframe**: 9:16/1:1/4:5/21:9 center crop or cropdetect-based
   crop (letterbox removal) rendered to a new MKV. Motion-tracked reframing
-  shipped after v1.21.0 as the kernel `trackreframe` command (batch render;
+  shipped in v1.22.0 as the kernel `trackreframe` command (batch render;
   subject starts at the first frame's center).
 - **Multicam audio sync** (`multicam.py`): pure-stdlib FFT cross-correlation
   (10 ms envelope + waveform refinement) over the first 3 minutes of each
@@ -179,7 +179,7 @@ tools above need no new installs. Still missing, smallest viable bridge first:
 - **RNNoise speech denoise** (Premiere Enhance Speech) — `afftdn` denoise
   shipped in v1.17.0; user-model `arnndn` panel shipped in v1.21.0.
   Deferred: real-speech acceptance.
-- **Optical-flow slow motion / stabilization** — shipped after v1.21.0 as
+- **Optical-flow slow motion / stabilization** — shipped in v1.22.0 as
   the media-kernel CLI (`slowmo` via `minterpolate` with per-build
   `vsb`/`vsbmc` probe, `stabilize` via two-pass vidstab), driven by Hub
   panels as background jobs. Slow-mo encoding is explicit: preserve the
@@ -187,12 +187,12 @@ tools above need no new installs. Still missing, smallest viable bridge first:
   or use CRF quality mode (CRF does not preserve a fixed bitrate). Render
   cost/quality on real footage acceptance pending.
 - **Canon C-Log 3 input conversion** (Lumetri Input LUT equivalent) —
-  shipped after v1.21.0 as the kernel `clog3` command: user-supplied
+  shipped in v1.22.0 as the kernel `clog3` command: user-supplied
   Canon `.cube` LUT applied via `lut3d`, rendered `<stem>_709.mkv`.
   Real C-Log3 footage acceptance pending; project-copy (non-baked)
   LUT injection remains future work.
 - **Parametric color grade** (DaVinci primaries, no LUT) — shipped
-  after v1.21.0 as the kernel `grade` command: lift/gamma/gain curve,
+  in v1.22.0 as the kernel `grade` command: lift/gamma/gain curve,
   exposure/contrast/saturation, temperature and presets. Animated
   lower thirds shipped as the kernel `lowerthird` command below.
 - **Transitions (xfade/glitch/hardcut renders)** — shipped after
@@ -200,24 +200,24 @@ tools above need no new installs. Still missing, smallest viable bridge first:
   wipes/slides (passagens), glitch (pixelize xfade + rgbashift/noise
   windowed to the transition), hardcut concat; acrossfade when both
   clips carry audio, second clip normalized to the first's size/fps.
-- **Animated lower thirds (presets)** — shipped after v1.21.0 as the
+- **Animated lower thirds (presets)** — shipped in v1.22.0 as the
   kernel `lowerthird` command: ready-made fade/slide-left/slide-up/
   pop/static presets (no After Effects work), name+role lines on a
   bar with accent strip, six positions, `--start`/`--duration` window
   validated to fit the source. Next in the target profile: Optimised
   Media (proxy copies) as kernel renders — shipped below.
-- **Optimised Media proxies** — shipped after v1.21.0 as the kernel
+- **Optimised Media proxies** — shipped in v1.22.0 as the kernel
   `proxy` command: scaled copies by `--scale`/`--width` for smoother
   editing, audio copied when present; encoder auto picks the first
   hardware H.264 encoder `doctor` lists (NVENC/QSV/AMF/VideoToolbox)
   at a derived bitrate and falls back to libx264 CRF when the hardware
   encode fails. Next in the target profile: an MCP wrapper over the
   kernel CLI (OpenEdit-style tool surface for agents) — shipped below.
-- **MCP tool surface** — shipped after v1.21.0 as `mcp_server.py`: a
+- **MCP tool surface** — shipped in v1.22.0 as `mcp_server.py`: a
   stdlib stdio MCP server with one typed tool per kernel command
   (doctor first); each call spawns the kernel and returns its JSON
-  report. Next in the target profile: merge the kernel stack to
-  `main` and cut a release.
+  report. Next in the target profile: real-footage quality
+  acceptance of the kernel renders and golden-frame regression tests.
 - **Kernel reliability (doctor + verification)** — shipped after
   v1.21.0: `doctor` probes the FFmpeg build per command (filters,
   vsb spelling, encoders incl. hardware); every kernel render verifies
@@ -230,7 +230,7 @@ tools above need no new installs. Still missing, smallest viable bridge first:
   Music Remix still needs beat and structure detection (aubio is a
   small-CLI candidate for beats).
 - **Tracked Auto Reframe** — static center/cropdetect reframe shipped in
-  v1.17.0; motion-tracked batch reframe shipped after v1.21.0 as the
+  v1.17.0; motion-tracked batch reframe shipped in v1.22.0 as the
   media-kernel `trackreframe` command (template tracker, smoothed/clamped
   path, rendered crop — batch, not live). Real-footage acceptance pending.
 - **AI upscale** — realesrgan-ncnn single binary + models; heavyweight,

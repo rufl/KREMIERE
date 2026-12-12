@@ -477,7 +477,7 @@ model (generated noise-only segment RMS 2319 -> 34; tone preserved);
 integration test runs when filter + `KREMIERE_RNNOISE_MODEL` are present.
 188 tests.
 
-## Unreleased (feature branch after v1.21.0) - 2026-12-12 - Media kernel CLI
+## v1.22.0 - 2026-12-12 - Media kernel CLI
 
 `media_kernel.py` adds the headless kernel CLI: `slowmo` (minterpolate
 retime with per-build `vsb`/`vsbmc` probing — FFmpeg 9 renamed the option)
@@ -491,7 +491,7 @@ colons broke option parsing). Generated-media tests pass on Windows and
 under Linux/Xvfb in a container (minterpolate + vidstab exercised for
 real); real-footage quality acceptance pending. 203 tests.
 
-## Unreleased (feature branch after v1.21.0) - 2026-12-12 - Kernel tracked reframe
+## v1.22.0 - 2026-12-12 - Kernel tracked reframe
 
 `media_kernel.py` gains `trackreframe SOURCE --ratio W:H`: a pure-Python
 template tracker (256px work width, coarse-to-fine subsampled-SAD search,
@@ -506,7 +506,7 @@ tests (API + CLI) pass on Windows and in a Linux container: the tracked
 crop keeps the square near output center where a static crop leaves it
 at the edge. Real-footage acceptance pending. 208 tests.
 
-## Unreleased (feature branch after v1.21.0) - 2026-12-12 - Kernel Canon C-Log 3 conversion
+## v1.22.0 - 2026-12-12 - Kernel Canon C-Log 3 conversion
 
 `media_kernel.py` gains `clog3 SOURCE --lut canon.cube`: renders Canon
 C-Log 3 (C-Gamut) footage to Rec.709 through the user's own Canon `.cube`
@@ -519,7 +519,7 @@ Rec.709** panel spawns it as a `media-kernel-clog3` Job manager job.
 Generated-media tests (identity `.cube`, API + CLI) pass on Windows and
 in a Linux container; real C-Log3 footage acceptance pending. 211 tests.
 
-## Unreleased (feature branch after v1.21.0) - 2026-12-12 - Kernel parametric grade + slow-mo encoding modes
+## v1.22.0 - 2026-12-12 - Kernel parametric grade + slow-mo encoding modes
 
 `media_kernel.py` gains `grade SOURCE [--preset warm|cool|vivid|muted]
 [--exposure/--contrast/--saturation/--temperature/--lift/--gamma/--gain]
@@ -539,7 +539,7 @@ panel defaults to `2.0,source-bitrate`. Generated-media directional
 tests (warm shifts the R-B channel balance, lift raises blacks) and
 bitrate-mode renders pass on Windows and in a Linux container. 222 tests.
 
-## Unreleased (feature branch after v1.21.0) - 2026-12-12 - Kernel doctor + render verification
+## v1.22.0 - 2026-12-12 - Kernel doctor + render verification
 
 `media_kernel.py` gains `doctor`: a JSON report of the FFmpeg version
 and ffprobe sibling, per-command filter readiness (`minterpolate`,
@@ -555,7 +555,7 @@ duration) in every JSON report. Reports, including `--report` copies,
 are written atomically via a temp sibling + replace. Generated-media
 tests pass on Windows and in a Linux container. 228 tests.
 
-## Unreleased (feature branch after v1.21.0) - 2026-12-12 - Kernel transitions (xfade/glitch/hardcut)
+## v1.22.0 - 2026-12-12 - Kernel transitions (xfade/glitch/hardcut)
 
 `media_kernel.py` gains `transition A B [--transition NAME] [--duration S]
 [--offset S] [--crf N]`: joins two clips with a named transition —
@@ -572,7 +572,7 @@ job. Generated-media tests (durations per mode; glitch frame differs
 from dissolve only inside the window) pass on Windows and in a Linux
 container. 237 tests.
 
-## Unreleased (feature branch after v1.21.0) - 2026-12-12 - Kernel lower thirds (animated presets)
+## v1.22.0 - 2026-12-12 - Kernel lower thirds (animated presets)
 
 `media_kernel.py` gains `lowerthird SOURCE --name NAME [--title TEXT]
 [--preset fade|slide-left|slide-up|pop|static]
@@ -592,7 +592,7 @@ Hub **Lower third** panel spawns a `media-kernel-lowerthird` job.
 Generated-media tests (bar visible only inside the window; window-fit
 rejection) pass on Windows and in a Linux container. 242 tests.
 
-## Unreleased (feature branch after v1.21.0) - 2026-12-12 - Kernel proxies (Optimised Media)
+## v1.22.0 - 2026-12-12 - Kernel proxies (Optimised Media)
 
 `media_kernel.py` gains `proxy SOURCE [--scale F | --width PX]
 [--encoder auto|libx264|h264_nvenc|h264_qsv|h264_amf|h264_videotoolbox]
@@ -613,7 +613,7 @@ encoder). Hub **Optimised Media proxy** panel spawns a
 width validation, missing-encoder rejection) pass on Windows and in a
 Linux container. 247 tests.
 
-## Unreleased (feature branch after v1.21.0) - 2026-12-12 - Kernel MCP server
+## v1.22.0 - 2026-12-12 - Kernel MCP server
 
 `mcp_server.py` wraps the media kernel for MCP hosts (stdlib only,
 NDJSON over stdio): `initialize` with protocol-version negotiation,

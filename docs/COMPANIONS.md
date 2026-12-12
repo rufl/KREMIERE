@@ -198,7 +198,7 @@ the generated-media test runs when the filter and
 `KREMIERE_RNNOISE_MODEL` are present.
 
 
-## Media kernel CLI (feature branch after v1.21.0)
+## Media kernel CLI (v1.22.0)
 
 `media_kernel.py` is the headless kernel the Hub drives as a background
 process (the BeeModel-style split: kernel CLI + GUI front-end):
