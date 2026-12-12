@@ -7,14 +7,19 @@ background process, and returns its JSON report as the tool result.
 Stdout is reserved for JSON-RPC messages; diagnostics go to stderr.
 
 Run from the packaged launcher as ``--mcp`` or from source as
-``python mcp_server.py``. Renders are synchronous tool calls: each one
-runs to completion (or fails) before the result comes back.
+``python mcp_server.py``. Renders are synchronous by default; pass
+``background: true`` to any render tool to run it as a session job
+and poll ``media_kernel_job_status`` with the returned ``job_id``
+(jobs live only as long as this server process).
 """
 from __future__ import annotations
 
 import json
 import subprocess
 import sys
+import threading
+import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 from media_kernel import (GRADE_RANGES, LOWERTHIRD_POSITIONS,
@@ -301,6 +306,27 @@ TOOLS = [
          ("source",)),
      "builder": _build_proxy},
 ]
+
+JOB_STATUS_TOOL = "media_kernel_job_status"
+_BACKGROUND = {"type": "boolean", "default": False,
+               "description": "run as a background job; returns a "
+                              "job_id to poll with media_kernel_job_status"}
+for _render_tool in TOOLS[1:]:
+    _render_tool["inputSchema"]["properties"]["background"] = _BACKGROUND
+TOOLS.append(
+    {"name": JOB_STATUS_TOOL,
+     "description": "Status of a background kernel job started with "
+                    "background=true: running, succeeded (with the "
+                    "kernel JSON report), or failed (with its error).",
+     "inputSchema": _schema(
+         {"job_id": {"type": "string",
+                     "description": "id returned by the background call"}},
+         ("job_id",)),
+     "builder": None})
+
+# Session-scoped background jobs: job_id -> record dict mutated by the
+# worker thread (status/result/error); the stdio loop only reads it.
+_JOBS = {}
 TOOLS_BY_NAME = {tool["name"]: tool for tool in TOOLS}
 
 
@@ -327,28 +353,72 @@ def _tool_result(payload, is_error=False):
     return result
 
 
-def _run_tool(tool, arguments):
-    try:
-        argv = tool["builder"](arguments)
-    except ValueError as exc:
-        return _tool_result({"error": str(exc)}, is_error=True)
+def _execute(argv):
+    """Run the kernel once; return (payload, is_error)."""
     try:
         completed = subprocess.run(_kernel_argv(argv), cwd=str(REPO),
                                    capture_output=True, text=True)
     except OSError as exc:
-        return _tool_result({"error": f"cannot spawn media kernel: {exc}"},
-                            is_error=True)
+        return {"error": f"cannot spawn media kernel: {exc}"}, True
     lines = [line for line in (completed.stdout or "").splitlines()
              if line.strip()]
     if completed.returncode == 0 and lines:
         try:
-            report = json.loads(lines[-1])
+            return json.loads(lines[-1]), False
         except ValueError:
-            report = {"output": lines[-1]}
-        return _tool_result(report)
+            return {"output": lines[-1]}, False
     message = (completed.stderr or "").strip() \
         or (lines[-1] if lines else "media kernel failed without output")
-    return _tool_result({"error": message}, is_error=True)
+    return {"error": message}, True
+
+
+def _run_job(job, argv):
+    payload, is_error = _execute(argv)
+    job["result"] = payload
+    job["is_error"] = is_error
+    job["status"] = "failed" if is_error else "succeeded"
+
+
+def _job_status_result(arguments):
+    try:
+        _require(arguments, "job_id")
+    except ValueError as exc:
+        return _tool_result({"error": str(exc)}, is_error=True)
+    job_id = str(arguments["job_id"])
+    job = _JOBS.get(job_id)
+    if job is None:
+        return _tool_result(
+            {"error": f"unknown job_id: {job_id}"}, is_error=True)
+    payload = {"job_id": job_id, "tool": job["tool"],
+               "status": job["status"],
+               "started_at": job["started_at"]}
+    if job["status"] == "running":
+        return _tool_result(payload)
+    payload.update(job["result"])
+    payload["status"] = job["status"]
+    return _tool_result(payload, is_error=job["is_error"])
+
+
+def _run_tool(tool, arguments):
+    if tool["name"] == JOB_STATUS_TOOL:
+        return _job_status_result(arguments)
+    try:
+        argv = tool["builder"](arguments)
+        background = _flag(arguments, "background")
+    except ValueError as exc:
+        return _tool_result({"error": str(exc)}, is_error=True)
+    if not background or tool["name"] == "media_kernel_doctor":
+        payload, is_error = _execute(argv)
+        return _tool_result(payload, is_error=is_error)
+    job_id = f"job-{uuid.uuid4().hex[:12]}"
+    job = {"tool": tool["name"], "status": "running",
+           "started_at": datetime.now(timezone.utc).isoformat(),
+           "result": None, "is_error": False}
+    _JOBS[job_id] = job
+    threading.Thread(target=_run_job, args=(job, argv),
+                     daemon=True).start()
+    return _tool_result({"job_id": job_id, "tool": tool["name"],
+                         "status": "running"})
 
 
 def handle_message(message):

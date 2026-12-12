@@ -657,3 +657,14 @@ loop, the previous behaviour). The JSON report records the effective
 overlap and repeat count. A generated-media test proves the seam
 blend spectrally (440 Hz head + 880 Hz tail both present in the
 overlap window). 268 tests.
+
+## Unreleased (after v1.23.0) - 2026-12-12 - MCP background jobs
+
+Render tools on the MCP server accept ``background=true``: the call
+returns a session ``job_id`` immediately, the kernel runs on a worker
+thread, and ``media_kernel_job_status`` polls
+running/succeeded/failed (success merges the kernel JSON report into
+the payload; failure returns the error as an ``isError`` result).
+Argument/flag validation still happens before spawning, doctor stays
+synchronous, and jobs are session-scoped (they vanish with the server
+process). 272 tests.

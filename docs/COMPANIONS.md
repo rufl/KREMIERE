@@ -269,7 +269,7 @@ tool per command (`media_kernel_doctor`, `media_kernel_slowmo`,
 `media_kernel_stabilize`, `media_kernel_trackreframe`,
 `media_kernel_canon_log3`, `media_kernel_grade`,
 `media_kernel_transition`, `media_kernel_lowerthird`,
-`media_kernel_proxy`). Each call spawns the kernel and returns its JSON
+`media_kernel_proxy`, `media_kernel_job_status`). Each call spawns the kernel and returns its JSON
 report as content plus `structuredContent`; argument/validation
 failures come back as `isError` tool results and unknown tools/methods
 as JSON-RPC errors. Point an MCP host at the packaged launcher
@@ -280,8 +280,12 @@ the repo as working directory:
 {"mcpServers":{"kremiere-media-kernel":{"command":"<kremiere-launcher>","args":["--mcp"]}}}
 ```
 
-Renders are synchronous tool calls: a long render runs to completion
-before its result returns.
+Renders are synchronous by default. With ``background=true`` (any render
+tool) the call returns a session ``job_id`` immediately and the render
+continues in a worker thread; poll ``media_kernel_job_status`` until
+``succeeded`` (kernel report merged into the payload) or ``failed``
+(error message, ``isError``). Jobs are session-scoped: they vanish when
+the server process exits.
 
 ## Transcript cleanup (v1.20.0)
 

@@ -130,7 +130,7 @@ not an affiliate or sponsor.
 
 ## Validation and delivery
 
-268 unittest cases pass (full discover run, 2026-12-12), including native
+272 unittest cases pass (full discover run, 2026-12-12), including native
 action remapping, both XML forms, preference restoration, repeated-apply
 idempotence, widget duplication, corrupt frame references, contiguous rows,
 Premiere-dark token concordance across KDE scheme/Qt palettes/launcher

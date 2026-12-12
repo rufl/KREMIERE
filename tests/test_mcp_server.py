@@ -1,6 +1,8 @@
 import json
 import subprocess
 import sys
+import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -14,7 +16,7 @@ EXPECTED_TOOLS = {"media_kernel_doctor", "media_kernel_slowmo",
                   "media_kernel_stabilize", "media_kernel_trackreframe",
                   "media_kernel_canon_log3", "media_kernel_grade",
                   "media_kernel_transition", "media_kernel_lowerthird",
-                  "media_kernel_proxy"}
+                  "media_kernel_proxy", "media_kernel_job_status"}
 
 
 def call(method, params=None, mid=1):
@@ -62,6 +64,18 @@ class ProtocolTest(unittest.TestCase):
         self.assertEqual(unknown["error"]["code"], -32602)
         self.assertEqual(mcp_server.handle_message("x")["error"]["code"],
                          -32600)
+
+    def test_background_schema_only_on_render_tools(self):
+        tools = call("tools/list")["result"]["tools"]
+        by_name = {tool["name"]: tool for tool in tools}
+        for name, tool in by_name.items():
+            props = tool["inputSchema"]["properties"]
+            if name in ("media_kernel_doctor", "media_kernel_job_status"):
+                self.assertNotIn("background", props)
+            else:
+                self.assertEqual(props["background"]["type"], "boolean")
+        self.assertEqual(by_name["media_kernel_job_status"]
+                         ["inputSchema"]["required"], ["job_id"])
 
 
 class BuilderTest(unittest.TestCase):
@@ -137,6 +151,57 @@ class ToolCallTest(unittest.TestCase):
             {"slowmo", "stabilize", "trackreframe", "clog3", "grade",
              "transition", "lowerthird", "proxy"},
             set(report["commands"]))
+
+    def test_unknown_job_status_is_tool_error(self):
+        response = call("tools/call", {"name": "media_kernel_job_status",
+                                       "arguments": {"job_id": "job-nope"}})
+        result = response["result"]
+        self.assertTrue(result["isError"])
+        self.assertIn("unknown job_id",
+                      json.loads(result["content"][0]["text"])["error"])
+
+    def test_background_must_be_boolean_and_args_validated(self):
+        bad_flag = call("tools/call", {"name": "media_kernel_doctor",
+                                       "arguments": {"background": "yes"}})
+        self.assertTrue(bad_flag["result"]["isError"])
+        missing = call("tools/call", {"name": "media_kernel_proxy",
+                                      "arguments": {"background": True}})
+        self.assertTrue(missing["result"]["isError"])
+        self.assertIn("missing required argument",
+                      json.loads(missing["result"]["content"][0]["text"])["error"])
+
+    @unittest.skipUnless(find_ffmpeg(), "ffmpeg not available")
+    def test_background_proxy_job_completes_via_status_poll(self):
+        ffmpeg = find_ffmpeg()
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "clip.mp4"
+            subprocess.run(
+                [ffmpeg, "-y", "-hide_banner", "-f", "lavfi",
+                 "-i", "color=c=0x306080:s=128x96:r=10:d=1",
+                 "-c:v", "libx264", "-pix_fmt", "yuv420p", str(source)],
+                capture_output=True, check=True, timeout=120)
+            started = call("tools/call", {
+                "name": "media_kernel_proxy",
+                "arguments": {"source": str(source), "scale": 0.5,
+                              "background": True}})["result"]
+            self.assertFalse(started["isError"])
+            job_id = started["structuredContent"]["job_id"]
+            self.assertTrue(job_id.startswith("job-"))
+            self.assertEqual(started["structuredContent"]["tool"],
+                             "media_kernel_proxy")
+            deadline = time.time() + 120
+            payload = {}
+            while time.time() < deadline:
+                polled = call("tools/call", {
+                    "name": "media_kernel_job_status",
+                    "arguments": {"job_id": job_id}})["result"]
+                payload = json.loads(polled["content"][0]["text"])
+                if payload["status"] != "running":
+                    break
+                time.sleep(0.2)
+            self.assertEqual(payload["status"], "succeeded", payload)
+            self.assertEqual(payload["job_id"], job_id)
+            self.assertTrue(Path(payload["output"]).is_file())
 
 
 class StdioSessionTest(unittest.TestCase):
