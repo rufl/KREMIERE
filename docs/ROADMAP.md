@@ -18,6 +18,17 @@ plus transition variety, complete the profile. Kernel slices land in
 that order: cuts, optical retime, parametric grade, then xfade
 transitions and animated lower thirds as background kernel commands.
 
+Target-user audio (2026-12-12) sharpens the profile: all speed work
+is optical-flow (slow, speed-up and timelapse) because it best
+preserves bitrate/quality at high resolution — and lower resolutions
+should not lose much quality either; color wants DaVinci-style
+parameter diversity with fine adjustment instead of LUT/preset
+dependence (Lumetri reads as too sensitive to coarse parameters);
+text/motion means Premiere-style ready-made presets — the user does
+not do After Effects work — with basic animated lower thirds (GC);
+effects are almost unused beyond transitions, and the requested
+transition variety is specifically glitch, passes and hard cuts.
+
 ## Kernel strategy (concentrate OSS parity work, brute-force the gaps)
 
 Kdenlive stays the live frontend (timeline, monitors, native effects,
