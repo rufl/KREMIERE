@@ -122,6 +122,119 @@ def load_index(path):
     return data
 
 
+def _sqlite_connect_ro(path):
+    """Open a saved index database read-only; ValueError when it is not one."""
+    import sqlite3
+    target = Path(path)
+    if not target.is_file():
+        raise ValueError(f"Media index database not found: {target}")
+    conn = sqlite3.connect(f"file:{target.as_posix()}?mode=ro", uri=True)
+    try:
+        found = conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='sources'"
+        ).fetchone()
+    except sqlite3.DatabaseError as exc:
+        conn.close()
+        raise ValueError(f"Not a media index database: {exc}") from exc
+    if found is None:
+        conn.close()
+        raise ValueError("Not a media index database (missing sources table).")
+    return conn
+
+
+def save_index_sqlite(index, path):
+    """Write index to a SQLite file (meta/sources/ranges/errors tables).
+
+    An existing file at ``path`` is replaced; callers wanting uniqueness
+    pass ``unique_output`` results (the panel does).
+    """
+    import sqlite3
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists():
+        target.unlink()
+    conn = sqlite3.connect(target)
+    try:
+        conn.executescript("""
+            CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
+            CREATE TABLE sources (source TEXT PRIMARY KEY, srt TEXT,
+                duration REAL, has_video INTEGER, has_audio INTEGER,
+                loudness TEXT);
+            CREATE TABLE ranges (source TEXT, start REAL, end REAL,
+                kind TEXT, text TEXT);
+            CREATE INDEX ranges_source ON ranges (source, start);
+            CREATE TABLE errors (source TEXT, error TEXT);
+            """)
+        conn.executemany("INSERT INTO meta VALUES (?, ?)", [
+            ("version", "1"),
+            ("created_at", str(index.get("created_at") or "")),
+        ])
+        for entry in index.get("sources") or []:
+            conn.execute(
+                "INSERT INTO sources VALUES (?, ?, ?, ?, ?, ?)",
+                (entry.get("source", ""), entry.get("srt"), entry.get("duration"),
+                 1 if entry.get("has_video") else 0,
+                 1 if entry.get("has_audio") else 0,
+                 json.dumps(entry.get("loudness"), ensure_ascii=False)))
+            conn.executemany(
+                "INSERT INTO ranges VALUES (?, ?, ?, ?, ?)",
+                [(entry.get("source", ""), r["start"], r["end"], r["kind"],
+                  r.get("text", "")) for r in entry.get("ranges") or []])
+        conn.executemany(
+            "INSERT INTO errors VALUES (?, ?)",
+            [(e.get("source", ""), e.get("error", ""))
+             for e in index.get("errors") or []])
+        conn.commit()
+    finally:
+        conn.close()
+    return target
+
+
+def load_index_sqlite(path):
+    """Load a SQLite index back into the same dict shape as ``load_index``."""
+    conn = _sqlite_connect_ro(path)
+    try:
+        meta = dict(conn.execute("SELECT key, value FROM meta"))
+        sources = []
+        for source, srt, duration, has_video, has_audio, loudness in conn.execute(
+                "SELECT source, srt, duration, has_video, has_audio, loudness "
+                "FROM sources ORDER BY source"):
+            ranges = [{"start": start, "end": end, "kind": kind, "text": text}
+                      for start, end, kind, text in conn.execute(
+                          "SELECT start, end, kind, text FROM ranges "
+                          "WHERE source = ? ORDER BY start, kind", (source,))]
+            sources.append({
+                "source": source, "srt": srt, "duration": duration,
+                "has_video": bool(has_video), "has_audio": bool(has_audio),
+                "loudness": json.loads(loudness) if loudness else None,
+                "events": [r for r in ranges if r["kind"] != "transcript"],
+                "ranges": ranges})
+        errors = [{"source": s, "error": e} for s, e in
+                  conn.execute("SELECT source, error FROM errors ORDER BY source")]
+    finally:
+        conn.close()
+    return {"version": 1, "created_at": meta.get("created_at") or None,
+            "sources": sources, "errors": errors}
+
+
+def search_index_sqlite(path, query):
+    """Search ranges in a saved SQLite index (all terms, case-insensitive)."""
+    conn = _sqlite_connect_ro(path)
+    try:
+        clauses, params = [], []
+        for term in (t.casefold() for t in str(query).split()):
+            escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            clauses.append("lower(kind || ' ' || text) LIKE ? ESCAPE '\\'")
+            params.append(f"%{escaped}%")
+        sql = ("SELECT source, start, end, kind, text FROM ranges"
+               + (f" WHERE {' AND '.join(clauses)}" if clauses else "")
+               + " ORDER BY lower(source), start, kind")
+        return [{"source": s, "start": a, "end": b, "kind": k, "text": t}
+                for s, a, b, k, t in conn.execute(sql, params)]
+    finally:
+        conn.close()
+
+
 def show_media_index(parent, media=None, job_store=None):
     """Open the folder media search panel."""
     import threading
@@ -282,6 +395,41 @@ def show_media_index(parent, media=None, job_store=None):
         except (OSError, ValueError) as exc:
             messagebox.showerror("Media search", str(exc), parent=window)
 
+    def export_sqlite():
+        if state["index"] is None:
+            return
+        try:
+            folder = Path(folder_var.get())
+            if folder.is_dir():
+                target = save_index_sqlite(state["index"],
+                                           unique_output(folder / "media_index.db"))
+            else:
+                chosen = filedialog.asksaveasfilename(
+                    parent=window, defaultextension=".db",
+                    initialfile="media_index.db",
+                    filetypes=[("Media index database", "*.db *.sqlite *.sqlite3")])
+                if not chosen:
+                    return
+                target = save_index_sqlite(state["index"], chosen)
+            status_var.set(f"Saved {target.name}.")
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Media search", str(exc), parent=window)
+
+    def load_sqlite():
+        chosen = filedialog.askopenfilename(
+            parent=window,
+            filetypes=[("Media index database", "*.db *.sqlite *.sqlite3")])
+        if not chosen:
+            return
+        try:
+            state["index"] = load_index_sqlite(chosen)
+            folder_var.set(str(Path(chosen).resolve().parent))
+            refresh()
+            status_var.set(f"Loaded {Path(chosen).name}: "
+                           f"{len(state['index']['sources'])} source(s).")
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Media search", str(exc), parent=window)
+
     row = ttk.Frame(body)
     row.pack(fill="x", pady=6)
     build_button = ttk.Button(row, text="Build index", command=build)
@@ -289,3 +437,5 @@ def show_media_index(parent, media=None, job_store=None):
     ttk.Button(row, text="Preview selected", command=preview).pack(side="left", padx=8)
     ttk.Button(row, text="Save index JSON", command=export).pack(side="left")
     ttk.Button(row, text="Load index JSON", command=load).pack(side="left", padx=8)
+    ttk.Button(row, text="Save index SQLite", command=export_sqlite).pack(side="left", padx=8)
+    ttk.Button(row, text="Load index SQLite", command=load_sqlite).pack(side="left", padx=8)

@@ -132,6 +132,74 @@ class GeneratedIndexTest(unittest.TestCase):
             self.assertEqual(calls, [("alpha.wav", True, False),
                                      ("broken.wav", False, True)])
 
+def sample_index():
+    return {
+        "version": 1, "created_at": "2026-01-01T00:00:00+00:00",
+        "sources": [
+            {"source": "/v/alpha.wav", "srt": "/v/alpha.srt", "duration": 3.0,
+             "has_video": False, "has_audio": True,
+             "loudness": {"integrated": -14.0}, "events": [],
+             "ranges": [
+                 {"start": 0.0, "end": 1.0, "kind": "transcript",
+                  "text": "Hello Interview"},
+                 {"start": 1.0, "end": 2.0, "kind": "silence", "text": "silence"},
+                 {"start": 2.0, "end": 3.0, "kind": "transcript",
+                  "text": "100% sure now"}]},
+            {"source": "/v/beta.wav", "srt": None, "duration": 2.0,
+             "has_video": True, "has_audio": True, "loudness": None, "events": [],
+             "ranges": [
+                 {"start": 0.5, "end": 1.5, "kind": "transcript",
+                  "text": "cooking interview tips"},
+                 {"start": 1.5, "end": 2.0, "kind": "transcript",
+                  "text": "1000 items counted"}]},
+        ],
+        "errors": [{"source": "/v/bad.wav", "error": "boom"}],
+    }
+
+
+class SqliteIndexTest(unittest.TestCase):
+    def test_roundtrip(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = media_index.save_index_sqlite(
+                sample_index(), Path(folder) / "idx.db")
+            loaded = media_index.load_index_sqlite(path)
+            self.assertEqual(loaded["created_at"], "2026-01-01T00:00:00+00:00")
+            self.assertEqual(loaded["errors"],
+                             [{"source": "/v/bad.wav", "error": "boom"}])
+            self.assertEqual(len(loaded["sources"]), 2)
+            alpha, beta = loaded["sources"]
+            self.assertEqual(alpha["srt"], "/v/alpha.srt")
+            self.assertEqual(alpha["loudness"], {"integrated": -14.0})
+            self.assertFalse(alpha["has_video"])
+            self.assertTrue(beta["has_video"])
+            self.assertEqual(alpha["ranges"][0]["text"], "Hello Interview")
+            self.assertEqual(beta["ranges"][1]["text"], "1000 items counted")
+
+    def test_search_sqlite(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = media_index.save_index_sqlite(
+                sample_index(), Path(folder) / "idx.db")
+            hits = media_index.search_index_sqlite(path, "INTERVIEW")
+            self.assertEqual([h["source"] for h in hits],
+                             ["/v/alpha.wav", "/v/beta.wav"])
+            hits = media_index.search_index_sqlite(path, "cooking interview")
+            self.assertEqual([h["text"] for h in hits], ["cooking interview tips"])
+            hits = media_index.search_index_sqlite(path, "100%")
+            self.assertEqual([h["text"] for h in hits], ["100% sure now"])
+            self.assertEqual(len(media_index.search_index_sqlite(path, "")), 5)
+
+    def test_invalid_database(self):
+        with tempfile.TemporaryDirectory() as folder:
+            bad = Path(folder) / "bad.db"
+            bad.write_text("not a database", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                media_index.load_index_sqlite(bad)
+            with self.assertRaises(ValueError):
+                media_index.search_index_sqlite(bad, "x")
+            with self.assertRaises(ValueError):
+                media_index.load_index_sqlite(Path(folder) / "missing.db")
+
+
 class GuiTest(unittest.TestCase):
     def test_media_index_constructs(self):
         import tkinter as tk

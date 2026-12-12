@@ -232,11 +232,12 @@ def offsets_json(rows):
     return json.dumps(rows, indent=2, ensure_ascii=False) + "\n"
 
 
-def show_multicam_sync(parent, ffmpeg=None, media=None):
+def show_multicam_sync(parent, ffmpeg=None, media=None, job_store=None):
     import threading
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox
     from ffmpeg_tools import find_ffmpeg
+    from job_manager import manual_job
 
     ffmpeg = ffmpeg or find_ffmpeg()
     window = tk.Toplevel(parent)
@@ -300,8 +301,18 @@ def show_multicam_sync(parent, ffmpeg=None, media=None):
         status_var.set("Syncing…")
 
         def work():
-            try:
+            def job(record_id):
                 rows = sync_offsets(ffmpeg, reference, list(others))
+                if record_id:
+                    for r in rows:
+                        job_store.append_log(
+                            record_id,
+                            f"{Path(r['file']).name}: delay {r['delay_seconds']:.3f}s "
+                            f"(correlation {r['coefficient']:.2f})")
+                return rows
+            try:
+                rows, _record_id = manual_job(job_store, "multicam-sync",
+                                              Path(reference).name, reference, job)
                 lines = [f"{Path(r['file']).name}: delay {r['delay_seconds']:.3f}s "
                          f"(correlation {r['coefficient']:.2f})" for r in rows]
 
@@ -320,7 +331,6 @@ def show_multicam_sync(parent, ffmpeg=None, media=None):
                     for button in buttons:
                         button.configure(state="normal")
                 window.after(0, failed)
-        threading.Thread(target=work, daemon=True).start()
 
     def do_save():
         rows = state["rows"]

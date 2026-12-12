@@ -424,3 +424,14 @@ the Hub panel, and a rendered `<stem>_cleaned` copy plus
 `<stem>_cleanup.json` cut report reusing the silence-trim renderer.
 Rendered copy only — no editable rough-cut project export yet. Analyze
 and render record Job manager jobs. 166 tests.
+
+## Unreleased (feature branch after v1.19.0) - 2026-12-12 - SQLite media index + multicam sync job records
+
+`media_index` gains SQLite persistence: `save_index_sqlite` (meta/
+sources/ranges/errors tables, unique `media_index.db` from the panel),
+`load_index_sqlite` (same dict shape as JSON load), and
+`search_index_sqlite` (all-terms, case-insensitive, LIKE-escaped;
+invalid files raise ValueError). Panel gains Save/Load index SQLite
+buttons. Multicam sync now records a Job manager job (per-clip delay
+lines in its log; CSV/JSON outputs unchanged) — the last Hub tool routed.
+169 tests.

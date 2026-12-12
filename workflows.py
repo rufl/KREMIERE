@@ -234,7 +234,7 @@ def show_hub(root, state_dir, media=None):
     ttk.Button(frame, text="Transcribe / captions panel", command=transcript_tools).pack(anchor="w", pady=2)
     def multicam_tools():
         from multicam import show_multicam_sync
-        show_multicam_sync(root, None, selected.get() or None)
+        show_multicam_sync(root, None, selected.get() or None, job_store=job_store())
     ttk.Button(frame, text="Multicam audio sync", command=multicam_tools).pack(anchor="w", pady=2)
     def color_presets():
         from color_presets import show_color_presets

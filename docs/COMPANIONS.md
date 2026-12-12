@@ -199,9 +199,10 @@ way (their `.log` stays beside the output). Media review analyses,
 dialogue-ducking renders and media-index builds record manual multi-step
 jobs (per-file lines in the index log; the media-review record gains its
 output path when the JSON report is saved). Other Hub tools keep their
-existing per-tool records for now (rough-cut `job.json`, multicam
-CSV/JSON). Media-tools actions and transcribe/range-render/project-marker
-jobs record through their panels' shared thread helpers the same way.
+existing per-tool records for now (rough-cut `job.json`); multicam sync
+also records a job (its CSV/JSON outputs stay per-tool files).
+Media-tools actions and transcribe/range-render/project-marker jobs
+record through their panels' shared thread helpers the same way.
 
 ## Project media search (feature branch after v1.19.0)
 
@@ -213,8 +214,12 @@ recorded in the index's error list and does not stop the others. Search
 covers all files at once (every term must match) with preview per hit; all
 times are source-media times. **Save index JSON** writes a unique
 `media_index.json` in the folder; **Load index JSON** reopens a snapshot.
-Rebuild after media/SRT changes — the index does not watch folders, inspect
-the open timeline, or use a database/visual AI yet.
+**Save index SQLite** writes a unique `media_index.db` (meta/sources/
+ranges/errors tables) holding the same snapshot, **Load index SQLite**
+reopens it, and `search_index_sqlite` queries a saved database directly
+(all terms, case-insensitive, LIKE-escaped). Rebuild after media/SRT
+changes — the index does not watch folders, inspect the open timeline,
+or use visual AI.
 
 ## Boundaries
 
