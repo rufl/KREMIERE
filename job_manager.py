@@ -166,6 +166,48 @@ class JobStore:
             self._live.pop(job_id, None)
 
 
+def _result_output(result):
+    """Recorded output for a panel result: a Path, or a (Path, ...) tuple."""
+    if isinstance(result, Path):
+        return str(result)
+    if isinstance(result, tuple) and result and isinstance(result[0], Path):
+        return str(result[0])
+    return None
+
+
+def output_path_of(record):
+    """The record's output file when it exists on disk, else None."""
+    raw = record.get("output") if record else None
+    if not raw:
+        return None
+    path = Path(raw)
+    return path if path.is_file() else None
+
+
+def reveal_output(record):
+    """Reveal the job output in the OS file manager; return the shown path.
+
+    Selects the file where the platform supports it (Windows Explorer
+    ``/select``, macOS ``open -R``); elsewhere, and when the output is
+    missing, opens the containing folder (log folder as last fallback).
+    Importing into Kdenlive stays an explicit user action.
+    """
+    target = output_path_of(record)
+    if target is None:
+        target = Path(record["output"]) if record.get("output") else Path(record["log"])
+        folder = target if target.is_dir() else target.parent
+        open_with_default(folder)
+        return folder
+    if sys.platform == "win32":
+        from processes import spawn_external
+        spawn_external(["explorer", f"/select,{target}"], close_fds=True)
+    elif sys.platform == "darwin":
+        from processes import spawn_external
+        spawn_external(["open", "-R", str(target)], close_fds=True)
+    else:
+        open_with_default(target.parent)
+    return target
+
 def manual_job(store, kind, label, source, work):
     """Run ``work(record_id)`` as a durable manual job; return (result, job_id).
 
@@ -182,8 +224,7 @@ def manual_job(store, kind, label, source, work):
     except Exception as exc:
         store.finish(job_id, "failed", error=exc)
         raise
-    store.finish(job_id, "succeeded",
-                 output=str(result) if isinstance(result, Path) else None)
+    store.finish(job_id, "succeeded", output=_result_output(result))
     return result, job_id
 
 
@@ -356,12 +397,37 @@ def show_job_manager(parent, store):
         except OSError as exc:
             messagebox.showerror("Job manager", str(exc), parent=window)
 
+    def reveal_selected():
+        record = selected()
+        if not record:
+            return
+        try:
+            shown = reveal_output(record)
+            status_var.set(f"Revealed {shown}")
+        except OSError as exc:
+            messagebox.showerror("Job manager", str(exc), parent=window)
+
+    def copy_output_path():
+        record = selected()
+        target = output_path_of(record)
+        if target is None and record and record.get("output"):
+            target = Path(record["output"])
+        if target is None:
+            status_var.set("This job has no recorded output path.")
+            return
+        window.clipboard_clear()
+        window.clipboard_append(str(target))
+        window.update_idletasks()
+        status_var.set(f"Copied output path: {target}")
+
     row = ttk.Frame(body)
     row.pack(fill="x")
     ttk.Button(row, text="Refresh", command=refresh).pack(side="left")
     ttk.Button(row, text="Cancel selected", command=cancel_selected).pack(side="left", padx=8)
     ttk.Button(row, text="Open log", command=open_log).pack(side="left")
     ttk.Button(row, text="Open output folder", command=open_output_folder).pack(side="left", padx=8)
+    ttk.Button(row, text="Reveal output", command=reveal_selected).pack(side="left")
+    ttk.Button(row, text="Copy output path", command=copy_output_path).pack(side="left", padx=8)
     refresh()
 
     def poll():

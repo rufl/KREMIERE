@@ -4,6 +4,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -216,6 +217,60 @@ class ManualJobTest(unittest.TestCase):
         record = self.store.list()[0]
         self.assertEqual(record["status"], "failed")
         self.assertIn("boom", record["error"])
+
+    def test_tuple_path_result_becomes_output(self):
+        out = self.folder / "spoken.wav"
+        _result, job_id = job_manager.manual_job(
+            self.store, "text-to-speech", "voice.onnx", "voice.onnx",
+            lambda rid: (out, {"output": str(out)}))
+        self.assertEqual(self.store.get(job_id)["output"], str(out))
+
+    def test_non_path_tuple_result_has_no_output(self):
+        _result, job_id = job_manager.manual_job(
+            self.store, "media-review", "clip.mp4", "clip.mp4",
+            lambda rid: ("report text", {"k": 1}))
+        self.assertIsNone(self.store.get(job_id)["output"])
+
+
+class RevealOutputTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp(prefix="kremiere-reveal-"))
+        self.addCleanup(shutil.rmtree, self.folder, True)
+        self.output = self.folder / "out.wav"
+        self.output.write_bytes(b"x")
+        self.record = {"output": str(self.output), "log": str(self.folder / "job.log")}
+
+    def test_output_path_of(self):
+        self.assertEqual(job_manager.output_path_of(self.record), self.output)
+        self.assertIsNone(job_manager.output_path_of(
+            {"output": str(self.folder / "gone.wav")}))
+        self.assertIsNone(job_manager.output_path_of({}))
+        self.assertIsNone(job_manager.output_path_of(None))
+
+    def test_reveal_windows_selects_file(self):
+        seen = []
+        with mock.patch.object(job_manager.sys, "platform", "win32"), \
+                mock.patch("processes.spawn_external",
+                           lambda argv, **kw: seen.append(argv)):
+            shown = job_manager.reveal_output(self.record)
+        self.assertEqual(shown, self.output)
+        self.assertEqual(seen, [["explorer", f"/select,{self.output}"]])
+
+    def test_reveal_macos_uses_open_R(self):
+        seen = []
+        with mock.patch.object(job_manager.sys, "platform", "darwin"), \
+                mock.patch("processes.spawn_external",
+                           lambda argv, **kw: seen.append(argv)):
+            job_manager.reveal_output(self.record)
+        self.assertEqual(seen, [["open", "-R", str(self.output)]])
+
+    def test_reveal_fallback_opens_folder(self):
+        seen = []
+        record = {"log": str(self.folder / "job.log")}
+        with mock.patch.object(job_manager, "open_with_default", seen.append):
+            shown = job_manager.reveal_output(record)
+        self.assertEqual(shown, self.folder)
+        self.assertEqual(seen, [self.folder])
 
 
 class GuiTest(unittest.TestCase):

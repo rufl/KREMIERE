@@ -688,3 +688,13 @@ length scale 0.1-10). ``synthesize`` sends the text on stdin, renders a
 spoken WAV, verifies non-empty output, and writes a JSON report beside
 it; the job is registered in the Job manager. No model bundled or
 downloaded; real-voice listening acceptance pending. 280 tests.
+
+## Unreleased (after v1.25.0) - 2026-12-12 - Job manager reveal/copy output
+
+``manual_job`` now records the output of ``(Path, report)`` panel results
+(music fit, TTS, ducking), not just bare Path returns.
+``job_manager.reveal_output`` selects the recorded output in the OS file
+manager (Windows ``explorer /select``, macOS ``open -R``, folder fallback
+elsewhere or when the output is missing), and the Job manager panel gains
+**Reveal output** and **Copy output path** actions. Importing into
+Kdenlive remains an explicit user action. 286 tests.

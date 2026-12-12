@@ -161,7 +161,7 @@ apps, nothing downloaded or bundled):
   a new music-only WAV from separate dialogue and music stems aligned at
   time zero. Threshold, ratio, attack and release are adjustable in the Hub.
   It does not create live track-volume keyframes or follow timeline edits.
-  Generated-media tests cover both tools (280 tests); live
+  Generated-media tests cover both tools (286 tests); live
 Kdenlive return and real-footage acceptance remain pending.
 
 ## Candidate small CLIs — assessed, not yet onboard
@@ -259,8 +259,10 @@ binary/model path, the new-file-only discipline, and real-media acceptance.
    .rawr background preview, and Auto-Editor output on native Windows and Linux
    Kdenlive. Current tests validate the launcher/UI/contracts with test doubles.
 2. **Durable job tracking and return:** model source, selected range, frame rate,
-   audio channels, expected outputs and cancellation. Show finished outputs for
-   explicit import; do not silently relink every use of a shared source.
+   audio channels, expected outputs and cancellation. Job manager records
+   panel outputs (including `(Path, report)` results), reveals the file in
+   the OS file manager, and copies its path for explicit import; do not
+   silently relink every use of a shared source.
 3. **Native color workflow:** validate a reusable grouped effect stack against
    installed filter IDs and build-specific parameter schemas. A unified dock needs
    a Kdenlive extension/fork with native parameter/keyframe access.
