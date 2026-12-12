@@ -414,3 +414,13 @@ lifecycle blocks in media review, ducking and media index. Media-tools
 actions record through `busy()`, transcribe/range-render/project-marker
 jobs through `run_in_thread()`; the synchronous SRT export stays
 unrecorded. Multicam sync is the last Hub tool not yet routed. 158 tests.
+
+## Unreleased (feature branch after v1.19.0) - 2026-12-12 - Transcript cleanup (filler/pause cuts)
+
+`transcript_cleanup.py` adds SRT-level cleanup: filler-only segments
+(word-level cuts when word timings exist; "like" deliberately excluded),
+pauses at or over a threshold (default 0.8 s), per-cut ffplay preview in
+the Hub panel, and a rendered `<stem>_cleaned` copy plus
+`<stem>_cleanup.json` cut report reusing the silence-trim renderer.
+Rendered copy only — no editable rough-cut project export yet. Analyze
+and render record Job manager jobs. 166 tests.

@@ -83,6 +83,10 @@ provided in this release.
 - **Dialogue ducking:** select music and dialogue stems aligned from time
   zero; FFmpeg renders a new music-only WAV with sidechain compression.
   Import the result explicitly. The Hub does not read timeline tracks.
+- **Transcript cleanup:** from a matching SRT, propose filler-only segments
+  (word-level when timings exist) and long pauses, preview each cut, and
+  render a cleaned copy plus a JSON cut report. A rendered copy — not an
+  editable rough-cut project or timeline edit.
 - **Small creative LUT builder:** export an original `.cube` look from exposure,
   contrast, saturation and warm-tint controls; apply it with native Apply LUT.
   It is a display-referred creative transform, not log/HDR color management.
@@ -114,7 +118,7 @@ back when a tool has no native round-trip format.
 | Source media QC / search | Hub media review: black/frozen/silence scans, loudness, searchable SRT ranges with preview, JSON report | Single source file at source-media times; no timeline inspection or project-wide index yet |
 | Source / Program | Kdenlive Clip / Project Monitor | Independent native widgets and behavior |
 | Menu/theme overlays | Original configuration/reference files; KDE color scheme verified live in Kdenlive 26.08.3 | Custom-painted surfaces (timeline ruler/playhead, monitor overlays) are not recolorable via config |
-| Release validation | 158 unit tests; native frozen smoke checks on both OSes for v1.19.0 | Not a side-by-side Premiere test or a certification of native Kdenlive integration |
+| Release validation | 166 unit tests; native frozen smoke checks on both OSes for v1.19.0 | Not a side-by-side Premiere test or a certification of native Kdenlive integration |
 
 See the [capability map and prioritized integration work](docs/WORKFLOW_GAPS.md) for
 color, graphics, transcript editing, audio, stabilization and interchange.
