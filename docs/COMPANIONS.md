@@ -184,6 +184,19 @@ trim/loop. Loop points are source boundaries, not musical phrases —
 real-music listening acceptance is pending. Render records a Job
 manager job.
 
+## RNNoise denoise (feature branch after v1.20.0)
+
+The Hub **RNNoise denoise** panel renders a denoised speech WAV via FFmpeg's
+`arnndn` filter. The user supplies a `.rnnn` model file (the whisper model's
+pattern; no model is bundled or downloaded), and the FFmpeg build must
+include librnnoise — builds without the filter get a clear error. Mix is
+adjustable (-1...1, default 1). Output is a new `<stem>_denoised.wav` plus a
+`<stem>_denoise.json` report, recorded as a Job manager job; import it
+explicitly. Verified end-to-end in a Linux container with a downloaded
+`std.rnnn` model (noise-only segment RMS 2319 -> 34 on generated media);
+the generated-media test runs when the filter and
+`KREMIERE_RNNOISE_MODEL` are present.
+
 ## Transcript cleanup (v1.20.0)
 
 The Hub **Transcript cleanup** panel takes a media file plus an SRT

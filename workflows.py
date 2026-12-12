@@ -274,6 +274,10 @@ def show_hub(root, state_dir, media=None):
         from music_fit import show_music_fit
         show_music_fit(root, selected.get() or None, job_store=job_store())
     ttk.Button(frame, text="Fit music to duration", command=music_fit).pack(anchor="w", pady=2)
+    def denoise_tools():
+        from denoise import show_denoise
+        show_denoise(root, selected.get() or None, job_store=job_store())
+    ttk.Button(frame, text="RNNoise denoise (speech WAV)", command=denoise_tools).pack(anchor="w", pady=2)
     def transcript_cleanup():
         from transcript_cleanup import show_transcript_cleanup
         show_transcript_cleanup(root, selected.get() or None, job_store=job_store())

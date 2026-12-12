@@ -88,6 +88,9 @@ provided in this release.
   or before the target (plain trim/loop without it); renders a new
   `<stem>_fit.wav` plus a JSON fit report. Loop points are not musical
   phrases; real-music listening acceptance is pending.
+- **RNNoise denoise:** speech cleanup via FFmpeg's `arnndn` filter with a
+  user-supplied `.rnnn` model (not bundled); builds without librnnoise
+  report the missing filter instead of failing silently.
 - **Transcript cleanup:** from a matching SRT, propose filler-only segments
   (word-level when timings exist) and long pauses, preview each cut, and
 render a cleaned copy plus a `<stem>_cleanup.json` cut report, or export
@@ -125,7 +128,7 @@ back when a tool has no native round-trip format.
 | Source media QC / search | Hub media review: black/frozen/silence scans, loudness, searchable SRT ranges with preview, JSON report | Single source file at source-media times; no timeline inspection or project-wide index yet |
 | Source / Program | Kdenlive Clip / Project Monitor | Independent native widgets and behavior |
 | Menu/theme overlays | Original configuration/reference files; KDE color scheme verified live in Kdenlive 26.08.3 | Custom-painted surfaces (timeline ruler/playhead, monitor overlays) are not recolorable via config |
-| Release validation | 183 unit tests; native frozen smoke checks on both OSes for v1.20.0 | Not a side-by-side Premiere test or a certification of native Kdenlive integration |
+Release validation | 188 unit tests; native frozen smoke checks on both OSes for v1.19.0 | Not a side-by-side Premiere test or a certification of native Kdenlive integration
 
 See the [capability map and prioritized integration work](docs/WORKFLOW_GAPS.md) for
 color, graphics, transcript editing, audio, stabilization and interchange.

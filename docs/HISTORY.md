@@ -465,3 +465,14 @@ Job manager record. Aubiotrack output format verified in a Linux
 container (one float beat-time per line); generated-media tests assert
 loop/trim output durations. Real-music listening acceptance pending.
 183 tests.
+
+## Unreleased (feature branch after v1.20.0) - 2026-12-12 - RNNoise denoise
+
+`denoise.py` adds Hub **RNNoise denoise**: a speech WAV denoised through
+FFmpeg's `arnndn` filter with a user-supplied `.rnnn` model (none bundled),
+mix -1...1, `<stem>_denoised.wav` + `<stem>_denoise.json` report, Job
+manager record. Builds without librnnoise report the missing filter.
+End-to-end verified in a Linux container with a downloaded `std.rnnn`
+model (generated noise-only segment RMS 2319 -> 34; tone preserved);
+integration test runs when filter + `KREMIERE_RNNOISE_MODEL` are present.
+188 tests.
