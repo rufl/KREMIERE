@@ -454,10 +454,11 @@ def scene_markers_to_project(ffmpeg, source, project_path):
     return output, len(cuts)
 
 
-def show_media_tools(parent, media):
+def show_media_tools(parent, media, job_store=None):
     import threading
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox
+    from job_manager import manual_job
     ffmpeg = find_ffmpeg()
     window = tk.Toplevel(parent); window.title("Media tools (FFmpeg)")
     window.geometry("700x590")
@@ -496,7 +497,7 @@ def show_media_tools(parent, media):
     status_var = tk.StringVar(value="Measure first, or pick a preset and normalize." if ffmpeg else "")
     ttk.Label(body, textvariable=status_var, wraplength=640).pack(anchor="w", pady=10)
     buttons = []
-    def busy(fn, done):
+    def busy(fn, done, label=None):
         if not ffmpeg:
             messagebox.showerror("Media tools", "FFmpeg not found (see above).", parent=window); return
         source = source_var.get()
@@ -506,9 +507,14 @@ def show_media_tools(parent, media):
             button.configure(state="disabled")
         status_var.set("Working…")
         def work():
-            try:
+            def job(record_id):
                 text = fn(Path(source))
-                window.after(0, lambda: (status_var.set(text), [b.configure(state="normal") for b in buttons]))
+                if record_id:
+                    job_store.append_log(record_id, text)
+                return text
+            try:
+                text, _record_id = manual_job(job_store, "media-tools", label or fn.__name__, source, job)
+                window.after(0, lambda text=text: (status_var.set(text), [b.configure(state="normal") for b in buttons]))
             except Exception as exc:  # surface any tool failure in the window
                 window.after(0, lambda exc=exc: (status_var.set(str(exc)), [b.configure(state="normal") for b in buttons]))
         threading.Thread(target=work, daemon=True).start()
@@ -572,12 +578,12 @@ def show_media_tools(parent, media):
         return f"Detected scene cuts and wrote {count} timeline markers into project copy {output.name}."
     for label, fn in [("Measure loudness", do_measure), ("Normalize loudness", do_normalize),
                       ("Remove silences", do_trim), ("Scene chapters", do_scenes)]:
-        button = ttk.Button(body, text=label, command=lambda fn=fn: busy(fn, None))
+        button = ttk.Button(body, text=label, command=lambda fn=fn, label=label: busy(fn, None, label))
         button.pack(anchor="w", pady=2)
         buttons.append(button)
     for label, fn in [("Denoise / dehum audio", do_denoise),
                       ("Render reframed copy", do_reframe),
                       ("Scene markers into project copy…", do_project_markers)]:
-        button = ttk.Button(body, text=label, command=lambda fn=fn: busy(fn, None))
+        button = ttk.Button(body, text=label, command=lambda fn=fn, label=label: busy(fn, None, label))
         button.pack(anchor="w", pady=2)
         buttons.append(button)

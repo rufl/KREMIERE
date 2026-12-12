@@ -181,6 +181,43 @@ class LifecycleTest(unittest.TestCase):
         self.assertEqual(reopened.get(record["id"])["status"], "interrupted")
 
 
+class ManualJobTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp(prefix="kremiere-jobs-manual-"))
+        self.addCleanup(shutil.rmtree, self.folder, True)
+        self.store = JobStore(self.folder / "jobs")
+
+    def test_none_store_passthrough(self):
+        seen = []
+        result, job_id = job_manager.manual_job(
+            None, "kind", "label", "src", lambda rid: seen.append(rid) or 42)
+        self.assertEqual(result, 42)
+        self.assertIsNone(job_id)
+        self.assertEqual(seen, [None])
+
+    def test_success_path_output_and_log(self):
+        out = self.folder / "out.wav"
+        def work(record_id):
+            self.store.append_log(record_id, "working")
+            return out
+        result, job_id = job_manager.manual_job(
+            self.store, "dialogue-duck", "music.wav", "music.wav", work)
+        self.assertEqual(result, out)
+        record = self.store.get(job_id)
+        self.assertEqual(record["status"], "succeeded")
+        self.assertEqual(record["output"], str(out))
+        self.assertIn("working", Path(record["log"]).read_text(encoding="utf-8"))
+
+    def test_failure_finishes_failed_and_reraises(self):
+        def work(record_id):
+            raise RuntimeError("boom")
+        with self.assertRaises(RuntimeError):
+            job_manager.manual_job(self.store, "transcribe", "clip.wav", "clip.wav", work)
+        record = self.store.list()[0]
+        self.assertEqual(record["status"], "failed")
+        self.assertIn("boom", record["error"])
+
+
 class GuiTest(unittest.TestCase):
     def test_job_manager_constructs(self):
         import tkinter as tk

@@ -128,6 +128,7 @@ def show_media_index(parent, media=None, job_store=None):
     from queue import Empty, Queue
     import tkinter as tk
     from tkinter import filedialog, messagebox, ttk
+    from job_manager import manual_job
 
     ffmpeg = find_ffmpeg()
     window = tk.Toplevel(parent)
@@ -214,26 +215,20 @@ def show_media_index(parent, media=None, job_store=None):
         status_var.set("Indexing media folder...")
 
         def work():
-            record_id = None
-            if job_store is not None:
-                record = job_store.create("media-index", f"Index {folder.name}", [],
-                                          source=str(folder))
-                record_id = record["id"]
-                job_store.begin(record_id)
-                job_store.append_log(record_id, f"Indexing {folder}")
-            def progress(src, ok, detail):
+            def job(record_id):
                 if record_id:
-                    job_store.append_log(record_id,
-                                         f"{'ok' if ok else 'FAIL'} {Path(src).name} {detail}".rstrip())
+                    job_store.append_log(record_id, f"Indexing {folder}")
+                def progress(src, ok, detail):
+                    if record_id:
+                        job_store.append_log(record_id,
+                                             f"{'ok' if ok else 'FAIL'} {Path(src).name} {detail}".rstrip())
+                return index_folder(ffmpeg, folder,
+                                    on_progress=progress if record_id else None)
             try:
-                index = index_folder(ffmpeg, folder,
-                                     on_progress=progress if record_id else None)
-                if record_id:
-                    job_store.finish(record_id, "succeeded")
+                index, _record_id = manual_job(
+                    job_store, "media-index", f"Index {folder.name}", str(folder), job)
                 results.put(("done", index))
             except Exception as exc:
-                if record_id:
-                    job_store.finish(record_id, "failed", error=exc)
                 results.put(("error", exc))
 
         threading.Thread(target=work, daemon=True).start()

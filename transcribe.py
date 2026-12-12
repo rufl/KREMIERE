@@ -227,11 +227,12 @@ def _fmt_time(seconds):
     return f"{minutes:d}:{seconds - minutes * 60:05.2f}"
 
 
-def show_transcript(parent, media, ffmpeg=None, whisper_exe=None, model=None):
+def show_transcript(parent, media, ffmpeg=None, whisper_exe=None, model=None, job_store=None):
     import threading
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox
     from ffmpeg_tools import find_ffmpeg, unique_output
+    from job_manager import manual_job
 
     ffmpeg = ffmpeg or find_ffmpeg()
     whisper_exe = whisper_exe or find_whisper_cli()
@@ -323,14 +324,15 @@ def show_transcript(parent, media, ffmpeg=None, whisper_exe=None, model=None):
     seg_list.bind("<<ListboxSelect>>", on_segment_click)
     word_list.bind("<<ListboxSelect>>", on_word_click)
 
-    def run_in_thread(job, done):
+    def run_in_thread(job, done, kind="transcribe", label="Transcription", source=None):
         for button in buttons:
             button.configure(state="disabled")
         status_var.set("Working…")
 
         def work():
             try:
-                text = job()
+                text, _record_id = manual_job(job_store, kind, label,
+                                              source or vars_["source"].get(), job)
                 window.after(0, lambda: (done(text), [b.configure(state="normal") for b in buttons]))
             except Exception as exc:
                 window.after(0, lambda exc=exc: (status_var.set(str(exc)),
@@ -343,10 +345,12 @@ def show_transcript(parent, media, ffmpeg=None, whisper_exe=None, model=None):
             return
         source = vars_["source"].get()
 
-        def job():
+        def job(record_id=None):
             segments, srt = run_transcription(ffmpeg, vars_["whisper"].get() or None,
                                               vars_["model"].get(), source,
                                               vars_["lang"].get().strip() or "auto")
+            if record_id:
+                job_store.append_log(record_id, f"{len(segments)} segment(s)")
             return segments, srt
 
         def done(result):
@@ -359,7 +363,7 @@ def show_transcript(parent, media, ffmpeg=None, whisper_exe=None, model=None):
                 seg_list.insert("end", f"{_fmt_time(segment['start'])}–{_fmt_time(segment['end'])}  {segment['text']}")
             status_var.set(f"{len(segments)} segments. Double-click a line (or click) to preview; "
                              "words appear when the whisper build emits word timings.")
-        run_in_thread(job, done)
+        run_in_thread(job, done, label=f"Transcribe {Path(source).name}", source=source)
 
     def do_export_srt():
         if not state["segments"]:
@@ -378,10 +382,13 @@ def show_transcript(parent, media, ffmpeg=None, whisper_exe=None, model=None):
         start, end = state["word_range"] or (segment["start"], segment["end"])
         source = vars_["source"].get()
 
-        def job():
+        def job(record_id=None):
             output = render_range(ffmpeg, source, start, end)
+            if record_id:
+                job_store.append_log(record_id, str(output))
             return f"Rendered {_fmt_time(start)}–{_fmt_time(end)} → {output.name}. Import it into Kdenlive."
-        run_in_thread(job, status_var.set)
+        run_in_thread(job, status_var.set, kind="range-render",
+                      label=f"Range {_fmt_time(start)}-{_fmt_time(end)}", source=source)
 
     def do_markers():
         if not state["segments"]:
@@ -392,12 +399,15 @@ def show_transcript(parent, media, ffmpeg=None, whisper_exe=None, model=None):
             return
         source = vars_["source"].get()
 
-        def job():
+        def job(record_id=None):
             from project_markers import add_clip_markers
             points = [(s["start"], s["text"][:80]) for s in state["segments"]]
             output = add_clip_markers(project, source, points, marker_type=3)
+            if record_id:
+                job_store.append_log(record_id, str(output))
             return f"Project copy with {len(points)} clip markers: {output.name}."
-        run_in_thread(job, status_var.set)
+        run_in_thread(job, status_var.set, kind="project-markers",
+                      label="Markers into project copy", source=source)
 
     for label, command in [("Transcribe", do_transcribe),
                            ("Export SRT captions", do_export_srt),

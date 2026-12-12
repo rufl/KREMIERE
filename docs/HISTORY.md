@@ -404,3 +404,13 @@ review analyses (record output filled in on JSON save), dialogue-ducking
 renders (output = ducked WAV) and media-index builds (per-file ok/FAIL log
 lines via a build progress callback) now record durable jobs alongside
 melt renders; media-tools/transcribe actions still pending. 155 tests.
+
+## Unreleased (feature branch after v1.19.0) - 2026-12-12 - Media tools and transcribe routed through Job manager
+
+`job_manager.manual_job(store, kind, label, source, work)` runs a panel's
+`work(record_id)` callable as one durable job (None store = plain call;
+Path results become the record output) and replaces the hand-written
+lifecycle blocks in media review, ducking and media index. Media-tools
+actions record through `busy()`, transcribe/range-render/project-marker
+jobs through `run_in_thread()`; the synchronous SRT export stays
+unrecorded. Multicam sync is the last Hub tool not yet routed. 158 tests.

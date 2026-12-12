@@ -166,6 +166,28 @@ class JobStore:
             self._live.pop(job_id, None)
 
 
+def manual_job(store, kind, label, source, work):
+    """Run ``work(record_id)`` as a durable manual job; return (result, job_id).
+
+    With no store this is a plain call with a None id. A Path result becomes
+    the record output; failures finish the record as failed and re-raise.
+    """
+    if store is None:
+        return work(None), None
+    record = store.create(kind, label, [], source=source)
+    job_id = record["id"]
+    store.begin(job_id)
+    try:
+        result = work(job_id)
+    except Exception as exc:
+        store.finish(job_id, "failed", error=exc)
+        raise
+    store.finish(job_id, "succeeded",
+                 output=str(result) if isinstance(result, Path) else None)
+    return result, job_id
+
+
+
 class JobHandle:
     def __init__(self, store, job_id, thread):
         self.store = store

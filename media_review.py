@@ -143,6 +143,7 @@ def save_report(report, srt_text=""):
 def show_media_review(parent, media=None, job_store=None):
     """Open the source-based QC and transcript search panel."""
     import tkinter as tk
+    from job_manager import manual_job
     from tkinter import filedialog, messagebox, ttk
 
     ffmpeg = find_ffmpeg()
@@ -223,23 +224,19 @@ def show_media_review(parent, media=None, job_store=None):
         analyze_button.configure(state="disabled")
         status_var.set("Analyzing source media…")
         def work():
-            record_id = None
-            if job_store is not None:
-                record = job_store.create("media-review", Path(source).name, [],
-                                          source=source)
-                record_id = record["id"]
-                job_store.begin(record_id)
-                job_store.append_log(record_id, f"Analyzing {source}")
-            try:
+            def job(record_id):
+                if record_id:
+                    job_store.append_log(record_id, f"Analyzing {source}")
                 report = inspect_media(ffmpeg, source)
                 text = Path(srt).read_text(encoding="utf-8-sig", errors="replace") if srt else ""
                 if record_id:
-                    job_store.finish(record_id, "succeeded")
                     job_store.append_log(record_id, f"{len(report['events'])} QC finding(s)")
+                return report, text
+            try:
+                (report, text), record_id = manual_job(
+                    job_store, "media-review", Path(source).name, source, job)
                 results.put(("done", (report, text, record_id)))
             except Exception as exc:
-                if record_id:
-                    job_store.finish(record_id, "failed", error=exc)
                 results.put(("error", exc))
         threading.Thread(target=work, daemon=True).start()
         window.after(100, poll)

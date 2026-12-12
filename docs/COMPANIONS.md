@@ -187,7 +187,8 @@ dialogue-ducking renders and media-index builds record manual multi-step
 jobs (per-file lines in the index log; the media-review record gains its
 output path when the JSON report is saved). Other Hub tools keep their
 existing per-tool records for now (rough-cut `job.json`, multicam
-CSV/JSON); media-tools and transcribe actions are not routed yet.
+CSV/JSON). Media-tools actions and transcribe/range-render/project-marker
+jobs record through their panels' shared thread helpers the same way.
 
 ## Project media search (feature branch after v1.19.0)
 
