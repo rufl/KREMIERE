@@ -374,7 +374,7 @@ volume keyframes and no following of timeline edits. Generated-audio/video
 tests and Hub construction checks pass (137 tests); live
 Kdenlive return and real-media acceptance remain pending.
 
-## Unreleased (feature branch after v1.19.0) — 2026-12-12 — Durable job manager
+## v1.20.0 — 2026-12-12 — Durable job manager
 
 `job_manager.py` adds durable Hub job records: one atomic JSON record plus a
 streamed log per job in the Hub state directory's `jobs/` folder (kind,
@@ -386,7 +386,7 @@ Melt renders started from the Hub render queue are recorded this way (their
 `.log` stays beside the output); other Hub tools keep their existing records
 for now. 147 tests.
 
-## Unreleased (feature branch after v1.19.0) — 2026-12-12 — Project-wide media search
+## v1.20.0 — 2026-12-12 — Project-wide media search
 
 `media_index.py` extends media review across a folder: every media file in
 one folder (non-recursive) is QC-indexed with its same-stem SRT matched
@@ -396,7 +396,7 @@ ranges across all indexed files with preview, and saves/loads the snapshot
 as `media_index.json`. Rebuild after media changes; no timeline inspection,
 no SQLite/visual-AI index yet. 152 tests.
 
-## Unreleased (feature branch after v1.19.0) - 2026-12-12 - Remaining Hub tools routed through Job manager
+## v1.20.0 — 2026-12-12 — Remaining Hub tools routed through Job manager
 
 `job_manager.JobStore` gains manual lifecycle helpers (`begin`/`finish`/
 `append_log`) for multi-step panel work with no single command. Media
@@ -405,7 +405,7 @@ renders (output = ducked WAV) and media-index builds (per-file ok/FAIL log
 lines via a build progress callback) now record durable jobs alongside
 melt renders; media-tools/transcribe actions still pending. 155 tests.
 
-## Unreleased (feature branch after v1.19.0) - 2026-12-12 - Media tools and transcribe routed through Job manager
+## v1.20.0 — 2026-12-12 — Media tools and transcribe routed through Job manager
 
 `job_manager.manual_job(store, kind, label, source, work)` runs a panel's
 `work(record_id)` callable as one durable job (None store = plain call;
@@ -415,7 +415,7 @@ actions record through `busy()`, transcribe/range-render/project-marker
 jobs through `run_in_thread()`; the synchronous SRT export stays
 unrecorded. Multicam sync is the last Hub tool not yet routed. 158 tests.
 
-## Unreleased (feature branch after v1.19.0) - 2026-12-12 - Transcript cleanup (filler/pause cuts)
+## v1.20.0 — 2026-12-12 — Transcript cleanup (filler/pause cuts)
 
 `transcript_cleanup.py` adds SRT-level cleanup: filler-only segments
 (word-level cuts when word timings exist; "like" deliberately excluded),
@@ -425,7 +425,7 @@ the Hub panel, and a rendered `<stem>_cleaned` copy plus
 Rendered copy only — no editable rough-cut project export yet. Analyze
 and render record Job manager jobs. 166 tests.
 
-## Unreleased (feature branch after v1.19.0) - 2026-12-12 - SQLite media index + multicam sync job records
+## v1.20.0 — 2026-12-12 — SQLite media index + multicam sync job records
 
 `media_index` gains SQLite persistence: `save_index_sqlite` (meta/
 sources/ranges/errors tables, unique `media_index.db` from the panel),
@@ -436,7 +436,7 @@ buttons. Multicam sync now records a Job manager job (per-clip delay
 lines in its log; CSV/JSON outputs unchanged) — the last Hub tool routed.
 169 tests.
 
-## Unreleased (feature branch after v1.19.0) - 2026-12-12 - Editable OTIO export for cleanup cuts
+## v1.20.0 — 2026-12-12 — Editable OTIO export for cleanup cuts
 
 `transcript_cleanup` gains `export_cleanup_otio`: the same keep ranges
 behind a rendered cleanup now also export as `<stem>_cleaned.otio`

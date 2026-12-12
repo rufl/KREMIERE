@@ -1,8 +1,8 @@
 # Bridging the remaining editing gaps
 
-Reviewed 2026-12-11. Kremiere v1.19.0 (first GitHub release since v1.14.1;
-v1.15.0–v1.18.0 were on `main` but unreleased). Companion applications
-remain optional and separately installed. This is a practical capability
+Reviewed 2026-12-12. Kremiere v1.20.0 (v1.19.0 was the first GitHub
+release since v1.14.1; v1.15.0–v1.18.0 were on `main` but unreleased).
+Companion applications remain optional and separately installed. This is a practical capability
 map, not a claim of Premiere compatibility or a measured fidelity percentage.
 
 ## What the main UI can actually call

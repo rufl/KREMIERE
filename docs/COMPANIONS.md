@@ -172,7 +172,7 @@ output — and the render length is the music file's duration. Import the
 result into Kdenlive explicitly; it creates no live track-volume keyframes
 and does not follow later timeline edits or track routing.
 
-## Transcript cleanup (feature branch after v1.19.0)
+## Transcript cleanup (v1.20.0)
 
 The Hub **Transcript cleanup** panel takes a media file plus an SRT
 (same-stem `.srt` beside the media by default). It proposes cuts for
@@ -188,7 +188,7 @@ results explicitly. Analyze, render and OTIO export record Job manager
 jobs.
 
 
-## Durable job records (feature branch after v1.19.0)
+## Durable job records (v1.20.0)
 
 The Hub **Job manager** lists durable records (`<id>.json` + `<id>.log`) kept
 in the Hub state directory's `jobs/` folder: kind, command, source, output,
@@ -207,7 +207,7 @@ also records a job (its CSV/JSON outputs stay per-tool files).
 Media-tools actions and transcribe/range-render/project-marker jobs
 record through their panels' shared thread helpers the same way.
 
-## Project media search (feature branch after v1.19.0)
+## Project media search (v1.20.0)
 
 The Hub **Project media search** window indexes every media file directly in
 one chosen folder (non-recursive): each file gets the Media review QC
