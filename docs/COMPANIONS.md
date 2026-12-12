@@ -172,6 +172,18 @@ output — and the render length is the music file's duration. Import the
 result into Kdenlive explicitly; it creates no live track-volume keyframes
 and does not follow later timeline edits or track routing.
 
+## Music duration fit (feature branch after v1.20.0)
+
+The Hub **Fit music to duration** window takes a music file and a target
+length in seconds: FFmpeg renders a new `<stem>_fit.wav` trimmed or
+looped (`-stream_loop`) to the target with fade in/out (clamped to half
+the cut), plus a `<stem>_fit.json` report. When `aubiotrack` is on PATH
+(or beside ffmpeg), beat times snap the cut to the last beat at or
+before the target (never below 80% of it); without it the fit is a plain
+trim/loop. Loop points are source boundaries, not musical phrases —
+real-music listening acceptance is pending. Render records a Job
+manager job.
+
 ## Transcript cleanup (v1.20.0)
 
 The Hub **Transcript cleanup** panel takes a media file plus an SRT

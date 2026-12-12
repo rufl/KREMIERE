@@ -34,6 +34,7 @@ flowchart TB
 | Media QC, transcript range search, and source-stem ducking | Implemented in v1.19.0 | Generated-audio/video tests (174 tests) and Hub construction checks pass; live Kdenlive return and real-media acceptance remain |
 | Project-wide media search (folder index) | Implemented in v1.20.0 | JSON snapshot index over one folder + same-stem SRTs, cross-file search/preview, per-file errors recorded; SQLite save/load/search; rebuild after changes, no visual AI index yet |
 | Remaining candidate CLIs (Piper TTS, RNNoise denoise, optical-flow, music Remix, tracked reframe, AI upscale) | Assessed, deferred | Source-stem dialogue ducking now uses FFmpeg; other candidates need additional models, analysis or real-media acceptance |
+| Music duration fit (trim/loop to target, optional aubiotrack beat snap) | Landed on branch after v1.20.0 | Generated-media tests (183 tests) and Hub construction pass; loop points are not musical phrases, real-music listening acceptance remains |
 | Dark skin: original KDE scheme, clip colors, monitor surround | Delivered in v1.15, live-verified | Windows live launch on Kdenlive 26.08.3, measured panel/header tokens; custom-painted timeline/monitor surfaces are outside config reach |
 | Screenshot-verified workspace geometry | Delivered in v1.15 | Layouts checked against recent Adobe workspace, Color Mode and Audio screenshots; Text workspace renamed Captions and Graphics |
 | Installed Kdenlive validation | Partially delivered (Windows) | Done: live launch, skin + plain workspace tabs, clean-exit settings persistence. Remaining first priority: populated-timeline clip-color capture, 1366x768/4K-DPI layouts, Linux live run, and companion dispatch (Video Edit Clip, SVG reload, .rawr background, rough-cut project loading) |
@@ -49,7 +50,7 @@ flowchart TB
 2. **Durable job manager** — persistent FFmpeg/melt status, progress, cancellation and logs, with explicit open-output / import-result actions. (All Hub tools routed in v1.20.0: melt renders, media review, ducking, media index, media tools, transcribe, multicam sync.)
 3. **Project-wide media search** — extend single-source review to multiple clips, transcripts, metadata and scene ranges (SQLite index; visual AI search stays optional). (Folder JSON + SQLite indexes shipped in v1.20.0; visual AI search still planned.)
 4. **Editable transcript cleanup** — filler/pause review with preview, exported as a separate editable rough-cut project; native Speech Editor already builds sequences from selected source text. (Filler/pause analysis + rendered cleaned copy + JSON cut report + editable OTIO export shipped in v1.20.0; live Kdenlive OTIO import acceptance still pending.)
-5. **Music duration matching** — optional beat detection (e.g. `aubiotrack`) with previewable cut/crossfade arrangements; needs real-music listening tests before it ships.
+5. **Music duration matching** — optional beat detection (e.g. `aubiotrack`) with previewable cut/crossfade arrangements; needs real-music listening tests before it ships. (Trim/loop fit with fades + beat snap landed on branch; crossfade arrangements and listening acceptance still pending.)
 
 ## Correcting the old closed list
 

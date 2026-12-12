@@ -270,6 +270,10 @@ def show_hub(root, state_dir, media=None):
         from audio_duck import show_audio_duck
         show_audio_duck(root, selected.get() or None, job_store=job_store())
     ttk.Button(frame, text="Dialogue ducking (music WAV)", command=dialogue_duck).pack(anchor="w", pady=2)
+    def music_fit():
+        from music_fit import show_music_fit
+        show_music_fit(root, selected.get() or None, job_store=job_store())
+    ttk.Button(frame, text="Fit music to duration", command=music_fit).pack(anchor="w", pady=2)
     def transcript_cleanup():
         from transcript_cleanup import show_transcript_cleanup
         show_transcript_cleanup(root, selected.get() or None, job_store=job_store())

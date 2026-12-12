@@ -455,3 +455,13 @@ failure since the media-index landing (bisected via Actions API:
 green at the job-manager landing, red from the media-index landing);
 the test had passed on Windows' case-insensitive filesystem only.
 174 tests pass on Windows and under Linux/Xvfb (2 skipped).
+
+## Unreleased (feature branch after v1.20.0) — 2026-12-12 — Music duration fit
+
+`music_fit.py` adds Hub **Fit music to duration**: trim or loop to a
+target length with fades, optional aubiotrack beat snap (last beat
+≤ target, ≥80% rule), `<stem>_fit.wav` + `<stem>_fit.json` report,
+Job manager record. Aubiotrack output format verified in a Linux
+container (one float beat-time per line); generated-media tests assert
+loop/trim output durations. Real-music listening acceptance pending.
+183 tests.
