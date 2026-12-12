@@ -435,3 +435,13 @@ invalid files raise ValueError). Panel gains Save/Load index SQLite
 buttons. Multicam sync now records a Job manager job (per-clip delay
 lines in its log; CSV/JSON outputs unchanged) — the last Hub tool routed.
 169 tests.
+
+## Unreleased (feature branch after v1.19.0) - 2026-12-12 - Editable OTIO export for cleanup cuts
+
+`transcript_cleanup` gains `export_cleanup_otio`: the same keep ranges
+behind a rendered cleanup now also export as `<stem>_cleaned.otio`
+(Timeline.1, V1/A1 tracks as probed, ExternalReference clips with
+frame-accurate source ranges at the probed fps, 25 fallback), plus the
+same `<stem>_cleanup.json` report; panel button records a Job manager
+job. `render_cleanup` refactored onto the shared `_cleanup_plan`.
+Live Kdenlive OTIO import acceptance pending. 174 tests.

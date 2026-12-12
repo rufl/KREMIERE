@@ -179,10 +179,13 @@ The Hub **Transcript cleanup** panel takes a media file plus an SRT
 filler-only segments — word-level when segments carry word timings — and
 pauses at or over the threshold (default 0.8 s), previews each cut, and
 renders a new `<stem>_cleaned` copy plus a `<stem>_cleanup.json` cut
-report, reusing the silence-trim renderer. "Like" is never treated as a
-filler. This is a rendered copy, not an editable rough-cut project or a
-timeline edit; import it explicitly. Analyze and render record Job
-manager jobs.
+report, reusing the silence-trim renderer, or exports the same keep
+ranges as an editable `<stem>_cleaned.otio` timeline (OTIO Timeline.1,
+V1/A1 tracks as probed, frame-accurate external-reference clips; live
+Kdenlive OTIO import acceptance pending). "Like" is never treated as a
+filler. The render path is a rendered copy, not a timeline edit; import
+results explicitly. Analyze, render and OTIO export record Job manager
+jobs.
 
 
 ## Durable job records (feature branch after v1.19.0)

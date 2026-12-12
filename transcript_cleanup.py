@@ -94,6 +94,22 @@ def render_cleanup(ffmpeg, source, srt_text, min_pause=0.8, margin=0.05):
     nothing to cut.
     """
     source = Path(source)
+    info, duration, cuts, keep = _cleanup_plan(ffmpeg, source, srt_text,
+                                                min_pause, margin)
+    output = cleaned_output_path(source)
+    render_trimmed(ffmpeg, source, output, keep, info["has_video"], info["has_audio"])
+    report = {"source": str(source), "duration": duration, "min_pause": min_pause,
+              "margin": margin, "cuts": cuts,
+              "keep": [[start, end] for start, end in keep],
+              "output": str(output)}
+    report_path = unique_output(source.with_name(source.stem + "_cleanup.json"))
+    report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n",
+                           encoding="utf-8")
+    return output, report
+
+
+def _cleanup_plan(ffmpeg, source, srt_text, min_pause=0.8, margin=0.05):
+    """Probe + analyze; return (info, duration, cuts, keep), or raise."""
     info = probe_media(ffmpeg, source)
     if not info["has_audio"] and not info["has_video"]:
         raise ValueError("The source has neither video nor audio streams.")
@@ -107,16 +123,106 @@ def render_cleanup(ffmpeg, source, srt_text, min_pause=0.8, margin=0.05):
         raise ValueError("No filler-only segments or long pauses found to clean.")
     if not keep:
         raise ValueError("Cleanup would remove everything; nothing to render.")
-    output = cleaned_output_path(source)
-    render_trimmed(ffmpeg, source, output, keep, info["has_video"], info["has_audio"])
+    return info, duration, cuts, keep
+
+
+def probe_fps(ffmpeg, source):
+    """Frame rate for OTIO rational times; 25 when unknown or audio-only."""
+    from ffmpeg_tools import _run, sibling_ffprobe
+    ffprobe = sibling_ffprobe(ffmpeg)
+    if ffprobe:
+        try:
+            result = _run([str(ffprobe), "-hide_banner", "-v", "quiet",
+                           "-print_format", "json", "-show_streams", str(source)])
+            if result.returncode == 0:
+                for stream in json.loads(result.stdout).get("streams", []):
+                    if stream.get("codec_type") != "video":
+                        continue
+                    rate = (stream.get("avg_frame_rate")
+                            or stream.get("r_frame_rate") or "")
+                    if "/" in rate:
+                        num, den = (float(part) for part in rate.split("/", 1))
+                        if den and num / den > 0:
+                            return num / den
+        except (ValueError, TypeError):
+            pass
+    return 25.0
+
+
+def _rational_time(seconds, fps):
+    return {"OTIO_SCHEMA": "RationalTime.1",
+            "value": int(round(seconds * fps)), "rate": fps}
+
+
+def keep_ranges_to_otio(source, keep, fps, duration, has_video, has_audio,
+                        name=None):
+    """Build an OTIO Timeline dict placing ``keep`` ranges back-to-back."""
+    if not (math.isfinite(fps) and fps > 0):
+        raise ValueError("Frame rate must be a positive number.")
+    if not keep:
+        raise ValueError("No keep ranges to export.")
+    if not has_video and not has_audio:
+        raise ValueError("The source has neither video nor audio streams.")
+    source = Path(source)
+    url = source.resolve().as_uri()
+
+    def clips():
+        available = {"OTIO_SCHEMA": "TimeRange.1",
+                     "start_time": _rational_time(0, fps),
+                     "duration": _rational_time(duration, fps)}
+        result = []
+        for start, end in keep:
+            result.append({
+                "OTIO_SCHEMA": "Clip.2", "name": source.stem,
+                "media_reference": {
+                    "OTIO_SCHEMA": "ExternalReference.1",
+                    "target_url": url, "available_range": available},
+                "source_range": {
+                    "OTIO_SCHEMA": "TimeRange.1",
+                    "start_time": _rational_time(start, fps),
+                    "duration": {"OTIO_SCHEMA": "RationalTime.1",
+                                 "value": max(1, int(round((end - start) * fps))),
+                                 "rate": fps}}})
+        return result
+
+    tracks = []
+    if has_video:
+        tracks.append({"OTIO_SCHEMA": "Track.1", "name": "V1",
+                       "kind": "Video", "children": clips()})
+    if has_audio:
+        tracks.append({"OTIO_SCHEMA": "Track.1", "name": "A1",
+                       "kind": "Audio", "children": clips()})
+    return {"OTIO_SCHEMA": "Timeline.1",
+            "name": name or f"{source.stem} (cleaned)",
+            "global_start_time": _rational_time(0, fps),
+            "tracks": {"OTIO_SCHEMA": "Stack.1", "name": "tracks",
+                       "children": tracks}}
+
+
+def export_cleanup_otio(ffmpeg, source, srt_text, min_pause=0.8, margin=0.05):
+    """Analyze and write an editable ``<stem>_cleaned.otio`` beside the source.
+
+    Also writes the same ``<stem>_cleanup.json`` cut report as a render.
+    Import the OTIO as a timeline in Kdenlive (or another OTIO reader) and
+    trim further there; live Kdenlive import acceptance is still pending.
+    """
+    source = Path(source)
+    info, duration, cuts, keep = _cleanup_plan(ffmpeg, source, srt_text,
+                                                min_pause, margin)
+    fps = probe_fps(ffmpeg, source)
+    timeline = keep_ranges_to_otio(source, keep, fps, duration,
+                                   info["has_video"], info["has_audio"])
+    target = unique_output(source.with_name(source.stem + "_cleaned.otio"))
+    target.write_text(json.dumps(timeline, indent=2, ensure_ascii=False) + "\n",
+                      encoding="utf-8")
     report = {"source": str(source), "duration": duration, "min_pause": min_pause,
-              "margin": margin, "cuts": cuts,
+              "margin": margin, "fps": fps, "cuts": cuts,
               "keep": [[start, end] for start, end in keep],
-              "output": str(output)}
+              "output": str(target)}
     report_path = unique_output(source.with_name(source.stem + "_cleanup.json"))
     report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n",
                            encoding="utf-8")
-    return output, report
+    return target, report
 
 
 def show_transcript_cleanup(parent, media=None, job_store=None):
@@ -197,6 +303,7 @@ def show_transcript_cleanup(parent, media=None, job_store=None):
         try:
             analyze_button.configure(state="normal")
             render_button.configure(state="normal")
+            otio_button.configure(state="normal")
             if kind == "error":
                 status_var.set(str(value))
                 return
@@ -209,16 +316,21 @@ def show_transcript_cleanup(parent, media=None, job_store=None):
                 removed = sum(cut["end"] - cut["start"] for cut in cuts)
                 status_var.set(f"{len(cuts)} proposed cut(s), {removed:.1f}s of {duration:.1f}s. "
                                "Render writes a cleaned copy; click a row to preview it.")
-            else:
+            elif kind == "render":
                 output = value
                 status_var.set(f"Saved {output.name} plus its cleanup JSON report beside the source. "
                                "Import the cleaned copy into Kdenlive explicitly.")
+            else:
+                output = value
+                status_var.set(f"Saved editable OTIO {output.name} plus its cleanup JSON report. "
+                               "Import it as a timeline into Kdenlive or another OTIO reader.")
         except tk.TclError:
             return
 
     def begin(kind):
         analyze_button.configure(state="disabled")
         render_button.configure(state="disabled")
+        otio_button.configure(state="disabled")
         status_var.set("Working…")
         window.after(100, poll)
         return kind
@@ -291,6 +403,36 @@ def show_transcript_cleanup(parent, media=None, job_store=None):
 
         threading.Thread(target=work, daemon=True).start()
 
+    def export_otio():
+        if not ffmpeg:
+            messagebox.showerror("Transcript cleanup", "FFmpeg not found.", parent=window)
+            return
+        if not Path(media_var.get()).is_file():
+            messagebox.showerror("Transcript cleanup", "Choose an existing media file.", parent=window)
+            return
+        try:
+            min_pause = float(pause_var.get())
+        except ValueError:
+            messagebox.showerror("Transcript cleanup", "Enter a numeric minimum pause.", parent=window)
+            return
+        begin("otio")
+
+        def work():
+            def job(record_id):
+                output, report = export_cleanup_otio(ffmpeg, media_var.get(), load_srt_text(),
+                                                     min_pause=min_pause)
+                if record_id:
+                    job_store.append_log(record_id, f"{len(report['cuts'])} cut(s) -> {output}")
+                return output
+            try:
+                output, _id = manual_job(job_store, "cleanup-otio",
+                                         Path(media_var.get()).name, media_var.get(), job)
+                results.put(("otio", output))
+            except Exception as exc:
+                results.put(("error", exc))
+
+        threading.Thread(target=work, daemon=True).start()
+
     def preview():
         selection = listing.curselection()
         if not selection:
@@ -311,4 +453,6 @@ def show_transcript_cleanup(parent, media=None, job_store=None):
     analyze_button.pack(side="left")
     render_button = ttk.Button(row, text="Render cleaned copy", command=render)
     render_button.pack(side="left", padx=8)
+    otio_button = ttk.Button(row, text="Export editable OTIO…", command=export_otio)
+    otio_button.pack(side="left", padx=8)
     ttk.Button(row, text="Preview cut", command=preview).pack(side="left")

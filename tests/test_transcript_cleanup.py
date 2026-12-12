@@ -1,3 +1,4 @@
+import json
 import math
 import shutil
 import struct
@@ -107,6 +108,90 @@ class RenderTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 transcript_cleanup.render_cleanup(ffmpeg, source, srt)
 
+
+OTIO_SRT = ("1\n00:00:00,000 --> 00:00:01,000\nhello there\n\n"
+       "2\n00:00:01,000 --> 00:00:02,000\nUm uh...\n\n"
+       "3\n00:00:02,000 --> 00:00:04,000\nmore to say\n")
+
+
+def ranges_of(clip):
+    rng = clip["source_range"]
+    return (rng["start_time"]["value"], rng["duration"]["value"],
+            rng["start_time"]["rate"])
+
+
+class OtioPureTest(unittest.TestCase):
+    def test_audio_only_shape_and_frames(self):
+        timeline = transcript_cleanup.keep_ranges_to_otio(
+            "C:/media/talk.wav", [(1.0, 2.5), (4.0, 5.0)], 30.0, 6.0,
+            False, True)
+        self.assertEqual(timeline["OTIO_SCHEMA"], "Timeline.1")
+        self.assertEqual(timeline["name"], "talk (cleaned)")
+        tracks = timeline["tracks"]["children"]
+        self.assertEqual([(t["name"], t["kind"]) for t in tracks],
+                         [("A1", "Audio")])
+        clips = tracks[0]["children"]
+        self.assertEqual([ranges_of(c) for c in clips],
+                         [(30, 45, 30.0), (120, 30, 30.0)])
+        reference = clips[0]["media_reference"]
+        self.assertEqual(reference["OTIO_SCHEMA"], "ExternalReference.1")
+        self.assertTrue(reference["target_url"].startswith("file:///"))
+        available = reference["available_range"]
+        self.assertEqual(available["duration"]["value"], 180)
+
+    def test_av_source_gets_video_and_audio_tracks(self):
+        timeline = transcript_cleanup.keep_ranges_to_otio(
+            "C:/media/clip.mp4", [(0.5, 1.5)], 25.0, 6.0, True, True)
+        tracks = timeline["tracks"]["children"]
+        self.assertEqual([(t["name"], t["kind"]) for t in tracks],
+                         [("V1", "Video"), ("A1", "Audio")])
+        for track in tracks:
+            self.assertEqual(len(track["children"]), 1)
+            self.assertEqual(ranges_of(track["children"][0]), (12, 25, 25.0))
+
+    def test_invalid_inputs_raise(self):
+        with self.assertRaises(ValueError):
+            transcript_cleanup.keep_ranges_to_otio(
+                "C:/media/talk.wav", [], 30.0, 6.0, False, True)
+        with self.assertRaises(ValueError):
+            transcript_cleanup.keep_ranges_to_otio(
+                "C:/media/talk.wav", [(0.0, 1.0)], 0.0, 6.0, False, True)
+        with self.assertRaises(ValueError):
+            transcript_cleanup.keep_ranges_to_otio(
+                "C:/media/talk.wav", [(0.0, 1.0)], 30.0, 6.0, False, False)
+
+
+@unittest.skipUnless(find_ffmpeg(), "ffmpeg not available")
+class OtioExportTest(unittest.TestCase):
+    def test_export_writes_otio_and_report(self):
+        ffmpeg = find_ffmpeg()
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "talk.wav"
+            write_tone_wav(source)
+            target, report = transcript_cleanup.export_cleanup_otio(
+                ffmpeg, source, OTIO_SRT)
+            self.assertTrue(target.is_file())
+            self.assertEqual(target.name, "talk_cleaned.otio")
+            timeline = json.loads(target.read_text(encoding="utf-8"))
+            tracks = timeline["tracks"]["children"]
+            self.assertEqual([t["kind"] for t in tracks], ["Audio"])
+            self.assertEqual(len(tracks[0]["children"]), len(report["keep"]))
+            self.assertEqual(report["fps"], 25.0)
+            self.assertEqual(report["output"], str(target))
+            report_path = Path(folder) / "talk_cleanup.json"
+            self.assertTrue(report_path.is_file())
+            self.assertEqual(json.loads(report_path.read_text(
+                encoding="utf-8"))["output"], str(target))
+
+    def test_no_cuts_raises(self):
+        ffmpeg = find_ffmpeg()
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "talk.wav"
+            write_tone_wav(source)
+            srt = ("1\n00:00:00,000 --> 00:00:01,000\nhello there\n\n"
+                   "2\n00:00:01,200 --> 00:00:02,000\ngoodbye now\n")
+            with self.assertRaises(ValueError):
+                transcript_cleanup.export_cleanup_otio(ffmpeg, source, srt)
 
 class GuiTest(unittest.TestCase):
     def test_panel_constructs(self):

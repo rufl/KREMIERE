@@ -75,7 +75,7 @@ against the particular Kdenlive installation.
 
 31 unittest cases passed at the original review (2026-12-11); the later
 mode-by-mode geometry audit superseded this count — see Addendum 2 and
-REFINEMENTS.md (169 tests, live-launched on Kdenlive 26.08.3). Checks cover the Source/Effect Controls tab group,
+REFINEMENTS.md (174 tests, live-launched on Kdenlive 26.08.3). Checks cover the Source/Effect Controls tab group,
 balanced monitor widths, the Color rail spanning both rows, disjoint frame
 rectangles filling the dock area, parent-relative splitter offsets, all six
 workspaces at 1024x720 / 1366x768 / 1920x1080 / 2560x1440 / 3840x2160, CLI size parsing,
