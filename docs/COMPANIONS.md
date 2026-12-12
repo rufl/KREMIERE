@@ -186,6 +186,19 @@ way (their `.log` stays beside the output); other Hub tools keep their
 existing per-tool records for now (rough-cut `job.json`, media-review JSON,
 multicam CSV/JSON).
 
+## Project media search (feature branch after v1.19.0)
+
+The Hub **Project media search** window indexes every media file directly in
+one chosen folder (non-recursive): each file gets the Media review QC
+(black/frozen/silence, loudness) plus transcript ranges from an SRT with the
+same stem beside it, matched automatically. A file that fails analysis is
+recorded in the index's error list and does not stop the others. Search
+covers all files at once (every term must match) with preview per hit; all
+times are source-media times. **Save index JSON** writes a unique
+`media_index.json` in the folder; **Load index JSON** reopens a snapshot.
+Rebuild after media/SRT changes — the index does not watch folders, inspect
+the open timeline, or use a database/visual AI yet.
+
 ## Boundaries
 
 - Calls are source-file round trips, not access to Kdenlive's selected timeline

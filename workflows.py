@@ -262,6 +262,10 @@ def show_hub(root, state_dir, media=None):
         from media_review import show_media_review
         show_media_review(root, selected.get() or None)
     ttk.Button(frame, text="Media QC and range search", command=media_review).pack(anchor="w", pady=2)
+    def media_index():
+        from media_index import show_media_index
+        show_media_index(root, selected.get() or None)
+    ttk.Button(frame, text="Project media search (folder index)", command=media_index).pack(anchor="w", pady=2)
     def dialogue_duck():
         from audio_duck import show_audio_duck
         show_audio_duck(root, selected.get() or None)

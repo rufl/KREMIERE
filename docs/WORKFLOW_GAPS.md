@@ -31,7 +31,7 @@ native bridge, and Flatpak external-app dispatch is not certified.
 | Automatic first-pass cuts | Hub action: Auto-Editor CLI (editable project); built-in Hub FFmpeg silence trim (rendered copy, no extra install) | `--export kdenlive` to a separate project, with log and job parameters | Loudness/silence-based, not semantic editing; actual installed CLI/Kdenlive acceptance pending |
 | Captions and correction | Native subtitle tracks and speech recognition; Hub transcribe panel (user whisper.cpp binary + model) for SRT files, clickable preview, range renders | Subtitle Edit, SRT/ASS/VTT | Caption text is not an edit-decision list; panel needs a user-installed whisper-cli and model |
 | Audio restoration and loudness | Native audio effects and mixer; Hub FFmpeg tools measure/normalize loudness, render denoised/dehummed WAV copies and duck a separate music stem against dialogue | Audacity, a separate WAV output | No shared track automation or automatic source/timeline replacement; RNNoise (arnndn) model path still deferred |
-| Source media QC and search | Hub media review: black/frozen/silence scans, loudness, searchable ranges from a matching SRT, JSON report | ffplay preview of a range | Single source file at source-media times; no timeline/unsaved-state inspection, no project-wide index yet |
+| Source media QC and search | Hub media review: black/frozen/silence scans, loudness, searchable ranges from a matching SRT, JSON report; feature branch adds project folder index across sources | ffplay preview of a range | Source-media times; no timeline/unsaved-state inspection; folder index is a JSON snapshot (rebuild after changes), no database/visual AI yet |
 | Stabilization | Native stabilization where suitable | Gyroflow, new video render with compatible motion data/profile | Metadata dependent; inspect crop, timing and sync |
 | Advanced compositing | Native effects/compositions | Natron Read nodes, .ntp projects, new render or image sequence | Heavier optional app; no shared live effect graph |
 | Smooth playback / difficult media | Native proxies, preview rendering and edit-friendly transcodes | External FFmpeg only for a specific unsupported conversion | Do not add a second media pipeline merely to duplicate native functions |
@@ -160,7 +160,7 @@ apps, nothing downloaded or bundled):
   a new music-only WAV from separate dialogue and music stems aligned at
   time zero. Threshold, ratio, attack and release are adjustable in the Hub.
   It does not create live track-volume keyframes or follow timeline edits.
-  Generated-media tests cover both tools (147 tests); live
+  Generated-media tests cover both tools (152 tests); live
   Kdenlive return and real-footage acceptance remain pending.
 
 ## Candidate small CLIs — assessed, not yet onboard

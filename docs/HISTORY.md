@@ -385,3 +385,13 @@ in the current session; **Open output folder** never imports into Kdenlive.
 Melt renders started from the Hub render queue are recorded this way (their
 `.log` stays beside the output); other Hub tools keep their existing records
 for now. 147 tests.
+
+## Unreleased (feature branch after v1.19.0) — 2026-12-12 — Project-wide media search
+
+`media_index.py` extends media review across a folder: every media file in
+one folder (non-recursive) is QC-indexed with its same-stem SRT matched
+automatically, per-file failures recorded instead of aborting the build.
+The Hub **Project media search** panel searches QC events and transcript
+ranges across all indexed files with preview, and saves/loads the snapshot
+as `media_index.json`. Rebuild after media changes; no timeline inspection,
+no SQLite/visual-AI index yet. 152 tests.
