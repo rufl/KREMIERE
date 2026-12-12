@@ -629,3 +629,19 @@ tools/methods are JSON-RPC errors, and stdout stays reserved for
 protocol messages. The packaged launcher gains a `--mcp` route next
 to `--kernel`. Protocol, builder and stdio-session tests pass on
 Windows (doctor-tool integration spawns the real kernel). 257 tests.
+
+## Unreleased (after v1.22.0) - 2026-12-12 - Kernel golden-frame regression tests + fixes
+
+`tests/test_kernel_golden.py` renders a deterministic synthetic scene
+(moving square, jittered square, solid colors, flat gray) through
+every kernel command and asserts frame-level behaviour with tolerant
+statistics (bright-pixel centroids, channel means, durations) instead
+of encoder-sensitive hashes. The suite caught three kernel bugs,
+fixed here: slow-mo retiming now stamps frames by number at the
+source rate (`setpts=N/(fps*TB)` after an `fps` CFR pass) because
+dividing PTS let video play at source speed while the stretched
+audio hid it in format duration; grade temperature now drives
+colorbalance shadows, midtones and highlights together because some
+FFmpeg builds leave shadows-only weights inert; `render_proxy` no
+longer defaults `scale` (which made width-only calls fail as
+mutually exclusive). 265 tests.

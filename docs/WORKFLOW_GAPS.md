@@ -161,7 +161,7 @@ apps, nothing downloaded or bundled):
   a new music-only WAV from separate dialogue and music stems aligned at
   time zero. Threshold, ratio, attack and release are adjustable in the Hub.
   It does not create live track-volume keyframes or follow timeline edits.
-  Generated-media tests cover both tools (257 tests); live
+  Generated-media tests cover both tools (265 tests); live
 Kdenlive return and real-footage acceptance remain pending.
 
 ## Candidate small CLIs — assessed, not yet onboard
@@ -217,14 +217,18 @@ tools above need no new installs. Still missing, smallest viable bridge first:
   stdlib stdio MCP server with one typed tool per kernel command
   (doctor first); each call spawns the kernel and returns its JSON
   report. Next in the target profile: real-footage quality
-  acceptance of the kernel renders and golden-frame regression tests.
-- **Kernel reliability (doctor + verification)** — shipped after
-  v1.21.0: `doctor` probes the FFmpeg build per command (filters,
+  acceptance of the kernel renders; golden-frame regression tests
+  shipped after v1.22.0 (see reliability bullet below).
+- **Kernel reliability (doctor + verification)** — shipped in
+  v1.22.0: `doctor` probes the FFmpeg build per command (filters,
   vsb spelling, encoders incl. hardware); every kernel render verifies
   its output (streams + duration tolerance) before reporting success
   and stamps an immutable source revision into the JSON report,
-  written atomically. Next: hardware-encode option when doctor
-  approves, golden-frame regression tests.
+  written atomically. Hardware-encode approval shipped with the
+  proxies above. Golden-frame regression tests
+  (`tests/test_kernel_golden.py`) pin per-command frame behaviour
+  (centroids, channel means, durations) on a synthetic scene;
+  real-footage acceptance remains.
 - **Auto-ducking / Remix** — source-stem ducking is available in the Hub;
   automatic timeline keyframes still need dialogue/music track routing.
   Music Remix still needs beat and structure detection (aubio is a

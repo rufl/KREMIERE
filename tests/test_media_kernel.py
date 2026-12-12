@@ -47,7 +47,7 @@ class PureTest(unittest.TestCase):
         joined = ",".join(args)
         self.assertIn("minterpolate=fps=20:", joined)
         self.assertIn("vsbmc=1", joined)
-        self.assertIn("setpts=PTS/2", joined)
+        self.assertIn("setpts=N/(10*TB)", joined)
         self.assertIn("atempo=0.5", joined)
         silent = media_kernel.build_slowmo_args(
             "ffmpeg", "in.mp4", "out.mkv", 2.0, 10.0, has_audio=False)
@@ -852,7 +852,8 @@ class GradeTest(unittest.TestCase):
         joined = ",".join(args)
         self.assertIn("curves=master='0/0.0000", joined)
         self.assertIn("eq=brightness=0:contrast=1:saturation=1.1", joined)
-        self.assertIn("colorbalance=rs=0.18:gs=0:bs=-0.18", joined)
+        self.assertIn("colorbalance=rs=0.18:gs=0:bs=-0.18:rm=0.18:gm=0:"
+                      "bm=-0.18:rh=0.18:gh=0:bh=-0.18", joined)
 
     def test_slowmo_crf_override(self):
         args = media_kernel.build_slowmo_args(

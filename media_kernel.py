@@ -166,7 +166,10 @@ def build_slowmo_args(ffmpeg, source, output, factor, fps, has_audio=True,
 
     CRF mode (default) controls encoding quality, not a fixed bitrate.
     When ``video_bitrate`` (bits/s) is given, x264 average-bitrate mode
-    targets that rate instead.
+    targets that rate instead. Retime stamps frames by number at the
+    source rate (``setpts=N/(fps*TB)``): dividing PTS is unreliable
+    because minterpolate builds vary in emitted timestamps (golden
+    test found video playing at source speed despite 2x factor).
     """
     target_fps = fps * factor
     if video_bitrate is not None:
@@ -175,7 +178,8 @@ def build_slowmo_args(ffmpeg, source, output, factor, fps, has_audio=True,
         rate_args = ["-crf", str(_validate_crf(18 if crf is None else crf))]
     video_filter = (
         f"minterpolate=fps={target_fps:g}:mi_mode=mci:mc_mode=aobmc:"
-        f"me_mode=bidir:{vsb_option}=1,setpts=PTS/{factor:g}")
+        f"me_mode=bidir:{vsb_option}=1,fps={target_fps:g},"
+        f"setpts=N/({fps:g}*TB)")
     args = [str(ffmpeg), "-y", "-hide_banner", "-i", str(source),
             "-vf", video_filter, "-c:v", "libx264", *rate_args,
             "-preset", "veryfast"]
@@ -797,13 +801,19 @@ def _grade_curves_points(params):
 
 def build_grade_args(ffmpeg, source, output, params, has_audio=True, crf=18):
     """FFmpeg args: parametric grade (curves lift/gamma/gain, eq
-    exposure/contrast/saturation, colorbalance temperature). No LUT."""
-    temp = params["temperature"]
+    exposure/contrast/saturation, colorbalance temperature). No LUT.
+
+    Temperature drives shadows, midtones and highlights together:
+    a white-balance shift must act at every luminance, and some
+    FFmpeg builds leave the shadows-only weights inert (golden test).
+    """
+    temp = 0.3 * params["temperature"]
     video_filter = (
         f"curves=master='{_grade_curves_points(params)}',"
         f"eq=brightness={params['exposure']:g}:contrast={params['contrast']:g}"
         f":saturation={params['saturation']:g},"
-        f"colorbalance=rs={0.3 * temp:g}:gs=0:bs={-0.3 * temp:g}")
+        f"colorbalance=rs={temp:g}:gs=0:bs={-temp:g}:"
+        f"rm={temp:g}:gm=0:bm={-temp:g}:rh={temp:g}:gh=0:bh={-temp:g}")
     args = [str(ffmpeg), "-y", "-hide_banner", "-i", str(source),
             "-vf", video_filter, "-c:v", "libx264", "-crf", str(crf),
             "-preset", "veryfast"]
@@ -1318,13 +1328,14 @@ def build_proxy_args(ffmpeg, source, output, scale=0.5, width=None,
     return args
 
 
-def render_proxy(ffmpeg, source, scale=0.5, width=None, encoder="auto",
+def render_proxy(ffmpeg, source, scale=None, width=None, encoder="auto",
                  crf=23):
     """Render an Optimised-Media-style proxy copy of ``source``; return
-    (output, report). ``encoder='auto'`` picks the first hardware H.264
-    encoder this build lists (NVENC/QSV/AMF/VideoToolbox) and falls back
-    to libx264 when that encode fails; an explicit encoder must be
-    present in the build. Audio is copied when present."""
+    (output, report). ``scale`` (default 0.5 when neither is given) and
+    ``width`` are mutually exclusive. ``encoder='auto'`` picks the first
+    hardware H.264 encoder this build lists (NVENC/QSV/AMF/VideoToolbox)
+    and falls back to libx264 when that encode fails; an explicit
+    encoder must be present in the build. Audio is copied when present."""
     scale, width, encoder = _validate_proxy(scale, width, encoder)
     crf = _validate_crf(crf)
     ffmpeg = _require_ffmpeg(ffmpeg)
