@@ -1,8 +1,7 @@
 # Bridging the remaining editing gaps
 
-Reviewed 2026-12-12. Kremiere v1.25.0 plus unreleased Job manager
-reveal/copy and durable MCP job records on `main` (v1.19.0 was the first
-GitHub release since v1.14.1; v1.15.0–v1.18.0 were on `main` but unreleased).
+Reviewed 2026-12-12. Kremiere v1.26.0 (v1.19.0 was the first GitHub release
+since v1.14.1; v1.15.0–v1.18.0 were on `main` but unreleased).
 Companion applications remain optional and separately installed. This is a practical capability
 map, not a claim of Premiere compatibility or a measured fidelity percentage.
 
@@ -165,7 +164,7 @@ apps, nothing downloaded or bundled):
   Generated-media tests cover both tools (286 tests); live
 Kdenlive return and real-footage acceptance remain pending.
 
-## Changes after v1.25.0 (unreleased, on `main`)
+## Changes implemented in v1.26.0
 
 - **Job manager output return**: `manual_job` records `(Path, report)` panel
   results (music fit, TTS, ducking) as job output; the Job manager panel
@@ -240,7 +239,7 @@ tools above need no new installs. Still missing, smallest viable bridge first:
   ``background=true`` and return a ``job_id`` immediately;
   ``media_kernel_job_status`` polls running/succeeded/failed (or
   ``interrupted`` when the server restarted mid-job). Records persist
-  to a JSON job store after v1.25.0 (see unreleased section above) —
+  to a JSON job store in v1.26.0 (see v1.26.0 section above) —
   no longer session-only. Next in the target profile:
   real-footage quality acceptance of the kernel renders; golden-frame
   regression tests shipped in v1.23.0 (see reliability bullet below).

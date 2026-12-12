@@ -689,7 +689,7 @@ spoken WAV, verifies non-empty output, and writes a JSON report beside
 it; the job is registered in the Job manager. No model bundled or
 downloaded; real-voice listening acceptance pending. 280 tests.
 
-## Unreleased (after v1.25.0) - 2026-12-12 - Job manager reveal/copy output
+## v1.26.0 - 2026-12-12 - Job manager reveal/copy + durable MCP jobs
 
 ``manual_job`` now records the output of ``(Path, report)`` panel results
 (music fit, TTS, ducking), not just bare Path returns.
@@ -697,7 +697,7 @@ downloaded; real-voice listening acceptance pending. 280 tests.
 manager (Windows ``explorer /select``, macOS ``open -R``, folder fallback
 elsewhere or when the output is missing), and the Job manager panel gains
 **Reveal output** and **Copy output path** actions. Importing into
-Kdenlive remains an explicit user action. 286 tests.
+Kdenlive remains an explicit user action.
 
 ``mcp_server.py`` background jobs are now durable: records persist to a
 JSON job store (``KREMIERE_MCP_JOBS`` env override, default

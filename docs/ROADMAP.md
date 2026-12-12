@@ -1,6 +1,6 @@
 # Roadmap and completion
 
-Updated 2026-12-12 for v1.25.0 plus unreleased Job manager reveal/copy on `main`. Completion here describes delivered work, not a
+Updated 2026-12-12 for v1.26.0. Completion here describes delivered work, not a
 percentage of Premiere fidelity. Historical config-file counts are not a measure
 of working UI features.
 
@@ -92,7 +92,7 @@ flowchart TB
 | Music duration fit (trim/loop to target, optional aubiotrack beat snap, loop crossfade joins) | Implemented in v1.21.0, crossfade in v1.24.0 | Generated-media tests (289 tests) and Hub construction pass; loop points are not musical phrases, real-music listening acceptance remains |
 | RNNoise denoise (user model) | Implemented in v1.21.0 | 188 tests | Verified in a Linux container with a downloaded `std.rnnn` model; needs an FFmpeg build with librnnoise/`arnndn` (absent in some Windows builds, reported clearly) |
 | Media kernel CLI (background slow-mo + stabilize + tracked reframe + Canon Log 3 + parametric grade + transitions + animated lower thirds + proxies + doctor) | Shipped in v1.22.0 | 289 tests | Generated-media CLI renders pass on Windows + Linux container; Hub panels launch kernel jobs; every render verified post-render with immutable source revisions; golden-frame regression tests pin frame behaviour; real-footage quality acceptance remains |
-| MCP server over the kernel (typed tools for MCP hosts) | Shipped in v1.22.0 | 289 tests | Stdlib stdio server (`mcp_server.py`, launcher `--mcp`); one tool per kernel command spawns the kernel and returns its JSON report; `background=true` jobs + `media_kernel_job_status` polling shipped in v1.24.0; records persist in a JSON job store (`KREMIERE_MCP_JOBS`, default tempdir) since the unreleased post-v1.25.0 work, with `running` at server death reported as `interrupted` |
+| MCP server over the kernel (typed tools for MCP hosts) | Shipped in v1.22.0 | 289 tests | Stdlib stdio server (`mcp_server.py`, launcher `--mcp`); one tool per kernel command spawns the kernel and returns its JSON report; `background=true` jobs + `media_kernel_job_status` polling shipped in v1.24.0; records persist in a JSON job store (`KREMIERE_MCP_JOBS`, default tempdir) in v1.26.0, with `running` at server death reported as `interrupted` |
 | Project-copy LUT injection (non-baked MLT lut3d) | Shipped in v1.24.0 | 289 tests | `color_presets.apply_lut` references the user `.cube` by absolute path in a `*_lut.kdenlive` copy (one clip or all); unit tests pin element/selection/validation; installed Kdenlive Effect Stack recognition and melt render of the copy remain live-acceptance items |
 | Dark skin: original KDE scheme, clip colors, monitor surround | Delivered in v1.15, live-verified | Windows live launch on Kdenlive 26.08.3, measured panel/header tokens; custom-painted timeline/monitor surfaces are outside config reach |
 | Screenshot-verified workspace geometry | Delivered in v1.15 | Layouts checked against recent Adobe workspace, Color Mode and Audio screenshots; Text workspace renamed Captions and Graphics |
