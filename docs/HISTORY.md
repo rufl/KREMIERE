@@ -446,7 +446,7 @@ same `<stem>_cleanup.json` report; panel button records a Job manager
 job. `render_cleanup` refactored onto the shared `_cleanup_plan`.
 Live Kdenlive OTIO import acceptance pending. 174 tests.
 
-## Unreleased (after v1.20.0) — 2026-12-12 — Linux CI fix: case-insensitive SRT matching
+## v1.20.0 — 2026-12-12 — Linux CI fix: case-insensitive SRT matching
 
 `media_index.matching_srt` now falls back to a case-folded directory scan
 when the exact `.srt`/`.SRT` probe misses, so `clip.MP4` pairs with
@@ -456,7 +456,7 @@ green at the job-manager landing, red from the media-index landing);
 the test had passed on Windows' case-insensitive filesystem only.
 174 tests pass on Windows and under Linux/Xvfb (2 skipped).
 
-## Unreleased (feature branch after v1.20.0) — 2026-12-12 — Music duration fit
+## v1.21.0 — 2026-12-12 — Music duration fit
 
 `music_fit.py` adds Hub **Fit music to duration**: trim or loop to a
 target length with fades, optional aubiotrack beat snap (last beat
@@ -466,7 +466,7 @@ container (one float beat-time per line); generated-media tests assert
 loop/trim output durations. Real-music listening acceptance pending.
 183 tests.
 
-## Unreleased (feature branch after v1.20.0) - 2026-12-12 - RNNoise denoise
+## v1.21.0 - 2026-12-12 - RNNoise denoise
 
 `denoise.py` adds Hub **RNNoise denoise**: a speech WAV denoised through
 FFmpeg's `arnndn` filter with a user-supplied `.rnnn` model (none bundled),

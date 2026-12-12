@@ -172,7 +172,7 @@ output — and the render length is the music file's duration. Import the
 result into Kdenlive explicitly; it creates no live track-volume keyframes
 and does not follow later timeline edits or track routing.
 
-## Music duration fit (feature branch after v1.20.0)
+## Music duration fit (v1.21.0)
 
 The Hub **Fit music to duration** window takes a music file and a target
 length in seconds: FFmpeg renders a new `<stem>_fit.wav` trimmed or
@@ -184,7 +184,7 @@ trim/loop. Loop points are source boundaries, not musical phrases —
 real-music listening acceptance is pending. Render records a Job
 manager job.
 
-## RNNoise denoise (feature branch after v1.20.0)
+## RNNoise denoise (v1.21.0)
 
 The Hub **RNNoise denoise** panel renders a denoised speech WAV via FFmpeg's
 `arnndn` filter. The user supplies a `.rnnn` model file (the whisper model's
