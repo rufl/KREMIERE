@@ -571,3 +571,23 @@ entry. Hub **Transitions** panel spawns a `media-kernel-transition`
 job. Generated-media tests (durations per mode; glitch frame differs
 from dissolve only inside the window) pass on Windows and in a Linux
 container. 237 tests.
+
+## Unreleased (feature branch after v1.21.0) - 2026-12-12 - Kernel lower thirds (animated presets)
+
+`media_kernel.py` gains `lowerthird SOURCE --name NAME [--title TEXT]
+[--preset fade|slide-left|slide-up|pop|static]
+[--position bottom-left|...] [--start S] [--duration S] [--accent C]
+[--font FILE] [--crf N]`: burns a ready-made animated lower third —
+name and role lines on a translucent bar with an accent strip, composed
+with drawbox/drawtext on a transparent overlay stream (no image tool,
+no After Effects work). Fade/pop animate overlay alpha; slide presets
+animate the overlay position; the visible window is enabled only
+between start and start+duration and must fit inside the source.
+Text is single-quote/colon escaped and expansion is disabled, so
+names like "Jane O'Brien" or roles like "Editor: Cut" render literally;
+`--font` overrides the build's default drawtext font. Reports record
+the text, preset, window and post-render verification. `doctor` gains
+a drawtext/drawbox/overlay/fade-based `lowerthird` readiness entry.
+Hub **Lower third** panel spawns a `media-kernel-lowerthird` job.
+Generated-media tests (bar visible only inside the window; window-fit
+rejection) pass on Windows and in a Linux container. 242 tests.

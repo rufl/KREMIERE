@@ -15,8 +15,8 @@ quality mode is separate; CRF alone does not preserve bitrate) — and
 grading — Lumetri-style input LUTs remain available for camera-log
 sources (kernel `clog3`). Lower thirds with light motion and text,
 plus transition variety, complete the profile. Kernel slices land in
-that order: cuts, optical retime, parametric grade, then xfade
-transitions and animated lower thirds as background kernel commands.
+that order: cuts, optical retime, parametric grade, xfade transitions
+and animated lower thirds as background kernel commands (all shipped).
 
 Target-user audio (2026-12-12) sharpens the profile: all speed work
 is optical-flow (slow, speed-up and timelapse) because it best
@@ -25,9 +25,10 @@ should not lose much quality either; color wants DaVinci-style
 parameter diversity with fine adjustment instead of LUT/preset
 dependence (Lumetri reads as too sensitive to coarse parameters);
 text/motion means Premiere-style ready-made presets — the user does
-not do After Effects work — with basic animated lower thirds (GC);
-effects are almost unused beyond transitions, and the requested
-transition variety is specifically glitch, passes and hard cuts.
+not do After Effects work — with basic animated lower thirds (GC),
+shipped as kernel `lowerthird` presets (fade/slide-left/slide-up/
+pop/static); effects are almost unused beyond transitions, and the
+requested variety is glitch, passes and hard cuts.
 
 ## Kernel strategy (concentrate OSS parity work, brute-force the gaps)
 
@@ -89,7 +90,7 @@ flowchart TB
 | Optional AI/media CLIs | Piper TTS, music Remix, AI upscale | Deferred pending tools | Source-stem dialogue ducking uses FFmpeg sidechain compression; RNNoise denoise added (user-supplied model, FFmpeg `arnndn`); optical-flow slow-mo (source-bitrate-preserving or CRF-quality), vidstab stabilization, tracked reframe, Canon C-Log 3 conversion and parametric DaVinci-style grade shipped as the media-kernel CLI (feature branch after v1.21.0); the rest still need their CLIs/models and need listening/visual acceptance tests |
 | Music duration fit (trim/loop to target, optional aubiotrack beat snap) | Implemented in v1.21.0 | Generated-media tests (183 tests) and Hub construction pass; loop points are not musical phrases, real-music listening acceptance remains |
 | RNNoise denoise (user model) | Implemented in v1.21.0 | 188 tests | Verified in a Linux container with a downloaded `std.rnnn` model; needs an FFmpeg build with librnnoise/`arnndn` (absent in some Windows builds, reported clearly) |
-| Media kernel CLI (background slow-mo + stabilize + tracked reframe + Canon Log 3 + parametric grade + transitions + doctor) | Implemented after v1.21.0 | 237 tests | Generated-media CLI renders pass on Windows + Linux container; Hub panels launch kernel jobs; every render verified post-render with immutable source revisions; real-footage quality acceptance remains |
+| Media kernel CLI (background slow-mo + stabilize + tracked reframe + Canon Log 3 + parametric grade + transitions + animated lower thirds + doctor) | Implemented after v1.21.0 | 242 tests | Generated-media CLI renders pass on Windows + Linux container; Hub panels launch kernel jobs; every render verified post-render with immutable source revisions; real-footage quality acceptance remains |
 | Dark skin: original KDE scheme, clip colors, monitor surround | Delivered in v1.15, live-verified | Windows live launch on Kdenlive 26.08.3, measured panel/header tokens; custom-painted timeline/monitor surfaces are outside config reach |
 | Screenshot-verified workspace geometry | Delivered in v1.15 | Layouts checked against recent Adobe workspace, Color Mode and Audio screenshots; Text workspace renamed Captions and Graphics |
 | Installed Kdenlive validation | Partially delivered (Windows) | Done: live launch, skin + plain workspace tabs, clean-exit settings persistence. Remaining first priority: populated-timeline clip-color capture, 1366x768/4K-DPI layouts, Linux live run, and companion dispatch (Video Edit Clip, SVG reload, .rawr background, rough-cut project loading) |

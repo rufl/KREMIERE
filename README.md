@@ -98,8 +98,9 @@ provided in this release.
   vidstab stabilization, tracked reframe (template-tracked crop following a
   center-starting subject), parametric DaVinci-style grade without LUT
   dependence, Canon C-Log 3 to Rec.709 conversion via the user's
-  `.cube` LUT, and named transitions between two clips (dissolve,
-  wipes/slides, glitch, hardcut); Hub panels spawn it as durable Job
+  `.cube` LUT, named transitions between two clips (dissolve,
+  wipes/slides, glitch, hardcut), and animated lower thirds with
+  ready-made presets (fade/slide/pop); Hub panels spawn it as durable Job
   manager jobs, outputs are new files plus JSON reports. A `doctor`
   command probes the build per command (filters, vsb spelling,
   encoders including hardware), and every render report carries a
@@ -142,7 +143,7 @@ back when a tool has no native round-trip format.
 | Source media QC / search | Hub media review: black/frozen/silence scans, loudness, searchable SRT ranges with preview, JSON report | Single source file at source-media times; no timeline inspection or project-wide index yet |
 | Source / Program | Kdenlive Clip / Project Monitor | Independent native widgets and behavior |
 | Menu/theme overlays | Original configuration/reference files; KDE color scheme verified live in Kdenlive 26.08.3 | Custom-painted surfaces (timeline ruler/playhead, monitor overlays) are not recolorable via config |
-Release validation | 237 unit tests; native frozen smoke checks on both OSes for v1.19.0 | Not a side-by-side Premiere test or a certification of native Kdenlive integration
+Release validation | 242 unit tests; native frozen smoke checks on both OSes for v1.19.0 | Not a side-by-side Premiere test or a certification of native Kdenlive integration
 
 See the [capability map and prioritized integration work](docs/WORKFLOW_GAPS.md) for
 color, graphics, transcript editing, audio, stabilization and interchange.

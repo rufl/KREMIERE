@@ -120,6 +120,62 @@ class PureTest(unittest.TestCase):
         self.assertIn("trim=end=1.5", joined)
         self.assertIn("trim=start=1.5", joined)
 
+    def test_build_lowerthird_args_fade_preset(self):
+        args = media_kernel.build_lowerthird_args(
+            "ffmpeg", "in.mp4", "out.mkv", "Jane O'Brien",
+            title="Editor: Cut", preset="fade", start=1.0, duration=4.0,
+            width=320, height=240, fps=10, has_audio=True)
+        joined = " ".join(args)
+        self.assertIn("drawbox=", joined)
+        self.assertIn("color=black@0.55", joined)
+        self.assertIn("text='Jane O\\'Brien'", joined)
+        self.assertIn("text='Editor\\: Cut'", joined)
+        self.assertIn("fade=t=in:st=1:d=0.5:alpha=1", joined)
+        self.assertIn("fade=t=out:st=4.5:d=0.5:alpha=1", joined)
+        self.assertIn("overlay=x='0':y='0':enable='between(t,1,5)'", joined)
+        self.assertIn("color=c=black@0.0:s=320x240:r=10", joined)
+
+    def test_build_lowerthird_args_slide_pop_static(self):
+        slide = " ".join(media_kernel.build_lowerthird_args(
+            "ffmpeg", "in.mp4", "out.mkv", "Jane", preset="slide-left",
+            start=1.0, duration=4.0, width=320, height=240))
+        self.assertIn("overlay=x='if(between(t,1,1.5),-", slide)
+        self.assertNotIn("fade=t=in", slide)
+        pop = " ".join(media_kernel.build_lowerthird_args(
+            "ffmpeg", "in.mp4", "out.mkv", "Jane", preset="pop",
+            start=1.0, duration=4.0, width=320, height=240))
+        self.assertIn("fade=t=in:st=1:d=0.25:alpha=1", pop)
+        self.assertIn("y='if(between(t,1,1.25),", pop)
+        static = " ".join(media_kernel.build_lowerthird_args(
+            "ffmpeg", "in.mp4", "out.mkv", "Jane", preset="static",
+            start=1.0, duration=4.0, width=320, height=240))
+        self.assertNotIn("fade=t=in", static)
+        self.assertNotIn("if(between", static)
+
+    def test_lowerthird_validation_and_geometry(self):
+        ok = media_kernel._validate_lowerthird(
+            " Jane Doe ", "Editor", "fade", 1, 4, "bottom-left", "yellow")
+        self.assertEqual(ok["name"], "Jane Doe")
+        for bad in (("", "Editor", "fade", 1, 4, "bottom-left", "yellow"),
+                    ("Jane", "Ed\nitor", "fade", 1, 4, "bottom-left",
+                     "yellow"),
+                    ("Jane", "Editor", "zip", 1, 4, "bottom-left", "yellow"),
+                    ("Jane", "Editor", "fade", -1, 4, "bottom-left",
+                     "yellow"),
+                    ("Jane", "Editor", "fade", 1, 0, "bottom-left",
+                     "yellow"),
+                    ("Jane", "Editor", "fade", 1, 4, "middle", "yellow"),
+                    ("Jane", "Editor", "fade", 1, 4, "bottom-left",
+                     "not a color!")):
+            with self.assertRaises(ValueError):
+                media_kernel._validate_lowerthird(*bad)
+        left = media_kernel._lowerthird_geometry(
+            320, 240, "Jane Doe", "Editor", "bottom-left")
+        right = media_kernel._lowerthird_geometry(
+            320, 240, "Jane Doe", "Editor", "bottom-right")
+        self.assertGreater(right["bar_x"], left["bar_x"])
+        self.assertEqual(left["bar_y"] + left["bar_h"], 240 - 12)
+
     def test_transition_validation_and_parsing(self):
         self.assertEqual(media_kernel._validate_transition("hardcut", 3),
                          ("hardcut", 0.0))
@@ -344,6 +400,39 @@ class GeneratedKernelTest(unittest.TestCase):
         self.assertAlmostEqual(duration, 2.0, delta=0.5)
         self.assertEqual(list(Path(self.folder.name).glob("*.trf")), [])
 
+    def test_lowerthird_bar_visible_only_in_window(self):
+        if not has_all(self.ffmpeg, "drawtext", "drawbox", "overlay",
+                       "fade"):
+            self.skipTest("ffmpeg build lacks lower-third filters")
+        output, report = media_kernel.render_lowerthird(
+            self.ffmpeg, self.source, "Jane Doe", title="Editor",
+            preset="static", start=0.2, duration=1.0)
+        self.assertEqual(output.name, "clip_lowerthird.mkv")
+        self.assertEqual(report["command"], "lowerthird")
+        self.assertEqual(report["window"]["end"], 1.2)
+        self.assertTrue(report["verification"]["verified"])
+        geo = media_kernel._lowerthird_geometry(
+            160, 120, "Jane Doe", "Editor", "bottom-left")
+
+        def bar_mean(at):
+            result = subprocess.run(
+                [str(self.ffmpeg), "-hide_banner", "-loglevel", "error",
+                 "-ss", str(at), "-i", str(output), "-frames:v", "1",
+                 "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                capture_output=True, timeout=300)
+            frame = result.stdout
+            values = []
+            for y in range(geo["bar_y"] + 2, geo["bar_y"] + geo["bar_h"] - 2):
+                row = frame[y * 160 * 3:(y + 1) * 160 * 3]
+                values.extend(row[geo["bar_x"] * 3:(geo["bar_x"] + 40) * 3])
+            return sum(values) / max(1, len(values))
+
+        self.assertLess(bar_mean(1.0), bar_mean(0.05) - 15)
+        with self.assertRaises(ValueError):
+            media_kernel.render_lowerthird(
+                self.ffmpeg, self.source, "Jane Doe", start=1.5,
+                duration=1.0)
+
     def test_missing_filter_reports_clearly(self):
         if media_kernel.has_filter(self.ffmpeg, "minterpolate"):
             self.skipTest("ffmpeg build has minterpolate")
@@ -414,9 +503,10 @@ class CliTest(unittest.TestCase):
         self.assertTrue(report["available"])
         self.assertTrue(report["encoders"]["libx264"])
         self.assertIn("minterpolate", report["filters"])
+        self.assertIn("drawtext", report["filters"])
         self.assertEqual(set(report["commands"]),
                          {"slowmo", "stabilize", "trackreframe",
-                          "clog3", "grade", "transition"})
+                          "clog3", "grade", "transition", "lowerthird"})
 
 
     def test_transition_cli_json_report(self):
@@ -432,6 +522,25 @@ class CliTest(unittest.TestCase):
             report = json.loads(result.stdout.strip().splitlines()[-1])
             self.assertEqual(report["command"], "transition")
             self.assertEqual(report["transition"], "glitch")
+            self.assertTrue(report["verification"]["verified"])
+            self.assertTrue(Path(report["output"]).is_file())
+
+    def test_lowerthird_cli_json_report(self):
+        ffmpeg = find_ffmpeg()
+        if not has_all(ffmpeg, "drawtext", "drawbox", "overlay", "fade"):
+            self.skipTest("ffmpeg build lacks lower-third filters")
+        with tempfile.TemporaryDirectory() as folder:
+            source = write_test_video(ffmpeg, Path(folder) / "clip.mp4")
+            result = self.run_kernel(
+                "lowerthird", str(source), "--name", "Jane Doe",
+                "--title", "Editor", "--preset", "slide-left",
+                "--start", "0.2", "--duration", "1")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = json.loads(result.stdout.strip().splitlines()[-1])
+            self.assertEqual(report["command"], "lowerthird")
+            self.assertEqual(report["name"], "Jane Doe")
+            self.assertEqual(report["preset"], "slide-left")
+            self.assertEqual(report["window"]["start"], 0.2)
             self.assertTrue(report["verification"]["verified"])
             self.assertTrue(Path(report["output"]).is_file())
     def test_cli_error_exit_and_stderr(self):
@@ -454,6 +563,8 @@ class GuiTest(unittest.TestCase):
             kernel_panels.show_track_reframe(root)
             kernel_panels.show_canon_log3(root)
             kernel_panels.show_grade(root)
+            kernel_panels.show_transition(root)
+            kernel_panels.show_lowerthird(root)
             root.update()
         finally:
             root.destroy()

@@ -439,3 +439,149 @@ def show_transition(parent, media=None, job_store=None):
     render_button = ttk.Button(row, text="Render via media kernel",
                                command=render)
     render_button.pack(side="left")
+
+
+def show_lowerthird(parent, media=None, job_store=None):
+    """Open the lower-third panel (media kernel): animated GC presets."""
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, ttk
+
+    from job_manager import manual_job
+    window = tk.Toplevel(parent)
+    window.title("Lower third (animated presets)")
+    window.geometry("760x520")
+    body = ttk.Frame(window, padding=20)
+    body.pack(fill="both", expand=True)
+    ttk.Label(body, text="Lower third (animated presets)",
+              style="Title.TLabel").pack(anchor="w")
+    ttk.Label(body, text="Burn a ready-made animated lower third into a "
+              "copy of the clip: name and role lines on a bar with an "
+              "accent strip. Presets: fade, slide-left, slide-up, pop "
+              "(slide-up + quick fade) or static. Position: bottom-left/"
+              "center/right or top-left/center/right. Start and duration "
+              "bound the visible window inside the source. Runs the media "
+              "kernel in the background and renders a new "
+              "<stem>_lowerthird.mkv. Import it explicitly.",
+              wraplength=700).pack(anchor="w", pady=8)
+    media_var = tk.StringVar(value=str(Path(media).resolve())
+                             if media else "")
+    name_var = tk.StringVar(value="")
+    title_var = tk.StringVar(value="")
+    preset_var = tk.StringVar(value="fade")
+    position_var = tk.StringVar(value="bottom-left")
+    start_var = tk.StringVar(value="1")
+    duration_var = tk.StringVar(value="4")
+    status_var = tk.StringVar(value="Set the name, preset and window, "
+                             "then render.")
+    results = Queue()
+
+    def row_for(var, label, choose=None):
+        row = ttk.Frame(body)
+        row.pack(fill="x", pady=4)
+        ttk.Label(row, text=label, width=16).pack(side="left")
+        ttk.Entry(row, textvariable=var).pack(side="left", fill="x",
+                                              expand=True)
+        if choose:
+            ttk.Button(row, text="Choose", command=choose).pack(side="left",
+                                                                 padx=6)
+        return row
+
+    def choose_media():
+        value = filedialog.askopenfilename(parent=window)
+        if value:
+            media_var.set(value)
+
+    row_for(media_var, "Media file", choose_media)
+    row_for(name_var, "Name")
+    row_for(title_var, "Title / role")
+    row_for(preset_var, "Preset")
+    row_for(position_var, "Position")
+    row_for(start_var, "Start (seconds)")
+    row_for(duration_var, "Duration (seconds)")
+    ttk.Label(body, textvariable=status_var, wraplength=700).pack(anchor="w",
+                                                                  pady=10)
+
+    def poll():
+        try:
+            kind_result, value = results.get_nowait()
+        except Empty:
+            try:
+                alive = window.winfo_exists()
+            except tk.TclError:
+                alive = False
+            if alive:
+                window.after(100, poll)
+            return
+        try:
+            render_button.configure(state="normal")
+        except tk.TclError:
+            return
+        if kind_result == "error":
+            status_var.set(str(value))
+        else:
+            status_var.set(f"Saved {value.name} plus its kernel report. "
+                           "Import it into Kdenlive explicitly.")
+
+    def render():
+        media_path = Path(media_var.get())
+        if not media_path.is_file():
+            messagebox.showerror("Lower third",
+                                 "Choose an existing media file.",
+                                 parent=window)
+            return
+        if not name_var.get().strip():
+            messagebox.showerror("Lower third", "Enter the name line.",
+                                 parent=window)
+            return
+        try:
+            start = float(start_var.get())
+            duration = float(duration_var.get())
+        except ValueError:
+            messagebox.showerror(
+                "Lower third",
+                "Start and duration must be numbers (seconds).",
+                parent=window)
+            return
+        render_button.configure(state="disabled")
+        status_var.set("Working in the background (media kernel)…")
+        window.after(100, poll)
+
+        def work():
+            handle = tempfile.NamedTemporaryFile(
+                "w", suffix=".json", prefix=".kernel-report-", delete=False,
+                dir=str(media_path.parent), encoding="utf-8")
+            report_path = Path(handle.name)
+            handle.close()
+            try:
+                args = ["lowerthird", str(media_path),
+                        "--name", name_var.get().strip(),
+                        "--title", title_var.get().strip(),
+                        "--preset", preset_var.get().strip().lower(),
+                        "--position", position_var.get().strip().lower(),
+                        "--start", str(start),
+                        "--duration", str(duration), "--crf", "18"]
+                argv = kernel_argv([*args, "--report", report_path])
+
+                def job(record_id):
+                    return _run_kernel(job_store, record_id, argv, report_path)
+
+                result, _id = manual_job(job_store,
+                                         "media-kernel-lowerthird",
+                                         media_path.name,
+                                         str(media_path), job)
+                results.put(("done", result))
+            except Exception as exc:
+                results.put(("error", exc))
+            finally:
+                try:
+                    report_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+
+        threading.Thread(target=work, daemon=True).start()
+
+    row = ttk.Frame(body)
+    row.pack(fill="x", pady=6)
+    render_button = ttk.Button(row, text="Render via media kernel",
+                               command=render)
+    render_button.pack(side="left")

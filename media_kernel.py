@@ -14,6 +14,7 @@ import argparse
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -262,7 +263,8 @@ def _write_report(source, kind, report):
 
 
 DOCTOR_FILTERS = ("minterpolate", "vidstabdetect", "vidstabtransform",
-                 "lut3d", "curves", "eq", "colorbalance", "arnndn", "xfade")
+                 "lut3d", "curves", "eq", "colorbalance", "arnndn", "xfade",
+                 "drawtext", "drawbox", "overlay", "fade")
 HW_ENCODERS = ("h264_nvenc", "hevc_nvenc", "av1_nvenc", "h264_qsv",
                "hevc_qsv", "av1_qsv", "h264_amf", "hevc_amf", "av1_amf",
                "h264_videotoolbox", "hevc_videotoolbox", "h264_vaapi",
@@ -315,6 +317,9 @@ def probe_capabilities(ffmpeg):
         "grade": bool(all(filters[name] for name in
                           ("curves", "eq", "colorbalance")) and has_x264),
         "transition": bool(filters["xfade"] and has_x264),
+        "lowerthird": bool(all(filters[name] for name in
+                                ("drawtext", "drawbox", "overlay", "fade"))
+                           and has_x264),
     }
     return report
 
@@ -1017,6 +1022,217 @@ def render_transition(ffmpeg, source_a, source_b, transition="dissolve",
     _write_report(a, "transition", report)
     return output, report
 
+LOWERTHIRD_PRESETS = ("fade", "slide-left", "slide-up", "pop", "static")
+LOWERTHIRD_POSITIONS = ("bottom-left", "bottom-center", "bottom-right",
+                        "top-left", "top-center", "top-right")
+
+
+def _escape_drawtext(text):
+    """Escape drawtext text for a single-quoted option value."""
+    return (text.replace("\\", "\\\\").replace("'", "\\'")
+            .replace(":", "\\:"))
+
+
+def _validate_lowerthird(name, title, preset, start, duration, position,
+                         accent):
+    """Validate lower-third text/preset/window; return normalized parts."""
+    name = (name or "").strip()
+    title = (title or "").strip()
+    if not name:
+        raise ValueError("Lower-third name text is required.")
+    for label, text in (("Name", name), ("Title", title)):
+        if "\n" in text or "\r" in text:
+            raise ValueError(f"Lower-third {label} must be one line.")
+        if len(text) > 80:
+            raise ValueError(f"Lower-third {label} must be at most "
+                             "80 characters.")
+    preset = (preset or "fade").lower()
+    if preset not in LOWERTHIRD_PRESETS:
+        raise ValueError(f"Unknown lower-third preset {preset!r}; choose "
+                         f"one of: {', '.join(LOWERTHIRD_PRESETS)}.")
+    position = (position or "bottom-left").lower()
+    if position not in LOWERTHIRD_POSITIONS:
+        raise ValueError(f"Unknown lower-third position {position!r}; "
+                         f"choose one of: {', '.join(LOWERTHIRD_POSITIONS)}.")
+    try:
+        start = float(start)
+        duration = float(duration)
+    except (TypeError, ValueError):
+        raise ValueError("Lower-third start and duration must be "
+                         "numbers.") from None
+    if not math.isfinite(start) or start < 0:
+        raise ValueError("Lower-third start must be a finite number >= 0.")
+    if not math.isfinite(duration) or duration <= 0:
+        raise ValueError("Lower-third duration must be > 0 seconds.")
+    accent = (accent or "yellow").strip()
+    if not re.fullmatch(r"[A-Za-z]+|0x[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{6}",
+                        accent):
+        raise ValueError(f"Invalid accent color {accent!r}; use a color "
+                         "name (yellow) or 0xRRGGBB.")
+    return {"name": name, "title": title, "preset": preset,
+            "start": start, "duration": duration, "position": position,
+            "accent": accent}
+
+
+def _lowerthird_geometry(width, height, name, title, position):
+    """Bar/text geometry in pixels, scaled from the frame size."""
+    margin_x = max(12, round(width * 0.04))
+    margin_y = max(12, round(height * 0.05))
+    fs_name = max(12, round(height * 0.055))
+    fs_title = max(10, round(height * 0.036)) if title else 0
+    pad_x = max(10, round(fs_name * 0.7))
+    pad_y = max(8, round(fs_name * 0.45))
+    accent_w = max(4, round(fs_name * 0.22))
+    gap = round(fs_title * 0.4) if title else 0
+    bar_h = pad_y * 2 + fs_name + ((gap + fs_title) if title else 0)
+    text_w = max(len(name) * fs_name * 0.62,
+                 (len(title) * fs_title * 0.62) if title else 0)
+    bar_w = round(pad_x * 2 + accent_w + text_w)
+    bar_w = max(min(bar_w, width - 2 * margin_x), accent_w + pad_x * 2)
+    if position.endswith("left"):
+        bar_x = margin_x
+    elif position.endswith("center"):
+        bar_x = (width - bar_w) // 2
+    else:
+        bar_x = width - margin_x - bar_w
+    bar_y = margin_y if position.startswith("top") \
+        else height - margin_y - bar_h
+    return {"bar_x": bar_x, "bar_y": bar_y, "bar_w": bar_w,
+            "bar_h": bar_h, "accent_w": accent_w, "fs_name": fs_name,
+            "fs_title": fs_title, "text_x": bar_x + accent_w + pad_x,
+            "name_y": bar_y + pad_y,
+            "title_y": bar_y + pad_y + fs_name + gap}
+
+
+def build_lowerthird_args(ffmpeg, source, output, name, title="",
+                          preset="fade", start=1.0, duration=4.0,
+                          position="bottom-left", accent="yellow",
+                          font=None, width=1280, height=720, fps=25.0,
+                          source_duration=None, has_audio=True, crf=18):
+    """FFmpeg args: animated lower third burned in via a transparent
+    overlay stream (drawbox bar + drawtext lines), faded/slid inside
+    its window and enabled only while visible. No image tool needed."""
+    parts = _validate_lowerthird(name, title, preset, start, duration,
+                                 position, accent)
+    name, title = parts["name"], parts["title"]
+    preset, position, accent = parts["preset"], parts["position"], \
+        parts["accent"]
+    start, visible = parts["start"], parts["duration"]
+    end = start + visible
+    geo = _lowerthird_geometry(width, height, name, title, position)
+    cap = 0.25 if preset == "pop" else 0.5
+    anim = 0.0 if preset == "static" else min(cap, visible / 3)
+    font_opt = f"fontfile={_quote_path(font)}:" if font else ""
+    overlay_parts = [
+        "format=rgba",
+        f"drawbox=x={geo['bar_x']}:y={geo['bar_y']}:w={geo['bar_w']}"
+        f":h={geo['bar_h']}:color=black@0.55:t=fill",
+        f"drawbox=x={geo['bar_x']}:y={geo['bar_y']}:w={geo['accent_w']}"
+        f":h={geo['bar_h']}:color={accent}:t=fill",
+        f"drawtext=text='{_escape_drawtext(name)}':{font_opt}"
+        f"expansion=none:fontsize={geo['fs_name']}:fontcolor=white"
+        f":x={geo['text_x']}:y={geo['name_y']}"]
+    if title:
+        overlay_parts.append(
+            f"drawtext=text='{_escape_drawtext(title)}':{font_opt}"
+            f"expansion=none:fontsize={geo['fs_title']}"
+            f":fontcolor=0xCCCCCC:x={geo['text_x']}:y={geo['title_y']}")
+    if preset in ("fade", "pop") and anim > 0:
+        overlay_parts.append(f"fade=t=in:st={start:g}:d={anim:g}:alpha=1")
+        overlay_parts.append(
+            f"fade=t=out:st={end - anim:g}:d={anim:g}:alpha=1")
+    x_expr, y_expr = "0", "0"
+    if preset == "slide-left" and anim > 0:
+        travel = geo["bar_x"] + geo["bar_w"]
+        x_expr = (f"if(between(t,{start:g},{start + anim:g}),"
+                  f"-{travel:g}*(1-(t-{start:g})/{anim:g}),"
+                  f"if(lt(t,{end - anim:g}),0,"
+                  f"-{travel:g}*((t-{end - anim:g})/{anim:g})))")
+    elif preset in ("slide-up", "pop") and anim > 0:
+        if position.startswith("top"):
+            travel = -(geo["bar_y"] + geo["bar_h"])
+        else:
+            travel = height - geo["bar_y"]
+        y_expr = (f"if(between(t,{start:g},{start + anim:g}),"
+                  f"{travel:g}*(1-(t-{start:g})/{anim:g}),"
+                  f"if(lt(t,{end - anim:g}),0,"
+                  f"{travel:g}*((t-{end - anim:g})/{anim:g})))")
+    color_src = (f"color=c=black@0.0:s={width}x{height}:r={fps:g}"
+                 + (f":d={source_duration:g}"
+                    if source_duration is not None else ""))
+    graph = ";".join([
+        "[0:v]setsar=1[v0]",
+        "[1:v]" + ",".join(overlay_parts) + "[ov]",
+        f"[v0][ov]overlay=x='{x_expr}':y='{y_expr}'"
+        f":enable='between(t,{start:g},{end:g})'[vout]"])
+    args = [str(ffmpeg), "-y", "-hide_banner", "-i", str(source),
+            "-f", "lavfi", "-i", color_src, "-filter_complex", graph,
+            "-map", "[vout]"]
+    if has_audio:
+        args += ["-map", "0:a"]
+    args += ["-c:v", "libx264", "-crf", str(crf), "-preset", "veryfast"]
+    if has_audio:
+        args += ["-c:a", "copy"]
+    args.append(str(output))
+    return args
+
+
+def render_lowerthird(ffmpeg, source, name, title="", preset="fade",
+                      start=1.0, duration=4.0, position="bottom-left",
+                      accent="yellow", font=None, crf=18):
+    """Burn an animated lower third into a copy of ``source``; return
+    (output, report). The visible window must fit inside the source."""
+    parts = _validate_lowerthird(name, title, preset, start, duration,
+                                 position, accent)
+    crf = _validate_crf(crf)
+    ffmpeg = _require_ffmpeg(ffmpeg)
+    source = _check_source(source)
+    if font is not None and not Path(font).is_file():
+        raise ValueError(f"Lower-third font not found: {font}")
+    info = probe_media(ffmpeg, source)
+    if not info["has_video"]:
+        raise ValueError("The source has no video stream for a "
+                         "lower third.")
+    for filter_name in ("drawtext", "drawbox", "overlay", "fade"):
+        if not has_filter(ffmpeg, filter_name):
+            raise RuntimeError(f"This FFmpeg build lacks the {filter_name} "
+                               "filter (lower third); try another build.")
+    source_duration = _duration(ffmpeg, source, info)
+    end = parts["start"] + parts["duration"]
+    if end > source_duration + 1e-6:
+        raise ValueError("The lower-third window must fit inside the "
+                         "source; lower the start or duration.")
+    width, height = _probe_dimensions(ffmpeg, source)
+    fps = probe_fps(ffmpeg, source)
+    revision = _source_revision(source, source_duration)
+    output = unique_output(source.with_name(source.stem + "_lowerthird.mkv"))
+    args = build_lowerthird_args(
+        ffmpeg, source, output, parts["name"], title=parts["title"],
+        preset=parts["preset"], start=parts["start"],
+        duration=parts["duration"], position=parts["position"],
+        accent=parts["accent"], font=font, width=width, height=height,
+        fps=fps, source_duration=source_duration,
+        has_audio=info["has_audio"], crf=crf)
+    result = _run(args)
+    if result.returncode != 0 or not output.is_file() \
+            or output.stat().st_size == 0:
+        raise RuntimeError("FFmpeg lower-third render failed: "
+                           f"{(result.stderr or result.stdout or '')[-1500:]}")
+    verification = _verify_output(ffmpeg, output, source_duration)
+    report = {"tool": "media_kernel", "command": "lowerthird",
+              "source": str(source), "output": str(output),
+              "name": parts["name"], "title": parts["title"],
+              "preset": parts["preset"], "position": parts["position"],
+              "accent": parts["accent"],
+              "font": str(font) if font else None, "crf": crf,
+              "start": parts["start"], "duration": source_duration,
+              "window": {"start": parts["start"],
+                         "duration": parts["duration"], "end": end},
+              "source_revision": revision, "verification": verification}
+    _write_report(source, "lowerthird", report)
+    return output, report
+
+
 
 def _emit(text, stream):
     try:
@@ -1098,6 +1314,27 @@ def main(argv=None):
                        help="x264 quality 0..51, lower is better (default 18)")
     trans.add_argument("--report", type=Path,
                        help="also write the JSON report to this path")
+    third = subparsers.add_parser(
+        "lowerthird", help="burn an animated lower third (preset-ready)")
+    third.add_argument("source", help="source media file")
+    third.add_argument("--name", required=True, help="main line (person)")
+    third.add_argument("--title", default="", help="second line (role)")
+    third.add_argument("--preset", default="fade",
+                       help="fade, slide-left, slide-up, pop or static")
+    third.add_argument("--start", type=float, default=1.0,
+                       help="visible window start seconds (default 1)")
+    third.add_argument("--duration", type=float, default=4.0,
+                       help="visible window seconds (default 4)")
+    third.add_argument("--position", default="bottom-left",
+                       help="bottom-left/center/right or top-left/center/right")
+    third.add_argument("--accent", default="yellow",
+                       help="accent bar color name or 0xRRGGBB")
+    third.add_argument("--font",
+                       help="font file for drawtext (default: build font)")
+    third.add_argument("--crf", type=int, default=18,
+                       help="x264 quality 0..51, lower is better (default 18)")
+    third.add_argument("--report", type=Path,
+                       help="also write the JSON report to this path")
     doctor = subparsers.add_parser(
         "doctor", help="report FFmpeg filters/encoders this build supports")
     doctor.add_argument("--report", type=Path,
@@ -1128,6 +1365,12 @@ def main(argv=None):
                 ffmpeg, args.source_a, args.source_b,
                 transition=args.transition, duration=args.duration,
                 offset=args.offset, crf=args.crf)
+        elif args.command == "lowerthird":
+            _output, report = render_lowerthird(
+                ffmpeg, args.source, args.name, title=args.title,
+                preset=args.preset, start=args.start,
+                duration=args.duration, position=args.position,
+                accent=args.accent, font=args.font, crf=args.crf)
         elif args.command == "doctor":
             report = probe_capabilities(ffmpeg)
         else:

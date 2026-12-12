@@ -213,10 +213,13 @@ smoothing 0..300), `trackreframe` (pure-Python template tracking of the
 first frame's center subject at a 256px work width, smoothed and clamped
 centers, full-res crop render at the target `--ratio` W:H), `clog3`
 (Canon C-Log 3 (C-Gamut) to Rec.709 via the user's Canon `.cube` LUT and
-FFmpeg `lut3d`; LUTs are user-supplied, never bundled), and `grade`
+FFmpeg `lut3d`; LUTs are user-supplied, never bundled), `grade`
 (DaVinci-style parametric primaries — lift/gamma/gain curve, exposure/
 contrast/saturation, temperature — warm/cool/vivid/muted presets; no
-LUT). A diagnostic `doctor` command reports the FFmpeg version and
+LUT), and `lowerthird` (animated GC: name/title lines on a bar with an
+accent strip — fade, slide-left, slide-up, pop or static presets,
+burned in via drawbox/drawtext on a transparent overlay). A diagnostic
+`doctor` command reports the FFmpeg version and
 ffprobe sibling, per-command filter readiness, the `vsb`/`vsbmc`
 spelling, `libx264` and the hardware encoders present in the build
 (NVENC/QSV/AMF/VideoToolbox/VA-API), and the RNNoise model env; it
@@ -226,10 +229,14 @@ slide-left/right/up/down, glitch (pixelize xfade plus `rgbashift`+noise
 enabled only inside the transition window) or hardcut — acrossfading
 audio when both clips carry it; the second clip is normalized to the
 first clip's size/fps and the offset defaults to the end of the first
-clip minus the duration. Each render (slow-mo, stabilization, tracked
-reframe, `clog3`, grade, transition) writes a new `<stem>_slowmo.mkv` /
+clip minus the duration. `lowerthird SOURCE --name NAME` burns an
+animated lower third (preset, position, `--start`/`--duration` window
+validated to fit the source; `--font`/`--accent` optional). Each render
+(slow-mo, stabilization, tracked reframe, `clog3`, grade, transition,
+lower third) writes a new `<stem>_slowmo.mkv` /
 `<stem>_stabilized.mkv` / `<stem>_reframed.mkv` / `<stem>_709.mkv` /
-`<stem>_graded.mkv` / `<stem>_transition.mkv` beside the source plus a JSON
+`<stem>_graded.mkv` / `<stem>_transition.mkv` / `<stem>_lowerthird.mkv`
+beside the source plus a JSON
 report, prints the report as one JSON line on stdout, and exits
 nonzero with a clear error when the FFmpeg build lacks the filter.
 Every render report records an immutable `source_revision` (size,
@@ -239,10 +246,11 @@ duration within tolerance of the expectation; a mismatch fails the
 job instead of reporting success). Reports are written atomically
 (temp sibling + replace), so a crash never leaves truncated JSON.
 video**, **Tracked reframe**, **Canon C-Log 3 to Rec.709**,
-**Parametric grade**, **Transitions**) spawn the kernel under Job manager records
-(`media-kernel-slowmo`, `media-kernel-stabilize`,
-`media-kernel-trackreframe`, `media-kernel-clog3`, `media-kernel-grade`,
-`media-kernel-transition`)
+**Parametric grade**, **Transitions**, **Lower third**) spawn the
+kernel under Job manager records (`media-kernel-slowmo`,
+`media-kernel-stabilize`, `media-kernel-trackreframe`,
+`media-kernel-clog3`, `media-kernel-grade`, `media-kernel-transition`,
+`media-kernel-lowerthird`)
 and stream output to the job log; the
 transforms file is deleted after stabilization. Sources and the timeline
 are never modified; import results explicitly. Generated-media tests pass
