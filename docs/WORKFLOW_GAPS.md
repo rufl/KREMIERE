@@ -161,7 +161,7 @@ apps, nothing downloaded or bundled):
   a new music-only WAV from separate dialogue and music stems aligned at
   time zero. Threshold, ratio, attack and release are adjustable in the Hub.
   It does not create live track-volume keyframes or follow timeline edits.
-  Generated-media tests cover both tools (211 tests); live
+  Generated-media tests cover both tools (222 tests); live
   Kdenlive return and real-footage acceptance remain pending.
 
 ## Candidate small CLIs — assessed, not yet onboard
@@ -182,13 +182,20 @@ tools above need no new installs. Still missing, smallest viable bridge first:
 - **Optical-flow slow motion / stabilization** — shipped after v1.21.0 as
   the media-kernel CLI (`slowmo` via `minterpolate` with per-build
   `vsb`/`vsbmc` probe, `stabilize` via two-pass vidstab), driven by Hub
-  panels as background jobs. Render cost/quality on real footage
-  acceptance pending.
+  panels as background jobs. Slow-mo encoding is explicit: preserve the
+  ffprobe-reported source video bitrate, target an explicit bits/s rate,
+  or use CRF quality mode (CRF does not preserve a fixed bitrate). Render
+  cost/quality on real footage acceptance pending.
 - **Canon C-Log 3 input conversion** (Lumetri Input LUT equivalent) —
   shipped after v1.21.0 as the kernel `clog3` command: user-supplied
   Canon `.cube` LUT applied via `lut3d`, rendered `<stem>_709.mkv`.
   Real C-Log3 footage acceptance pending; project-copy (non-baked)
   LUT injection remains future work.
+- **Parametric color grade** (DaVinci primaries, no LUT) — shipped
+  after v1.21.0 as the kernel `grade` command: lift/gamma/gain curve,
+  exposure/contrast/saturation, temperature and presets. Next in the
+  target profile: xfade transition renders and animated lower thirds
+  (motion + text), both as kernel commands.
 - **Auto-ducking / Remix** — source-stem ducking is available in the Hub;
   automatic timeline keyframes still need dialogue/music track routing.
   Music Remix still needs beat and structure detection (aubio is a

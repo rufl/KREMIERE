@@ -4,6 +4,20 @@ Updated 2026-12-12 for v1.21.0. Completion here describes delivered work, not a
 percentage of Premiere fidelity. Historical config-file counts are not a measure
 of working UI features.
 
+## Target user profile (drives prioritization)
+
+The primary user edits cuts first: hard cuts and transcript/silence
+cleanup, time remapping with optical-flow sync — preserving the
+source video bitrate when bitrate is the delivery constraint (CRF
+quality mode is separate; CRF alone does not preserve bitrate) — and
+**parametric color correction in the DaVinci primary style**
+(lift/gamma/gain, exposure, temperature) rather than LUT-dependent
+grading — Lumetri-style input LUTs remain available for camera-log
+sources (kernel `clog3`). Lower thirds with light motion and text,
+plus transition variety, complete the profile. Kernel slices land in
+that order: cuts, optical retime, parametric grade, then xfade
+transitions and animated lower thirds as background kernel commands.
+
 ```mermaid
 flowchart TB
     A[Reversible launcher and settings snapshots] --> B[Six dock layouts and native shortcut mappings]
@@ -33,10 +47,10 @@ flowchart TB
 | Color presets into project copy, melt render queue, B-roll suggestions | Implemented in v1.18.0 | Native lift/gamma/gain filters (service verified against Kdenlive effect XML; graded sample rendered by melt); melt job integration on generated media; suggestions panel generates no timeline placement |
 | Media QC, transcript range search, and source-stem ducking | Implemented in v1.19.0 | Generated-audio/video tests (174 tests) and Hub construction checks pass; live Kdenlive return and real-media acceptance remain |
 | Project-wide media search (folder index) | Implemented in v1.20.0 | JSON snapshot index over one folder + same-stem SRTs, cross-file search/preview, per-file errors recorded; SQLite save/load/search; rebuild after changes, no visual AI index yet |
-| Optional AI/media CLIs | Piper TTS, music Remix, AI upscale | Deferred pending tools | Source-stem dialogue ducking uses FFmpeg sidechain compression; RNNoise denoise added (user-supplied model, FFmpeg `arnndn`); optical-flow slow-mo, vidstab stabilization, tracked reframe and Canon C-Log 3 conversion shipped as the media-kernel CLI (feature branch after v1.21.0); the rest still need their CLIs/models and need listening/visual acceptance tests |
+| Optional AI/media CLIs | Piper TTS, music Remix, AI upscale | Deferred pending tools | Source-stem dialogue ducking uses FFmpeg sidechain compression; RNNoise denoise added (user-supplied model, FFmpeg `arnndn`); optical-flow slow-mo (source-bitrate-preserving or CRF-quality), vidstab stabilization, tracked reframe, Canon C-Log 3 conversion and parametric DaVinci-style grade shipped as the media-kernel CLI (feature branch after v1.21.0); the rest still need their CLIs/models and need listening/visual acceptance tests |
 | Music duration fit (trim/loop to target, optional aubiotrack beat snap) | Implemented in v1.21.0 | Generated-media tests (183 tests) and Hub construction pass; loop points are not musical phrases, real-music listening acceptance remains |
 | RNNoise denoise (user model) | Implemented in v1.21.0 | 188 tests | Verified in a Linux container with a downloaded `std.rnnn` model; needs an FFmpeg build with librnnoise/`arnndn` (absent in some Windows builds, reported clearly) |
-| Media kernel CLI (background slow-mo + stabilize + tracked reframe + Canon Log 3) | Implemented after v1.21.0 | 211 tests | Generated-media CLI renders pass on Windows + Linux container; Hub panels launch kernel jobs; real-footage quality acceptance remains |
+| Media kernel CLI (background slow-mo + stabilize + tracked reframe + Canon Log 3 + parametric grade) | Implemented after v1.21.0 | 222 tests | Generated-media CLI renders pass on Windows + Linux container; Hub panels launch kernel jobs; real-footage quality acceptance remains |
 | Dark skin: original KDE scheme, clip colors, monitor surround | Delivered in v1.15, live-verified | Windows live launch on Kdenlive 26.08.3, measured panel/header tokens; custom-painted timeline/monitor surfaces are outside config reach |
 | Screenshot-verified workspace geometry | Delivered in v1.15 | Layouts checked against recent Adobe workspace, Color Mode and Audio screenshots; Text workspace renamed Captions and Graphics |
 | Installed Kdenlive validation | Partially delivered (Windows) | Done: live launch, skin + plain workspace tabs, clean-exit settings persistence. Remaining first priority: populated-timeline clip-color capture, 1366x768/4K-DPI layouts, Linux live run, and companion dispatch (Video Edit Clip, SVG reload, .rawr background, rough-cut project loading) |

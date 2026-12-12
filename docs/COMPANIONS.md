@@ -206,21 +206,26 @@ process (the BeeModel-style split: kernel CLI + GUI front-end):
 `launcher --kernel slowmo ...` in the packaged launcher (intercepted
 before GUI startup). Commands: `slowmo` (FFmpeg `minterpolate`
 optical-flow retime, pitch-preserved `atempo`, per-build `vsb`/`vsbmc`
-option probe), `stabilize` (two-pass `vidstabdetect`/`vidstabtransform`,
+option probe; encoding modes are ffprobe source-bitrate preservation,
+explicit `--video-bitrate` bits/s, or `--crf` quality, mutually
+exclusive), `stabilize` (two-pass `vidstabdetect`/`vidstabtransform`,
 smoothing 0..300), `trackreframe` (pure-Python template tracking of the
 first frame's center subject at a 256px work width, smoothed and clamped
-centers, full-res crop render at the target `--ratio` W:H), and `clog3`
+centers, full-res crop render at the target `--ratio` W:H), `clog3`
 (Canon C-Log 3 (C-Gamut) to Rec.709 via the user's Canon `.cube` LUT and
-FFmpeg `lut3d`; LUTs are user-supplied, never bundled).
-Each renders a new `<stem>_slowmo.mkv` / `<stem>_stabilized.mkv` /
-`<stem>_reframed.mkv` / `<stem>_709.mkv` beside the source plus a JSON
-report, prints the report as one JSON line on stdout, and exits nonzero
-with a clear error when the FFmpeg build lacks the filter. Hub panels
-(**Optical-flow slow-mo**, **Stabilize video**, **Tracked reframe**,
-**Canon C-Log 3 to Rec.709**) spawn the kernel under Job manager
-records (`media-kernel-slowmo`, `media-kernel-stabilize`,
-`media-kernel-trackreframe`, `media-kernel-clog3`) and stream output
-to the job log; the
+FFmpeg `lut3d`; LUTs are user-supplied, never bundled), and `grade`
+(DaVinci-style parametric primaries — lift/gamma/gain curve, exposure/
+contrast/saturation, temperature — warm/cool/vivid/muted presets; no
+LUT). Each renders a new `<stem>_slowmo.mkv` / `<stem>_stabilized.mkv` /
+`<stem>_reframed.mkv` / `<stem>_709.mkv` / `<stem>_graded.mkv` beside
+the source plus a JSON report, prints the report as one JSON line on
+stdout, and exits nonzero with a clear error when the FFmpeg build
+lacks the filter. Hub panels (**Optical-flow slow-mo**, **Stabilize
+video**, **Tracked reframe**, **Canon C-Log 3 to Rec.709**,
+**Parametric grade**) spawn the kernel under Job manager records
+(`media-kernel-slowmo`, `media-kernel-stabilize`,
+`media-kernel-trackreframe`, `media-kernel-clog3`, `media-kernel-grade`)
+and stream output to the job log; the
 transforms file is deleted after stabilization. Sources and the timeline
 are never modified; import results explicitly. Generated-media tests pass
 on Windows and in a Linux container (real-footage quality acceptance

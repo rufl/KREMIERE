@@ -518,3 +518,23 @@ without `lut3d` report the missing filter. Hub **Canon C-Log 3 to
 Rec.709** panel spawns it as a `media-kernel-clog3` Job manager job.
 Generated-media tests (identity `.cube`, API + CLI) pass on Windows and
 in a Linux container; real C-Log3 footage acceptance pending. 211 tests.
+
+## Unreleased (feature branch after v1.21.0) - 2026-12-12 - Kernel parametric grade + slow-mo encoding modes
+
+`media_kernel.py` gains `grade SOURCE [--preset warm|cool|vivid|muted]
+[--exposure/--contrast/--saturation/--temperature/--lift/--gamma/--gain]
+[--crf N]`: DaVinci-style parametric primaries with no LUT —
+lift/gamma/gain as a computed master curve, exposure/contrast/
+saturation via `eq`, temperature via `colorbalance` — rendered to
+`<stem>_graded.mkv` + report (preset, merged params, CRF). Params are
+range-validated before any FFmpeg run; explicit overrides beat
+presets. Hub **Parametric grade** panel accepts a preset name or a
+key=value list and spawns a `media-kernel-grade` job. `slowmo` now
+separates quality from bitrate: CRF mode (`--crf`, default 18) controls
+quality only, `--preserve-source-bitrate` targets the ffprobe-reported
+source video bitrate, and `--video-bitrate BPS` targets an explicit
+rate; the modes are mutually exclusive and the JSON report records the
+encoding, CRF, target bitrate and probed source bitrate. The Hub slow-mo
+panel defaults to `2.0,source-bitrate`. Generated-media directional
+tests (warm shifts the R-B channel balance, lift raises blacks) and
+bitrate-mode renders pass on Windows and in a Linux container. 222 tests.

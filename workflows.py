@@ -294,6 +294,10 @@ def show_hub(root, state_dir, media=None):
         from kernel_panels import show_canon_log3
         show_canon_log3(root, selected.get() or None, job_store=job_store())
     ttk.Button(frame, text="Canon C-Log 3 to Rec.709 (media kernel)", command=media_kernel_canon_log3).pack(anchor="w", pady=2)
+    def media_kernel_grade():
+        from kernel_panels import show_grade
+        show_grade(root, selected.get() or None, job_store=job_store())
+    ttk.Button(frame, text="Parametric grade (media kernel)", command=media_kernel_grade).pack(anchor="w", pady=2)
     def transcript_cleanup():
         from transcript_cleanup import show_transcript_cleanup
         show_transcript_cleanup(root, selected.get() or None, job_store=job_store())

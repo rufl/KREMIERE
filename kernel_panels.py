@@ -145,26 +145,75 @@ def _show_kernel_panel(parent, media, job_store, kind, title, blurb,
     render_button.pack(side="left")
 
 
+def parse_slowmo_options(text):
+    """Parse '2', '2,source-bitrate', '2,crf=20' or '2,bitrate=8000000'."""
+    parts = [part.strip() for part in (text or "").split(",") if part.strip()]
+    if not parts:
+        raise ValueError("Enter a slow-motion factor such as 2 or "
+                         "2,source-bitrate.")
+    try:
+        factor = float(parts[0])
+    except ValueError:
+        raise ValueError("Enter a numeric slow-motion factor.") from None
+    if factor != factor or factor in (float("inf"), float("-inf")):
+        raise ValueError("Slow-motion factor must be finite.")
+    extra = ()
+    for part in parts[1:]:
+        key, sep, value = part.partition("=")
+        key = key.strip().lower()
+        if extra:
+            raise ValueError("Choose only one slow-motion encoding option.")
+        if not sep and key in ("source-bitrate", "preserve-source-bitrate",
+                               "preserve-bitrate", "source"):
+            extra = ("--preserve-source-bitrate",)
+        elif sep and key == "crf":
+            try:
+                crf = int(value.strip())
+            except ValueError:
+                raise ValueError("CRF must be an integer between 0 and 51.") \
+                    from None
+            if not 0 <= crf <= 51:
+                raise ValueError("CRF must be an integer between 0 and 51.")
+            extra = ("--crf", str(crf))
+        elif sep and key in ("bitrate", "video-bitrate"):
+            try:
+                bitrate = int(value.strip())
+            except ValueError:
+                raise ValueError(
+                    "Video bitrate must be a positive integer (bits/s).") \
+                    from None
+            if bitrate <= 0:
+                raise ValueError(
+                    "Video bitrate must be a positive integer (bits/s).")
+            extra = ("--video-bitrate", str(bitrate))
+        else:
+            raise ValueError(
+                "Slow-motion encoding must be source-bitrate, crf=N or "
+                "bitrate=<bits/s>.")
+    return factor, extra
+
+
 def show_slowmo(parent, media=None, job_store=None):
     """Open the optical-flow slow-motion panel (media kernel)."""
 
     def build(option_text):
-        try:
-            factor = float(option_text)
-        except ValueError:
-            raise ValueError("Enter a numeric slow-motion factor.")
-        return lambda source, _report: ["slowmo", source, "--factor", repr(factor)]
+        factor, extra = parse_slowmo_options(option_text)
+        return lambda source, _report: ["slowmo", source, "--factor",
+                                        repr(factor), *extra]
 
     _show_kernel_panel(
         parent, media, job_store, "media-kernel-slowmo",
         "Optical-flow slow motion",
         "Renders slower (factor > 1) or faster playback with FFmpeg "
         "minterpolate optical-flow frames; audio follows pitch-preserved. "
-        "Runs the media kernel in the background and renders a new "
+        "Default encoding preserves the source video bitrate reported by "
+        "ffprobe; append ',crf=N' for quality mode (CRF is not a fixed "
+        "bitrate) or ',bitrate=<bits/s>' for an explicit target. Runs the "
+        "media kernel in the background and renders a new "
         "<stem>_slowmo.mkv beside the source. Requires an FFmpeg build with "
         "the minterpolate filter (Kdenlive-bundled builds have it). Import "
         "the result explicitly.",
-        "Factor (0.1..8)", "2.0", build)
+        "Factor[,encoding]", "2.0,source-bitrate", build)
 
 
 def show_stabilize(parent, media=None, job_store=None):
@@ -227,3 +276,32 @@ def show_canon_log3(parent, media=None, job_store=None):
         "FFmpeg build with the lut3d filter. Import the result "
         "explicitly; the timeline is not modified.",
         "Canon .cube LUT path", "", build)
+
+
+def show_grade(parent, media=None, job_store=None):
+    """Open the parametric grade panel (media kernel, DaVinci-style)."""
+
+    def build(option_text):
+        from media_kernel import parse_grade_params
+        preset, overrides = parse_grade_params(option_text)
+
+        def make(source, _report):
+            args = ["grade", source]
+            if preset:
+                args += ["--preset", preset]
+            for key, value in overrides.items():
+                args += [f"--{key}", value]
+            return args
+
+        return make
+
+    _show_kernel_panel(
+        parent, media, job_store, "media-kernel-grade",
+        "Parametric grade (no LUT)",
+        "DaVinci-style primaries without LUT dependence: exposure, "
+        "contrast, saturation, temperature, lift/gamma/gain. Enter a "
+        "preset (warm/cool/vivid/muted) or key=value overrides, e.g. "
+        "'temperature=0.3,saturation=1.2'. Runs the media kernel in "
+        "the background and renders a new <stem>_graded.mkv beside "
+        "the source. Import the result explicitly.",
+        "Preset or key=value params", "warm", build)

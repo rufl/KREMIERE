@@ -93,9 +93,11 @@ provided in this release.
   report the missing filter instead of failing silently.
 - **Media kernel CLI:** headless background tool (`media_kernel.py`, also
   `launcher --kernel ...` packaged) with optical-flow slow-mo
-  (`minterpolate`, per-build `vsb`/`vsbmc` probe), two-pass vidstab
-  stabilization, tracked reframe (template-tracked crop following a
-  center-starting subject), and Canon C-Log 3 to Rec.709 conversion
+  (`minterpolate`, per-build `vsb`/`vsbmc` probe; source-bitrate
+  preservation, explicit bitrate target, or CRF quality mode), two-pass
+  vidstab stabilization, tracked reframe (template-tracked crop following a
+  center-starting subject), parametric DaVinci-style grade without LUT
+  dependence, and Canon C-Log 3 to Rec.709 conversion
   via the user's `.cube` LUT; Hub panels spawn it as durable Job
   manager jobs, outputs are new files plus JSON reports. Real-footage
   quality acceptance pending.
@@ -136,7 +138,7 @@ back when a tool has no native round-trip format.
 | Source media QC / search | Hub media review: black/frozen/silence scans, loudness, searchable SRT ranges with preview, JSON report | Single source file at source-media times; no timeline inspection or project-wide index yet |
 | Source / Program | Kdenlive Clip / Project Monitor | Independent native widgets and behavior |
 | Menu/theme overlays | Original configuration/reference files; KDE color scheme verified live in Kdenlive 26.08.3 | Custom-painted surfaces (timeline ruler/playhead, monitor overlays) are not recolorable via config |
-Release validation | 211 unit tests; native frozen smoke checks on both OSes for v1.19.0 | Not a side-by-side Premiere test or a certification of native Kdenlive integration
+Release validation | 222 unit tests; native frozen smoke checks on both OSes for v1.19.0 | Not a side-by-side Premiere test or a certification of native Kdenlive integration
 
 See the [capability map and prioritized integration work](docs/WORKFLOW_GAPS.md) for
 color, graphics, transcript editing, audio, stabilization and interchange.

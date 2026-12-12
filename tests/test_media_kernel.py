@@ -53,6 +53,42 @@ class PureTest(unittest.TestCase):
             "ffmpeg", "in.mp4", "out.mkv", 2.0, 10.0, has_audio=False)
         self.assertNotIn("-af", silent)
 
+    def test_build_slowmo_args_video_bitrate_mode(self):
+        args = media_kernel.build_slowmo_args(
+            "ffmpeg", "in.mp4", "out.mkv", 2.0, 10.0, video_bitrate=4000000)
+        self.assertEqual(args[args.index("-b:v") + 1], "4000000")
+        self.assertNotIn("-crf", args)
+        for bad in (0, -1, 1.5, True):
+            with self.assertRaises(ValueError):
+                media_kernel.build_slowmo_args(
+                    "ffmpeg", "in.mp4", "out.mkv", 2.0, 10.0,
+                    video_bitrate=bad)
+
+    def test_slowmo_encoding_validation_precedes_ffmpeg(self):
+        for kwargs in (
+                {"crf": 12, "preserve_source_bitrate": True},
+                {"crf": 12, "video_bitrate": 1000},
+                {"video_bitrate": 0},
+                {"video_bitrate": 1000, "preserve_source_bitrate": True}):
+            with self.assertRaises(ValueError):
+                media_kernel.render_slowmo(None, "whatever.mp4", 2.0, **kwargs)
+
+    def test_parse_slowmo_options(self):
+        self.assertEqual(kernel_panels.parse_slowmo_options("2"), (2.0, ()))
+        self.assertEqual(
+            kernel_panels.parse_slowmo_options("2,source-bitrate"),
+            (2.0, ("--preserve-source-bitrate",)))
+        self.assertEqual(
+            kernel_panels.parse_slowmo_options("1.5,crf=20"),
+            (1.5, ("--crf", "20")))
+        self.assertEqual(
+            kernel_panels.parse_slowmo_options("2,bitrate=8000000"),
+            (2.0, ("--video-bitrate", "8000000")))
+        for bad in ("", "x", "2,crf=99", "2,crf=x", "2,bitrate=0",
+                    "2,unknown=1", "2,source-bitrate,crf=18"):
+            with self.assertRaises(ValueError):
+                kernel_panels.parse_slowmo_options(bad)
+
     def test_build_stabilize_args(self):
         detect = media_kernel.build_stabilize_detect_args(
             "ffmpeg", "in.mp4", r"C:\tmp\scene.trf")
@@ -114,6 +150,33 @@ class GeneratedKernelTest(unittest.TestCase):
         duration = _duration(self.ffmpeg, output, probe_media(self.ffmpeg, output))
         self.assertAlmostEqual(duration, 4.0, delta=0.6)
 
+    def test_slowmo_explicit_bitrate_render(self):
+        if not media_kernel.has_filter(self.ffmpeg, "minterpolate"):
+            self.skipTest("ffmpeg build lacks minterpolate")
+        output, report = media_kernel.render_slowmo(
+            self.ffmpeg, self.source, 2.0, video_bitrate=200000)
+        self.assertTrue(output.is_file())
+        self.assertEqual(report["encoding"], "target-bitrate")
+        self.assertIsNone(report["crf"])
+        self.assertEqual(report["video_bitrate"], 200000)
+        duration = _duration(self.ffmpeg, output, probe_media(self.ffmpeg, output))
+        self.assertAlmostEqual(duration, 4.0, delta=0.6)
+
+    def test_slowmo_preserve_source_bitrate_render(self):
+        if not media_kernel.has_filter(self.ffmpeg, "minterpolate"):
+            self.skipTest("ffmpeg build lacks minterpolate")
+        source_bitrate = media_kernel._probe_video_bitrate(
+            self.ffmpeg, self.source)
+        if source_bitrate is None:
+            self.skipTest("ffprobe did not report a source video bitrate")
+        output, report = media_kernel.render_slowmo(
+            self.ffmpeg, self.source, 2.0, preserve_source_bitrate=True)
+        self.assertTrue(output.is_file())
+        self.assertEqual(report["encoding"], "source-bitrate")
+        self.assertIsNone(report["crf"])
+        self.assertEqual(report["video_bitrate"], source_bitrate)
+        self.assertEqual(report["source_video_bitrate"], source_bitrate)
+
     def test_stabilize_renders_and_cleans_transforms(self):
         if not has_all(self.ffmpeg, "vidstabdetect", "vidstabtransform"):
             self.skipTest("ffmpeg build lacks vidstab filters")
@@ -157,6 +220,22 @@ class CliTest(unittest.TestCase):
             self.assertEqual(json.loads(report_path.read_text(encoding="utf-8"))["output"],
                              report["output"])
 
+    def test_slowmo_cli_bitrate_report(self):
+        ffmpeg = find_ffmpeg()
+        if not media_kernel.has_filter(ffmpeg, "minterpolate"):
+            self.skipTest("ffmpeg build lacks minterpolate")
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            source = write_test_video(ffmpeg, folder / "clip.mp4")
+            result = self.run_kernel(
+                "slowmo", str(source), "--video-bitrate", "200000")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = json.loads(result.stdout.strip().splitlines()[-1])
+            self.assertEqual(report["command"], "slowmo")
+            self.assertEqual(report["encoding"], "target-bitrate")
+            self.assertEqual(report["video_bitrate"], 200000)
+            self.assertIsNone(report["crf"])
+
     def test_trackreframe_cli_json_report(self):
         ffmpeg = find_ffmpeg()
         with tempfile.TemporaryDirectory() as folder:
@@ -189,6 +268,7 @@ class GuiTest(unittest.TestCase):
             kernel_panels.show_stabilize(root)
             kernel_panels.show_track_reframe(root)
             kernel_panels.show_canon_log3(root)
+            kernel_panels.show_grade(root)
             root.update()
         finally:
             root.destroy()
@@ -343,6 +423,97 @@ class CanonLogTest(unittest.TestCase):
             cli_report = json.loads(result.stdout.strip().splitlines()[-1])
             self.assertEqual(cli_report["command"], "clog3")
             self.assertTrue(Path(cli_report["output"]).is_file())
+
+
+def first_frame_rgb(ffmpeg, source):
+    width, height = media_kernel._probe_dimensions(ffmpeg, source)
+    result = subprocess.run(
+        [str(ffmpeg), "-hide_banner", "-i", str(source), "-frames:v", "1",
+         "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+        capture_output=True, timeout=300)
+    return result.stdout[:width * height * 3]
+
+
+def channel_means(frame):
+    return tuple(sum(frame[i::3]) / max(1, len(frame[i::3]))
+                 for i in range(3))
+
+
+class GradeTest(unittest.TestCase):
+    def test_merge_params_preset_and_overrides(self):
+        params = media_kernel._merge_grade_params("warm")
+        self.assertEqual(params["temperature"], 0.6)
+        self.assertEqual(params["gamma"], 1.0)
+        overridden = media_kernel._merge_grade_params(
+            "warm", {"temperature": -0.5})
+        self.assertEqual(overridden["temperature"], -0.5)
+        for bad_call in (
+                lambda: media_kernel._merge_grade_params("nope"),
+                lambda: media_kernel._merge_grade_params(
+                    None, {"exposure": 2}),
+                lambda: media_kernel._merge_grade_params(None, {"gamma": 0}),
+                lambda: media_kernel._merge_grade_params(None, {"lift": -0.1}),
+                lambda: media_kernel._merge_grade_params(
+                    None, {"bogus": 1})):
+            with self.assertRaises(ValueError):
+                bad_call()
+
+    def test_parse_grade_params_text(self):
+        self.assertEqual(media_kernel.parse_grade_params("warm"),
+                         ("warm", {}))
+        self.assertEqual(media_kernel.parse_grade_params(""), (None, {}))
+        preset, overrides = media_kernel.parse_grade_params(
+            "exposure=0.1, saturation=1.2")
+        self.assertIsNone(preset)
+        self.assertEqual(overrides, {"exposure": "0.1", "saturation": "1.2"})
+        with self.assertRaises(ValueError):
+            media_kernel.parse_grade_params("hello")
+        with self.assertRaises(ValueError):
+            media_kernel.parse_grade_params("gamma=99")
+
+    def test_build_grade_args_warm_chain(self):
+        params = media_kernel._merge_grade_params("warm")
+        args = media_kernel.build_grade_args(
+            "ffmpeg", "in.mp4", "out.mkv", params)
+        joined = ",".join(args)
+        self.assertIn("curves=master='0/0.0000", joined)
+        self.assertIn("eq=brightness=0:contrast=1:saturation=1.1", joined)
+        self.assertIn("colorbalance=rs=0.18:gs=0:bs=-0.18", joined)
+
+    def test_slowmo_crf_override(self):
+        args = media_kernel.build_slowmo_args(
+            "ffmpeg", "in.mp4", "out.mkv", 2.0, 25.0, crf=12)
+        self.assertEqual(args[args.index("-crf") + 1], "12")
+
+    @unittest.skipUnless(find_ffmpeg(), "ffmpeg not available")
+    def test_grade_generated_directional_and_cli(self):
+        ffmpeg = find_ffmpeg()
+        for name in ("curves", "eq", "colorbalance"):
+            if not media_kernel.has_filter(ffmpeg, name):
+                self.skipTest(f"ffmpeg build lacks {name}")
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            source = write_test_video(ffmpeg, folder / "clip.mp4")
+            output, report = media_kernel.render_grade(
+                ffmpeg, source, preset="warm")
+            self.assertTrue(output.is_file())
+            self.assertEqual(report["preset"], "warm")
+            self.assertEqual(report["params"]["temperature"], 0.6)
+            src_means = channel_means(first_frame_rgb(ffmpeg, source))
+            out_means = channel_means(first_frame_rgb(ffmpeg, output))
+            self.assertGreater(out_means[0] - out_means[2],
+                               src_means[0] - src_means[2])
+            lifted, _report = media_kernel.render_grade(
+                ffmpeg, source, lift=0.3)
+            self.assertGreaterEqual(min(first_frame_rgb(ffmpeg, lifted)), 40)
+            result = subprocess.run(
+                [sys.executable, "-m", "media_kernel", "grade",
+                 str(source), "--preset", "cool", "--crf", "20"],
+                cwd=str(REPO), capture_output=True, text=True, timeout=600)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            cli_report = json.loads(result.stdout.strip().splitlines()[-1])
+            self.assertEqual(cli_report["command"], "grade")
+            self.assertEqual(cli_report["crf"], 20)
 
 
 if __name__ == "__main__":

@@ -84,6 +84,55 @@ def _validate_factor(factor):
         raise ValueError("Slow-motion factor must be between 0.1 and 8 (not 1).")
     return float(factor)
 
+def _validate_crf(crf):
+    if not isinstance(crf, int) or isinstance(crf, bool) or not 0 <= crf <= 51:
+        raise ValueError("CRF must be an integer between 0 and 51.")
+    return crf
+
+
+def _validate_video_bitrate(bitrate):
+    if (not isinstance(bitrate, int) or isinstance(bitrate, bool)
+            or bitrate <= 0):
+        raise ValueError("Video bitrate must be a positive integer (bits/s).")
+    return bitrate
+
+
+def _probe_video_bitrate(ffmpeg, source):
+    """Source video bitrate (bits/s) from ffprobe, or None when absent."""
+    ffprobe = sibling_ffprobe(ffmpeg)
+    if not ffprobe:
+        return None
+
+    def positive_int(value):
+        try:
+            number = int(float(value))
+        except (TypeError, ValueError):
+            return None
+        return number if number > 0 else None
+
+    try:
+        result = _run([str(ffprobe), "-hide_banner", "-v", "quiet",
+                       "-show_entries", "stream=codec_type,bit_rate:format=bit_rate",
+                       "-of", "json", str(source)])
+        data = json.loads(result.stdout or "{}")
+    except (OSError, ValueError):
+        return None
+    streams = data.get("streams") or []
+    video = next((s for s in streams if s.get("codec_type") == "video"), None)
+    if video is not None:
+        rate = positive_int(video.get("bit_rate"))
+        if rate:
+            return rate
+    format_rate = positive_int((data.get("format") or {}).get("bit_rate"))
+    if format_rate is None:
+        return None
+    audio_rates = [positive_int(s.get("bit_rate")) for s in streams
+                   if s.get("codec_type") == "audio"]
+    if audio_rates and all(rate is not None for rate in audio_rates):
+        video_rate = format_rate - sum(audio_rates)
+        return video_rate if video_rate > 0 else None
+    return format_rate
+
 
 def _quote_path(path):
     # Forward slashes, escaped colons/quotes: a drive colon inside quotes
@@ -110,14 +159,23 @@ def _minterpolate_vsb_option(ffmpeg):
 
 
 def build_slowmo_args(ffmpeg, source, output, factor, fps, has_audio=True,
-                      vsb_option="vsbmc"):
-    """FFmpeg args: optical-flow interpolate to ``fps*factor``, retime."""
+                      vsb_option="vsbmc", crf=18, video_bitrate=None):
+    """FFmpeg args: optical-flow interpolate to ``fps*factor``, retime.
+
+    CRF mode (default) controls encoding quality, not a fixed bitrate.
+    When ``video_bitrate`` (bits/s) is given, x264 average-bitrate mode
+    targets that rate instead.
+    """
     target_fps = fps * factor
+    if video_bitrate is not None:
+        rate_args = ["-b:v", str(_validate_video_bitrate(video_bitrate))]
+    else:
+        rate_args = ["-crf", str(_validate_crf(18 if crf is None else crf))]
     video_filter = (
         f"minterpolate=fps={target_fps:g}:mi_mode=mci:mc_mode=aobmc:"
         f"me_mode=bidir:{vsb_option}=1,setpts=PTS/{factor:g}")
     args = [str(ffmpeg), "-y", "-hide_banner", "-i", str(source),
-            "-vf", video_filter, "-c:v", "libx264", "-crf", "18",
+            "-vf", video_filter, "-c:v", "libx264", *rate_args,
             "-preset", "veryfast"]
     if has_audio:
         args += ["-af", _atempo_chain(1.0 / factor), "-c:a", "aac"]
@@ -159,18 +217,46 @@ def _write_report(source, kind, report):
     return path
 
 
-def render_slowmo(ffmpeg, source, factor=2.0):
+def render_slowmo(ffmpeg, source, factor=2.0, crf=None,
+                  preserve_source_bitrate=False, video_bitrate=None):
     """Optical-flow retime ``source`` by ``factor``; return (output, report).
 
     ``factor`` above 1 plays slower (more, interpolated frames); below 1
     speeds up. Audio follows with pitch-preserved ``atempo`` when present.
+    Encoding is CRF quality mode unless a bitrate target is requested:
+    ``preserve_source_bitrate`` targets the source video bitrate reported
+    by ffprobe, while ``video_bitrate`` targets an explicit bits/s rate.
+    CRF chooses quality and therefore does not preserve a fixed bitrate.
     """
     factor = _validate_factor(factor)
+    if preserve_source_bitrate and video_bitrate is not None:
+        raise ValueError("Choose either source-bitrate preservation or an "
+                         "explicit video bitrate, not both.")
+    if (preserve_source_bitrate or video_bitrate is not None) \
+            and crf is not None:
+        raise ValueError("Choose CRF quality or a bitrate target, not both.")
+    source_video_bitrate = None
+    if preserve_source_bitrate:
+        encoding = "source-bitrate"
+    elif video_bitrate is not None:
+        encoding = "target-bitrate"
+        video_bitrate = _validate_video_bitrate(video_bitrate)
+    else:
+        encoding = "crf"
+        crf = _validate_crf(18 if crf is None else crf)
     ffmpeg = _require_ffmpeg(ffmpeg)
     source = _check_source(source)
     info = probe_media(ffmpeg, source)
     if not info["has_video"]:
         raise ValueError("The source has no video stream to retime.")
+    if preserve_source_bitrate:
+        source_video_bitrate = _probe_video_bitrate(ffmpeg, source)
+        if source_video_bitrate is None:
+            raise ValueError(
+                "Cannot preserve source bitrate: ffprobe did not report a "
+                "video bitrate for this file; pass an explicit --video-bitrate "
+                "or use CRF mode instead.")
+        video_bitrate = source_video_bitrate
     if not has_filter(ffmpeg, "minterpolate"):
         raise RuntimeError("This FFmpeg build lacks the minterpolate filter "
                            "(optical-flow slow motion); try another build.")
@@ -179,14 +265,18 @@ def render_slowmo(ffmpeg, source, factor=2.0):
     output = unique_output(source.with_name(source.stem + "_slowmo.mkv"))
     args = build_slowmo_args(ffmpeg, source, output, factor, fps,
                              has_audio=info["has_audio"],
-                             vsb_option=_minterpolate_vsb_option(ffmpeg))
+                             vsb_option=_minterpolate_vsb_option(ffmpeg),
+                             crf=crf, video_bitrate=video_bitrate)
     result = _run(args)
     if result.returncode != 0 or not output.is_file() or output.stat().st_size == 0:
         raise RuntimeError(
             f"FFmpeg slow-motion render failed: {(result.stderr or '')[-1500:]}")
     report = {"tool": "media_kernel", "command": "slowmo",
               "source": str(source), "output": str(output),
-              "factor": factor, "source_fps": fps,
+              "factor": factor, "encoding": encoding, "crf": crf,
+              "video_bitrate": video_bitrate,
+              "source_video_bitrate": source_video_bitrate,
+              "source_fps": fps,
               "target_fps": fps * factor, "duration": duration}
     _write_report(source, "slowmo", report)
     return output, report
@@ -514,6 +604,123 @@ def render_canon_log3(ffmpeg, source, lut):
     return output, report
 
 
+GRADE_DEFAULTS = {"exposure": 0.0, "contrast": 1.0, "saturation": 1.0,
+                  "temperature": 0.0, "lift": 0.0, "gamma": 1.0, "gain": 1.0}
+GRADE_RANGES = {"exposure": (-1.0, 1.0), "contrast": (0.25, 4.0),
+                "saturation": (0.0, 4.0), "temperature": (-1.0, 1.0),
+                "lift": (0.0, 0.5), "gamma": (0.2, 5.0), "gain": (0.0, 2.0)}
+GRADE_PRESETS = {
+    "warm": {"temperature": 0.6, "saturation": 1.1},
+    "cool": {"temperature": -0.6, "saturation": 1.05},
+    "vivid": {"saturation": 1.6, "contrast": 1.15},
+    "muted": {"saturation": 0.7, "contrast": 0.95},
+}
+
+
+def _merge_grade_params(preset=None, overrides=None):
+    """DaVinci-style primaries: preset first, explicit overrides win."""
+    params = dict(GRADE_DEFAULTS)
+    if preset:
+        if preset not in GRADE_PRESETS:
+            raise ValueError(f"Unknown grade preset {preset!r}; choose "
+                             f"one of: {', '.join(sorted(GRADE_PRESETS))}.")
+        params.update(GRADE_PRESETS[preset])
+    for key, value in (overrides or {}).items():
+        if key not in GRADE_RANGES:
+            raise ValueError(f"Unknown grade parameter {key!r}.")
+        lo, hi = GRADE_RANGES[key]
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"Grade parameter {key} must be a number.") from None
+        if not lo <= number <= hi:
+            raise ValueError(f"Grade parameter {key} must be between "
+                             f"{lo} and {hi}.")
+        params[key] = number
+    return params
+
+
+def parse_grade_params(text):
+    """Parse panel text: a preset name or 'exposure=0.1,contrast=1.2'."""
+    text = (text or "").strip()
+    if not text:
+        return None, {}
+    if text in GRADE_PRESETS:
+        return text, {}
+    overrides = {}
+    for part in text.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        key, sep, value = part.partition("=")
+        if not sep:
+            raise ValueError(f"Grade option must be a preset or key=value "
+                             f"list, not {text!r}.")
+        overrides[key.strip()] = value.strip()
+    _merge_grade_params(None, overrides)
+    return None, overrides
+
+
+def _grade_curves_points(params):
+    """Master curve points for lift/gamma/gain (DaVinci primaries math):
+    y = lift + gain * x**(1/gamma) * (1 - lift), clamped to 0..1."""
+    lift, gamma, gain = params["lift"], params["gamma"], params["gain"]
+    points = []
+    for x in (0.0, 0.25, 0.5, 0.75, 1.0):
+        y = lift + gain * (x ** (1.0 / gamma)) * (1.0 - lift)
+        y = min(max(y, 0.0), 1.0)
+        points.append(f"{x:g}/{y:.4f}")
+    return " ".join(points)
+
+
+def build_grade_args(ffmpeg, source, output, params, has_audio=True, crf=18):
+    """FFmpeg args: parametric grade (curves lift/gamma/gain, eq
+    exposure/contrast/saturation, colorbalance temperature). No LUT."""
+    temp = params["temperature"]
+    video_filter = (
+        f"curves=master='{_grade_curves_points(params)}',"
+        f"eq=brightness={params['exposure']:g}:contrast={params['contrast']:g}"
+        f":saturation={params['saturation']:g},"
+        f"colorbalance=rs={0.3 * temp:g}:gs=0:bs={-0.3 * temp:g}")
+    args = [str(ffmpeg), "-y", "-hide_banner", "-i", str(source),
+            "-vf", video_filter, "-c:v", "libx264", "-crf", str(crf),
+            "-preset", "veryfast"]
+    if has_audio:
+        args += ["-c:a", "copy"]
+    args.append(str(output))
+    return args
+
+
+def render_grade(ffmpeg, source, preset=None, crf=18, **overrides):
+    """Parametric DaVinci-style grade (no LUT); return (output, report)."""
+    params = _merge_grade_params(preset, overrides)
+    if not isinstance(crf, int) or isinstance(crf, bool) or not 0 <= crf <= 51:
+        raise ValueError("CRF must be an integer between 0 and 51.")
+    ffmpeg = _require_ffmpeg(ffmpeg)
+    source = _check_source(source)
+    info = probe_media(ffmpeg, source)
+    if not info["has_video"]:
+        raise ValueError("The source has no video stream to grade.")
+    for name in ("curves", "eq", "colorbalance"):
+        if not has_filter(ffmpeg, name):
+            raise RuntimeError(f"This FFmpeg build lacks the {name} filter "
+                               "(parametric grade); try another build.")
+    duration = _duration(ffmpeg, source, info)
+    output = unique_output(source.with_name(source.stem + "_graded.mkv"))
+    result = _run(build_grade_args(ffmpeg, source, output, params,
+                                   has_audio=info["has_audio"], crf=crf))
+    if result.returncode != 0 or not output.is_file() \
+            or output.stat().st_size == 0:
+        raise RuntimeError("FFmpeg grade render failed: "
+                           f"{(result.stderr or result.stdout or '')[-1500:]}")
+    report = {"tool": "media_kernel", "command": "grade",
+              "source": str(source), "output": str(output),
+              "preset": preset, "params": params, "crf": crf,
+              "duration": duration}
+    _write_report(source, "grade", report)
+    return output, report
+
+
 def _emit(text, stream):
     try:
         if stream is not None:
@@ -533,6 +740,17 @@ def main(argv=None):
     slowmo.add_argument("source", help="source media file")
     slowmo.add_argument("--factor", type=float, default=2.0,
                         help="playback speed factor; >1 is slower (default 2)")
+    slowmo_rate = slowmo.add_mutually_exclusive_group()
+    slowmo_rate.add_argument(
+        "--crf", type=int, default=None,
+        help="x264 quality 0..51, lower is better (default 18 in CRF mode; "
+             "CRF does not fix the output bitrate)")
+    slowmo_rate.add_argument(
+        "--preserve-source-bitrate", action="store_true",
+        help="target the source video bitrate reported by ffprobe")
+    slowmo_rate.add_argument(
+        "--video-bitrate", type=int,
+        help="target video bitrate in bits/s (instead of CRF mode)")
     slowmo.add_argument("--report", type=Path,
                         help="also write the JSON report to this path")
     stabilize = subparsers.add_parser(
@@ -556,17 +774,40 @@ def main(argv=None):
                       help="user-supplied Canon .cube LUT (not bundled)")
     clog.add_argument("--report", type=Path,
                        help="also write the JSON report to this path")
+    grade = subparsers.add_parser(
+        "grade", help="parametric DaVinci-style grade (no LUT)")
+    grade.add_argument("source", help="source media file")
+    grade.add_argument("--preset",
+                       help="warm, cool, vivid or muted (overridable below)")
+    for name in ("exposure", "contrast", "saturation", "temperature",
+                 "lift", "gamma", "gain"):
+        grade.add_argument(f"--{name}", type=float, default=None,
+                           help=f"{name} override (see GRADE_RANGES)")
+    grade.add_argument("--crf", type=int, default=18,
+                       help="x264 quality 0..51, lower is better (default 18)")
+    grade.add_argument("--report", type=Path,
+                       help="also write the JSON report to this path")
     args = parser.parse_args(argv)
     ffmpeg = Path(args.ffmpeg) if args.ffmpeg else find_ffmpeg()
     try:
         if args.command == "slowmo":
-            _output, report = render_slowmo(ffmpeg, args.source, args.factor)
+            _output, report = render_slowmo(
+                ffmpeg, args.source, args.factor, crf=args.crf,
+                preserve_source_bitrate=args.preserve_source_bitrate,
+                video_bitrate=args.video_bitrate)
         elif args.command == "stabilize":
             _output, report = render_stabilize(ffmpeg, args.source,
                                                args.smoothing)
         elif args.command == "clog3":
             _output, report = render_canon_log3(ffmpeg, args.source,
                                                 args.lut)
+        elif args.command == "grade":
+            overrides = {name: getattr(args, name)
+                         for name in GRADE_RANGES
+                         if getattr(args, name) is not None}
+            _output, report = render_grade(ffmpeg, args.source,
+                                           preset=args.preset, crf=args.crf,
+                                           **overrides)
         else:
             _output, report = render_track_reframe(
                 ffmpeg, args.source, _parse_ratio(args.ratio))
