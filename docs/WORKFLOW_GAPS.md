@@ -1,7 +1,8 @@
 # Bridging the remaining editing gaps
 
-Reviewed 2026-12-12. Kremiere v1.25.0 (v1.19.0 was the first GitHub
-release since v1.14.1; v1.15.0–v1.18.0 were on `main` but unreleased).
+Reviewed 2026-12-12. Kremiere v1.25.0 plus unreleased Job manager
+reveal/copy work on `main` (v1.19.0 was the first GitHub release since
+v1.14.1; v1.15.0–v1.18.0 were on `main` but unreleased).
 Companion applications remain optional and separately installed. This is a practical capability
 map, not a claim of Premiere compatibility or a measured fidelity percentage.
 
@@ -30,8 +31,8 @@ native bridge, and Flatpak external-app dispatch is not certified.
 | Interview / transcript assembly | Native Speech Editor in Captions and Graphics workspace | Configured Whisper/Vosk; use native source-transcript controls | Existing assembled sequences are not automatically ripple-edited from text |
 | Automatic first-pass cuts | Hub action: Auto-Editor CLI (editable project); built-in Hub FFmpeg silence trim (rendered copy, no extra install) | `--export kdenlive` to a separate project, with log and job parameters | Loudness/silence-based, not semantic editing; actual installed CLI/Kdenlive acceptance pending |
 | Captions and correction | Native subtitle tracks and speech recognition; Hub transcribe panel (user whisper.cpp binary + model) for SRT files, clickable preview, range renders | Subtitle Edit, SRT/ASS/VTT | Caption text is not an edit-decision list; panel needs a user-installed whisper-cli and model |
-| Audio restoration and loudness | Native audio effects and mixer; Hub FFmpeg tools measure/normalize loudness, render denoised/dehummed WAV copies and duck a separate music stem against dialogue | Audacity, a separate WAV output | No shared track automation or automatic source/timeline replacement; RNNoise (arnndn) model path still deferred |
-| Source media QC and search | Hub media review: black/frozen/silence scans, loudness, searchable ranges from a matching SRT, JSON report; feature branch adds project folder index across sources | ffplay preview of a range | Source-media times; no timeline/unsaved-state inspection; folder index is a JSON snapshot (rebuild after changes), no database/visual AI yet |
+| Audio restoration and loudness | Native audio effects and mixer; Hub FFmpeg tools measure/normalize loudness, render denoised/dehummed WAV copies and duck a separate music stem against dialogue | Audacity, a separate WAV output | No shared track automation or automatic source/timeline replacement; RNNoise needs a user-supplied model |
+| Source media QC and search | Hub media review: black/frozen/silence scans, loudness, searchable ranges from a matching SRT, JSON report; Hub project media index searches a folder across sources with saved JSON/SQLite snapshots (v1.20.0) | ffplay preview of a range | Source-media times; no timeline/unsaved-state inspection; rebuild the index after media changes; no visual AI yet |
 | Stabilization | Native stabilization where suitable | Gyroflow, new video render with compatible motion data/profile | Metadata dependent; inspect crop, timing and sync |
 | Advanced compositing | Native effects/compositions | Natron Read nodes, .ntp projects, new render or image sequence | Heavier optional app; no shared live effect graph |
 | Smooth playback / difficult media | Native proxies, preview rendering and edit-friendly transcodes | External FFmpeg only for a specific unsupported conversion | Do not add a second media pipeline merely to duplicate native functions |
@@ -164,6 +165,13 @@ apps, nothing downloaded or bundled):
   Generated-media tests cover both tools (286 tests); live
 Kdenlive return and real-footage acceptance remain pending.
 
+## Changes after v1.25.0 (unreleased, on `main`)
+
+- **Job manager output return**: `manual_job` records `(Path, report)` panel
+  results (music fit, TTS, ducking) as job output; the Job manager panel
+  gains **Reveal output** (selects the file in the OS file manager) and
+  **Copy output path**. Importing into Kdenlive remains explicit/manual.
+
 ## Candidate small CLIs — assessed, not yet onboard
 
 Verified locally 2026-12-11: Kdenlive's bundled ffmpeg 8.1 (system ffmpeg 9.1
@@ -241,8 +249,9 @@ tools above need no new installs. Still missing, smallest viable bridge first:
   real-footage acceptance remains.
 - **Auto-ducking / Remix** — source-stem ducking is available in the Hub;
   automatic timeline keyframes still need dialogue/music track routing.
-  Music Remix still needs beat and structure detection (aubio is a
-  small-CLI candidate for beats).
+  Music duration fit (trim/loop to target, optional aubiotrack beat snap,
+  loop crossfade joins) shipped in v1.21.0/v1.24.0; musical-phrase loop
+  points and Remix-style structure detection remain.
 - **Tracked Auto Reframe** — static center/cropdetect reframe shipped in
   v1.17.0; motion-tracked batch reframe shipped in v1.22.0 as the
   media-kernel `trackreframe` command (template tracker, smoothed/clamped

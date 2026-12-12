@@ -72,14 +72,14 @@ provided in this release.
   written as Kdenlive's native effect into a project copy (`*_graded.kdenlive`,
   with ffmpeg signalstats frame readback); a background melt render queue for
   projects/media (Hub-started renders recorded in the durable Job manager:
-  status, log, cancel); and B-roll suggestions from scene cuts + transcript keywords.
+  status, log, cancel, Reveal output and Copy output path); and B-roll suggestions from scene cuts + transcript keywords.
 - **Media review:** source-based QC for black/frozen frames, silence and
   loudness, with searchable ranges from a matching SRT, previews, and a
   timecoded JSON report. It reads source media without changing the open
   Kdenlive timeline.
 - **Project media search:** index a whole folder of sources (QC +
   same-stem SRTs auto-matched) and search ranges across files with preview;
-  saved as a JSON snapshot to rebuild after media changes.
+  saved as a JSON snapshot or SQLite index to rebuild after media changes.
 - **Dialogue ducking:** select music and dialogue stems aligned from time
   zero; FFmpeg renders a new music-only WAV with sidechain compression.
   Import the result explicitly. The Hub does not read timeline tracks.
@@ -91,6 +91,10 @@ provided in this release.
 - **RNNoise denoise:** speech cleanup via FFmpeg's `arnndn` filter with a
   user-supplied `.rnnn` model (not bundled); builds without librnnoise
   report the missing filter instead of failing silently.
+- **Text to speech (Piper):** speak typed text to a WAV with your own
+  `piper` binary + voice `.onnx` model (config auto-detected or explicit);
+  length scale 0.1-10, JSON report, Job manager registration. Nothing
+  bundled or downloaded; real-voice listening acceptance pending.
 - **Media kernel CLI:** headless background tool (`media_kernel.py`, also
   `launcher --kernel ...` packaged) with optical-flow slow-mo
   (`minterpolate`, per-build `vsb`/`vsbmc` probe; source-bitrate
@@ -142,9 +146,9 @@ back when a tool has no native round-trip format.
 | Titles/motion | Native titles, editable SVG generator/Inkscape, Glaxnimate `.rawr` integration | No `.mogrt`, Essential Graphics or Dynamic Link compatibility |
 | Text editing | Native Speech Editor inserts selected source-transcript ranges; Hub transcribe panel (user whisper.cpp binary/model) exports SRT, previews transcript ranges and writes clip markers | Models must be configured/supplied; not sequence-wide text deletion |
 | Rough cuts | Optional Auto-Editor CLI exports a new `.kdenlive` project; built-in silence-trim render needs no extra install | Whole-source loudness/silence cuts; installed CLI/project acceptance still pending |
-| Audio tools | Loudness measure/normalize (LUFS presets), afftdn denoise with 50/60 Hz hum notches, and dialogue-triggered ducking of a separate music stem | Rendered WAV copies, no timeline-track automation; RNNoise model path deferred |
+| Audio tools | Loudness measure/normalize (LUFS presets), afftdn denoise with 50/60 Hz hum notches, user-model RNNoise, Piper TTS voiceover WAV, and dialogue-triggered ducking of a separate music stem | Rendered WAV copies, no timeline-track automation; TTS/RNNoise need user binaries/models |
 | Markers and sync | Scene cuts as timeline guides in a project copy; multicam delays applied as source slips in a project copy (CSV/JSON reports retained) | Copy-project only; verify sync in Kdenlive before use |
-| Source media QC / search | Hub media review: black/frozen/silence scans, loudness, searchable SRT ranges with preview, JSON report | Single source file at source-media times; no timeline inspection or project-wide index yet |
+| Source media QC / search | Hub media review: black/frozen/silence scans, loudness, searchable SRT ranges with preview, JSON report; folder-wide media index with cross-file search | Source-media times; folder index is a snapshot (rebuild after changes); no timeline inspection |
 | Source / Program | Kdenlive Clip / Project Monitor | Independent native widgets and behavior |
 | Menu/theme overlays | Original configuration/reference files; KDE color scheme verified live in Kdenlive 26.08.3 | Custom-painted surfaces (timeline ruler/playhead, monitor overlays) are not recolorable via config |
 Release validation | 286 unit tests; native frozen smoke checks on both OSes for v1.19.0 | Not a side-by-side Premiere test or a certification of native Kdenlive integration
@@ -159,7 +163,7 @@ flowchart LR
     A[Reversible launcher] --> B[Image-grounded workspaces]
     B --> C[Native companion connections]
     C --> D[Windows and Linux packages]
-    D --> G[FFmpeg media tools, transcribe panel, project markers, multicam sync, color presets, render queue, media review, dialogue ducking]
+    D --> G[FFmpeg media tools, transcribe panel, project markers, multicam sync, color presets, render queue, media review, dialogue ducking, text to speech]
     G --> E[Real-media/live acceptance]
     E --> F[Optional licensed icon theme]
     classDef done fill:#1f6f43,color:#fff,stroke:none

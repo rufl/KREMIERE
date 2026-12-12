@@ -1,6 +1,6 @@
 # Roadmap and completion
 
-Updated 2026-12-12 for v1.25.0. Completion here describes delivered work, not a
+Updated 2026-12-12 for v1.25.0 plus unreleased Job manager reveal/copy on `main`. Completion here describes delivered work, not a
 percentage of Premiere fidelity. Historical config-file counts are not a measure
 of working UI features.
 
