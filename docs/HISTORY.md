@@ -490,3 +490,18 @@ Windows filtergraph quoting fixed in the kernel and in denoise's
 colons broke option parsing). Generated-media tests pass on Windows and
 under Linux/Xvfb in a container (minterpolate + vidstab exercised for
 real); real-footage quality acceptance pending. 203 tests.
+
+## Unreleased (feature branch after v1.21.0) - 2026-12-12 - Kernel tracked reframe
+
+`media_kernel.py` gains `trackreframe SOURCE --ratio W:H`: a pure-Python
+template tracker (256px work width, coarse-to-fine subsampled-SAD search,
+5-frame smoothing, centers clamped to the crop window) runs as a tracking
+decode pass, then a full-res render pass crops the frames following the
+smoothed path into `<stem>_reframed.mkv` (audio copied) plus a report
+(ratio, crop size, frames). The template is the first frame's center
+patch, so the subject must start near center; tracking is batch, not
+live. Hub **Tracked reframe** panel spawns it as a
+`media-kernel-trackreframe` Job manager job. Generated moving-square
+tests (API + CLI) pass on Windows and in a Linux container: the tracked
+crop keeps the square near output center where a static crop leaves it
+at the edge. Real-footage acceptance pending. 208 tests.

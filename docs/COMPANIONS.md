@@ -206,14 +206,17 @@ process (the BeeModel-style split: kernel CLI + GUI front-end):
 `launcher --kernel slowmo ...` in the packaged launcher (intercepted
 before GUI startup). Commands: `slowmo` (FFmpeg `minterpolate`
 optical-flow retime, pitch-preserved `atempo`, per-build `vsb`/`vsbmc`
-option probe) and `stabilize` (two-pass `vidstabdetect`/`vidstabtransform`,
-smoothing 0..300). Each renders a new `<stem>_slowmo.mkv` /
-`<stem>_stabilized.mkv` beside the source plus a `<stem>_slowmo.json` /
-`<stem>_stabilize.json` report, prints the report as one JSON line on
-stdout, and exits nonzero with a clear error when the FFmpeg build lacks
-the filter. Hub panels (**Optical-flow slow-mo**, **Stabilize video**)
-spawn the kernel under Job manager records (`media-kernel-slowmo`,
-`media-kernel-stabilize`) and stream its output to the job log; the
+option probe), `stabilize` (two-pass `vidstabdetect`/`vidstabtransform`,
+smoothing 0..300), and `trackreframe` (pure-Python template tracking of
+the first frame's center subject at a 256px work width, smoothed and
+clamped centers, full-res crop render at the target `--ratio` W:H).
+Each renders a new `<stem>_slowmo.mkv` / `<stem>_stabilized.mkv` /
+`<stem>_reframed.mkv` beside the source plus a JSON report, prints the
+report as one JSON line on stdout, and exits nonzero with a clear error
+when the FFmpeg build lacks the filter. Hub panels (**Optical-flow
+slow-mo**, **Stabilize video**, **Tracked reframe**) spawn the kernel
+under Job manager records (`media-kernel-slowmo`, `media-kernel-stabilize`,
+`media-kernel-trackreframe`) and stream output to the job log; the
 transforms file is deleted after stabilization. Sources and the timeline
 are never modified; import results explicitly. Generated-media tests pass
 on Windows and in a Linux container (real-footage quality acceptance

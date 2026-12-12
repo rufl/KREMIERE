@@ -187,3 +187,23 @@ def show_stabilize(parent, media=None, job_store=None):
         "with the vidstab filters (Kdenlive-bundled builds have them). "
         "Import the result explicitly.",
         "Smoothing (0..300)", "10", build)
+
+
+def show_track_reframe(parent, media=None, job_store=None):
+    """Open the tracked-reframe panel (media kernel)."""
+
+    def build(option_text):
+        from media_kernel import _parse_ratio
+        ratio = _parse_ratio(option_text)
+        return lambda source, _report: ["trackreframe", source,
+                                        "--ratio", f"{ratio[0]}:{ratio[1]}"]
+
+    _show_kernel_panel(
+        parent, media, job_store, "media-kernel-trackreframe",
+        "Tracked reframe",
+        "Tracks the subject starting at the first frame's center and "
+        "renders a crop at the target ratio following it (batch render, "
+        "not live). Runs the media kernel in the background at a 256px "
+        "tracking width and renders a new <stem>_reframed.mkv beside "
+        "the source. Import the result explicitly.",
+        "Ratio (W:H)", "9:16", build)

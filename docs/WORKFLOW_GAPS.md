@@ -129,7 +129,8 @@ apps, nothing downloaded or bundled):
   marked copy rendered by melt).
 - **Static auto-reframe**: 9:16/1:1/4:5/21:9 center crop or cropdetect-based
   crop (letterbox removal) rendered to a new MKV. Motion-tracked reframing
-  remains deferred.
+  shipped after v1.21.0 as the kernel `trackreframe` command (batch render;
+  subject starts at the first frame's center).
 - **Multicam audio sync** (`multicam.py`): pure-stdlib FFT cross-correlation
   (10 ms envelope + waveform refinement) over the first 3 minutes of each
   clip; reports per-clip delay and saves CSV/JSON offsets. v1.18.0 also applies
@@ -160,7 +161,7 @@ apps, nothing downloaded or bundled):
   a new music-only WAV from separate dialogue and music stems aligned at
   time zero. Threshold, ratio, attack and release are adjustable in the Hub.
   It does not create live track-volume keyframes or follow timeline edits.
-  Generated-media tests cover both tools (203 tests); live
+  Generated-media tests cover both tools (208 tests); live
   Kdenlive return and real-footage acceptance remain pending.
 
 ## Candidate small CLIs — assessed, not yet onboard
@@ -188,7 +189,9 @@ tools above need no new installs. Still missing, smallest viable bridge first:
   Music Remix still needs beat and structure detection (aubio is a
   small-CLI candidate for beats).
 - **Tracked Auto Reframe** — static center/cropdetect reframe shipped in
-  v1.17.0; motion-tracked reframing is not available from ffmpeg filters alone.
+  v1.17.0; motion-tracked batch reframe shipped after v1.21.0 as the
+  media-kernel `trackreframe` command (template tracker, smoothed/clamped
+  path, rendered crop — batch, not live). Real-footage acceptance pending.
 - **AI upscale** — realesrgan-ncnn single binary + models; heavyweight,
   unverified here.
 

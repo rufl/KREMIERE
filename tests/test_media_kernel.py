@@ -157,6 +157,19 @@ class CliTest(unittest.TestCase):
             self.assertEqual(json.loads(report_path.read_text(encoding="utf-8"))["output"],
                              report["output"])
 
+    def test_trackreframe_cli_json_report(self):
+        ffmpeg = find_ffmpeg()
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            source = write_moving_square_video(ffmpeg, folder / "moving.mp4")
+            result = self.run_kernel("trackreframe", str(source),
+                                     "--ratio", "1:1")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = json.loads(result.stdout.strip().splitlines()[-1])
+            self.assertEqual(report["command"], "trackreframe")
+            self.assertEqual(report["crop"], [240, 240])
+            self.assertTrue(Path(report["output"]).is_file())
+
     def test_cli_error_exit_and_stderr(self):
         result = self.run_kernel("slowmo", str(REPO / "does-not-exist.mp4"))
         self.assertNotEqual(result.returncode, 0)
@@ -174,9 +187,107 @@ class GuiTest(unittest.TestCase):
         try:
             kernel_panels.show_slowmo(root)
             kernel_panels.show_stabilize(root)
+            kernel_panels.show_track_reframe(root)
             root.update()
         finally:
             root.destroy()
+
+
+def write_moving_square_video(ffmpeg, path, width=320, height=240, fps=10,
+                              frames=30, square=56):
+    """Dark video; bright square starts centered, drifts right 2px/frame."""
+    proc = subprocess.Popen(
+        [str(ffmpeg), "-y", "-hide_banner", "-f", "rawvideo",
+         "-pix_fmt", "rgb24", "-s", f"{width}x{height}", "-r", str(fps),
+         "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)],
+        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL)
+    background = bytes((30, 30, 30)) * (width * height)
+    bright = b"\xff\xff\xff" * square
+    for i in range(frames):
+        frame = bytearray(background)
+        sx = 132 + i * 2
+        sy = 92
+        for y in range(sy, sy + square):
+            base = (y * width + sx) * 3
+            frame[base:base + square * 3] = bright
+        proc.stdin.write(bytes(frame))
+    proc.stdin.close()
+    proc.wait(timeout=300)
+    return path
+
+
+def last_frame_bright_centroid_x(ffmpeg, source):
+    width, height = media_kernel._probe_dimensions(ffmpeg, source)
+    result = subprocess.run(
+        [str(ffmpeg), "-hide_banner", "-i", str(source), "-vf",
+         "format=gray", "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+        capture_output=True, timeout=300)
+    size = width * height
+    frame = result.stdout[-size:]
+    total = count = 0
+    for y in range(height):
+        row = frame[y * width:(y + 1) * width]
+        for x, value in enumerate(row):
+            if value > 200:
+                total += x
+                count += 1
+    if not count:
+        raise AssertionError("no bright pixels in the last frame")
+    return total / count
+
+
+class TrackPureTest(unittest.TestCase):
+    def test_parse_ratio(self):
+        self.assertEqual(media_kernel._parse_ratio("9:16"), (9, 16))
+        self.assertEqual(media_kernel._parse_ratio("1:1"), (1, 1))
+        for junk in ("9-16", "9:", ":16", "0:16", "-9:16", "a:b", ""):
+            with self.assertRaises(ValueError):
+                media_kernel._parse_ratio(junk)
+
+    def test_crop_window_and_clamp_center(self):
+        self.assertEqual(media_kernel._crop_window(1920, 1080, (9, 16)),
+                         (606, 1080))
+        self.assertEqual(media_kernel._crop_window(320, 240, (1, 1)),
+                         (240, 240))
+        self.assertEqual(media_kernel._clamp_center(0, 0, 320, 240, 240, 240),
+                         (120, 120))
+        self.assertEqual(
+            media_kernel._clamp_center(999, 999, 320, 240, 240, 240),
+            (200, 120))
+
+    def test_template_tracker_follows_block(self):
+        tracker = media_kernel._TemplateTracker(64, 48)
+
+        def frame(cx):
+            data = bytearray(64 * 48)
+            for y in range(18, 30):
+                for x in range(cx - 6, cx + 6):
+                    data[y * 64 + x] = 255
+            return bytes(data)
+
+        centers = [tracker.update(frame(32 + i * 2)) for i in range(6)]
+        self.assertEqual(centers[0], (32, 24))
+        self.assertGreaterEqual(centers[-1][0], 38)
+        self.assertLessEqual(centers[-1][0], 44)
+
+
+@unittest.skipUnless(find_ffmpeg(), "ffmpeg not available")
+class TrackReframeTest(unittest.TestCase):
+    def test_trackreframe_follows_moving_square(self):
+        ffmpeg = find_ffmpeg()
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            source = write_moving_square_video(ffmpeg, folder / "moving.mp4")
+            output, report = media_kernel.render_track_reframe(
+                ffmpeg, source, (1, 1))
+            self.assertTrue(output.is_file())
+            self.assertEqual(report["crop"], [240, 240])
+            self.assertGreaterEqual(report["frames"], 28)
+            centroid = last_frame_bright_centroid_x(ffmpeg, output)
+            # A static center crop would leave the square at ~178; the
+            # tracked crop keeps it near the middle of the output.
+            self.assertTrue(100 <= centroid <= 160, centroid)
 
 
 if __name__ == "__main__":

@@ -13,7 +13,9 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from ffmpeg_tools import (_check_source, _duration, _run, find_ffmpeg,
@@ -229,6 +231,237 @@ def render_stabilize(ffmpeg, source, smoothing=10):
     return output, report
 
 
+WORK_WIDTH = 256
+PATCH_SIZE = 48
+SEARCH_RADIUS = 48
+
+
+def _parse_ratio(text):
+    """Parse 'W:H' into positive ints, e.g. '9:16' -> (9, 16)."""
+    parts = str(text).split(":")
+    if len(parts) != 2:
+        raise ValueError(f"Ratio must look like '9:16', not {text!r}.")
+    try:
+        width, height = int(parts[0]), int(parts[1])
+    except ValueError:
+        raise ValueError(f"Ratio must look like '9:16', not {text!r}.") from None
+    if width <= 0 or height <= 0:
+        raise ValueError("Ratio parts must be positive.")
+    return width, height
+
+
+def _even(value):
+    return value - value % 2
+
+
+def _crop_window(width, height, ratio):
+    """Largest even (w, h) with the ratio aspect fitting width x height."""
+    rw, rh = ratio
+    win_w, win_h = _even(width), _even(height)
+    if win_w * rh > win_h * rw:
+        win_w = _even((win_h * rw) // rh)
+    else:
+        win_h = _even((win_w * rh) // rw)
+    return max(2, win_w), max(2, win_h)
+
+
+def _clamp_center(cx, cy, frame_w, frame_h, win_w, win_h):
+    lo_x, hi_x = win_w // 2, frame_w - win_w // 2
+    lo_y, hi_y = win_h // 2, frame_h - win_h // 2
+    if hi_x < lo_x:
+        hi_x = lo_x
+    if hi_y < lo_y:
+        hi_y = lo_y
+    return min(max(cx, lo_x), hi_x), min(max(cy, lo_y), hi_y)
+
+
+def _smooth_centers(centers, radius=2):
+    """Moving-average smoothing (radius 2 = 5-frame window) of centers."""
+    if not centers:
+        return centers
+    smoothed = []
+    for i in range(len(centers)):
+        window = centers[max(0, i - radius):i + radius + 1]
+        smoothed.append((sum(c[0] for c in window) // len(window),
+                         sum(c[1] for c in window) // len(window)))
+    return smoothed
+
+
+class _TemplateTracker:
+    """Track the center patch of the first frame by subsampled SAD.
+
+    Gray frame bytes in, (cx, cy) patch center out per frame.
+    Coarse-to-fine search around the previous position.
+    """
+
+    def __init__(self, frame_w, frame_h, patch=PATCH_SIZE,
+                 search=SEARCH_RADIUS):
+        self.frame_w = frame_w
+        self.frame_h = frame_h
+        self.patch_w = min(patch, frame_w)
+        self.patch_h = min(patch, frame_h)
+        self.search = search
+        self.samples = None
+        self.top_left = None
+
+    def _clamp_top_left(self, x0, y0):
+        return (min(max(x0, 0), self.frame_w - self.patch_w),
+                min(max(y0, 0), self.frame_h - self.patch_h))
+
+    def _sad(self, frame, x0, y0):
+        total = 0
+        fw = self.frame_w
+        for dx, dy, value in self.samples:
+            total += abs(frame[(y0 + dy) * fw + (x0 + dx)] - value)
+        return total
+
+    def update(self, frame):
+        if self.samples is None:
+            x0, y0 = self._clamp_top_left(
+                self.frame_w // 2 - self.patch_w // 2,
+                self.frame_h // 2 - self.patch_h // 2)
+            self.top_left = (x0, y0)
+            self.samples = [
+                (dx, dy, frame[(y0 + dy) * self.frame_w + (x0 + dx)])
+                for dy in range(0, self.patch_h, 4)
+                for dx in range(0, self.patch_w, 4)]
+            return (x0 + self.patch_w // 2, y0 + self.patch_h // 2)
+        best_pos, best_score = self.top_left, None
+        for radius, step in ((self.search, 4), (4, 1)):
+            center_x, center_y = best_pos
+            for y0 in range(center_y - radius, center_y + radius + 1, step):
+                for x0 in range(center_x - radius, center_x + radius + 1, step):
+                    cx, cy = self._clamp_top_left(x0, y0)
+                    score = self._sad(frame, cx, cy)
+                    if best_score is None or score < best_score:
+                        best_score, best_pos = score, (cx, cy)
+        self.top_left = best_pos
+        return (best_pos[0] + self.patch_w // 2,
+                best_pos[1] + self.patch_h // 2)
+
+
+def _probe_dimensions(ffmpeg, source):
+    result = _run([str(sibling_ffprobe(ffmpeg)), "-hide_banner", "-v",
+                   "quiet", "-select_streams", "v:0", "-show_entries",
+                   "stream=width,height", "-of", "json", str(source)])
+    try:
+        stream = json.loads(result.stdout)["streams"][0]
+        return int(stream["width"]), int(stream["height"])
+    except (ValueError, KeyError, IndexError, TypeError) as exc:
+        raise RuntimeError(f"Cannot probe source dimensions: {source}") from exc
+
+
+def _read_exact(stream, size):
+    chunks, remaining = [], size
+    while remaining > 0:
+        chunk = stream.read(remaining)
+        if not chunk:
+            return None
+        chunks.append(chunk)
+        remaining -= len(chunk)
+    return b"".join(chunks)
+
+
+def _crop_rgb24(frame, frame_w, x0, y0, win_w, win_h):
+    row_bytes = win_w * 3
+    stride = frame_w * 3
+    out = bytearray()
+    for y in range(y0, y0 + win_h):
+        start = y * stride + x0 * 3
+        out += frame[start:start + row_bytes]
+    return bytes(out)
+
+
+def render_track_reframe(ffmpeg, source, ratio=(9, 16)):
+    """Track the first frame's center subject; render a ratio crop
+    following it. Two decode passes (work-res tracking, full-res crop
+    render) around the pure-Python tracker; return (output, report)."""
+    ffmpeg = _require_ffmpeg(ffmpeg)
+    source = _check_source(source)
+    info = probe_media(ffmpeg, source)
+    if not info["has_video"]:
+        raise ValueError("The source has no video stream to reframe.")
+    from processes import spawn_external
+    width, height = _probe_dimensions(ffmpeg, source)
+    fps = probe_fps(ffmpeg, source) or 25.0
+    work_w = WORK_WIDTH
+    work_h = max(2, _even(round(height * work_w / width)))
+    win_w, win_h = _crop_window(width, height, ratio)
+    tracker = _TemplateTracker(work_w, work_h)
+    decode = spawn_external(
+        [str(ffmpeg), "-hide_banner", "-i", str(source), "-vf",
+         f"scale={work_w}:{work_h},format=gray", "-f", "rawvideo",
+         "-pix_fmt", "gray", "-"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        stdin=subprocess.DEVNULL)
+    centers = []
+    frame_size = work_w * work_h
+    try:
+        while True:
+            frame = _read_exact(decode.stdout, frame_size)
+            if frame is None:
+                break
+            centers.append(tracker.update(frame))
+    finally:
+        decode.stdout.close()
+        decode.wait()
+    if not centers:
+        raise RuntimeError("Cannot decode source video frames.")
+    path = [_clamp_center(cx * width // work_w, cy * height // work_h,
+                          width, height, win_w, win_h)
+            for cx, cy in _smooth_centers(centers)]
+    output = unique_output(source.with_name(source.stem + "_reframed.mkv"))
+    decode2 = spawn_external(
+        [str(ffmpeg), "-hide_banner", "-i", str(source), "-vf",
+         "format=rgb24", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        stdin=subprocess.DEVNULL)
+    index = 0
+    with tempfile.TemporaryFile() as err_log:
+        encode = spawn_external(
+            [str(ffmpeg), "-y", "-hide_banner", "-f", "rawvideo",
+             "-pix_fmt", "rgb24", "-s", f"{win_w}x{win_h}", "-r",
+             str(fps), "-i", "-", "-i", str(source), "-map", "0:v:0",
+             "-map", "1:a:0?", "-c:v", "libx264", "-crf", "18",
+             "-preset", "veryfast", "-c:a", "copy", "-shortest",
+             str(output)],
+            stdin=subprocess.PIPE, stderr=err_log)
+        full_size = width * height * 3
+        try:
+            while True:
+                frame = _read_exact(decode2.stdout, full_size)
+                if frame is None:
+                    break
+                cx, cy = path[index] if index < len(path) else path[-1]
+                x0 = min(max(cx - win_w // 2, 0), width - win_w)
+                y0 = min(max(cy - win_h // 2, 0), height - win_h)
+                try:
+                    encode.stdin.write(
+                        _crop_rgb24(frame, width, x0, y0, win_w, win_h))
+                except (BrokenPipeError, OSError):
+                    break
+                index += 1
+        finally:
+            decode2.stdout.close()
+            decode2.wait()
+            try:
+                encode.stdin.close()
+            except OSError:
+                pass
+            returncode = encode.wait()
+        if returncode != 0 or index == 0 or not output.is_file() \
+                or output.stat().st_size == 0:
+            err_log.seek(0)
+            tail = err_log.read().decode("utf-8", "replace")[-1500:]
+            raise RuntimeError(f"FFmpeg tracked-reframe render failed: {tail}")
+    report = {"tool": "media_kernel", "command": "trackreframe",
+              "source": str(source), "output": str(output),
+              "ratio": f"{ratio[0]}:{ratio[1]}", "crop": [win_w, win_h],
+              "frames": index, "duration": _duration(ffmpeg, source, info)}
+    _write_report(source, "trackreframe", report)
+    return output, report
+
+
 def _emit(text, stream):
     try:
         if stream is not None:
@@ -257,14 +490,24 @@ def main(argv=None):
                            help="vidstab smoothing 0..300 (default 10)")
     stabilize.add_argument("--report", type=Path,
                            help="also write the JSON report to this path")
+    track = subparsers.add_parser(
+        "trackreframe", help="track the center subject; render a ratio crop")
+    track.add_argument("source", help="source media file")
+    track.add_argument("--ratio", default="9:16",
+                       help="crop ratio W:H (default 9:16)")
+    track.add_argument("--report", type=Path,
+                       help="also write the JSON report to this path")
     args = parser.parse_args(argv)
     ffmpeg = Path(args.ffmpeg) if args.ffmpeg else find_ffmpeg()
     try:
         if args.command == "slowmo":
             _output, report = render_slowmo(ffmpeg, args.source, args.factor)
-        else:
+        elif args.command == "stabilize":
             _output, report = render_stabilize(ffmpeg, args.source,
                                                args.smoothing)
+        else:
+            _output, report = render_track_reframe(
+                ffmpeg, args.source, _parse_ratio(args.ratio))
     except (ValueError, RuntimeError, OSError) as exc:
         _emit(f"media-kernel: error: {exc}", sys.stderr)
         return 1
