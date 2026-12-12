@@ -505,3 +505,16 @@ live. Hub **Tracked reframe** panel spawns it as a
 tests (API + CLI) pass on Windows and in a Linux container: the tracked
 crop keeps the square near output center where a static crop leaves it
 at the edge. Real-footage acceptance pending. 208 tests.
+
+## Unreleased (feature branch after v1.21.0) - 2026-12-12 - Kernel Canon C-Log 3 conversion
+
+`media_kernel.py` gains `clog3 SOURCE --lut canon.cube`: renders Canon
+C-Log 3 (C-Gamut) footage to Rec.709 through the user's own Canon `.cube`
+LUT via FFmpeg `lut3d` (the Lumetri input-LUT step; Canon LUTs are
+user-supplied, never bundled — same discipline as the RNNoise model).
+Output `<stem>_709.mkv` + report (LUT path, input/output profiles).
+LUT validation (existing `.cube` file) precedes any FFmpeg run; builds
+without `lut3d` report the missing filter. Hub **Canon C-Log 3 to
+Rec.709** panel spawns it as a `media-kernel-clog3` Job manager job.
+Generated-media tests (identity `.cube`, API + CLI) pass on Windows and
+in a Linux container; real C-Log3 footage acceptance pending. 211 tests.

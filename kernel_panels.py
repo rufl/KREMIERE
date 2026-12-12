@@ -207,3 +207,23 @@ def show_track_reframe(parent, media=None, job_store=None):
         "tracking width and renders a new <stem>_reframed.mkv beside "
         "the source. Import the result explicitly.",
         "Ratio (W:H)", "9:16", build)
+
+
+def show_canon_log3(parent, media=None, job_store=None):
+    """Open the Canon C-Log 3 to Rec.709 panel (media kernel)."""
+
+    def build(option_text):
+        from media_kernel import _validate_lut
+        lut = _validate_lut(option_text)
+        return lambda source, _report: ["clog3", source, "--lut", str(lut)]
+
+    _show_kernel_panel(
+        parent, media, job_store, "media-kernel-clog3",
+        "Canon C-Log 3 to Rec.709",
+        "Converts Canon C-Log 3 (C-Gamut) footage to Rec.709 with Canon's "
+        "official .cube LUT (user-supplied, not bundled; the Lumetri "
+        "input-LUT step). Runs the media kernel in the background and "
+        "renders a new <stem>_709.mkv beside the source. Requires an "
+        "FFmpeg build with the lut3d filter. Import the result "
+        "explicitly; the timeline is not modified.",
+        "Canon .cube LUT path", "", build)

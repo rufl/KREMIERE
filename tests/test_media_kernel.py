@@ -188,6 +188,7 @@ class GuiTest(unittest.TestCase):
             kernel_panels.show_slowmo(root)
             kernel_panels.show_stabilize(root)
             kernel_panels.show_track_reframe(root)
+            kernel_panels.show_canon_log3(root)
             root.update()
         finally:
             root.destroy()
@@ -288,6 +289,60 @@ class TrackReframeTest(unittest.TestCase):
             # A static center crop would leave the square at ~178; the
             # tracked crop keeps it near the middle of the output.
             self.assertTrue(100 <= centroid <= 160, centroid)
+
+
+def write_identity_cube(path, size=4):
+    lines = [f"LUT_3D_SIZE {size}"]
+    for b in range(size):
+        for g in range(size):
+            for r in range(size):
+                lines.append(f"{r / (size - 1):.6f} {g / (size - 1):.6f} "
+                             f"{b / (size - 1):.6f}")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+class CanonLogTest(unittest.TestCase):
+    def test_validate_lut_rejects_junk(self):
+        for junk in ("", "  ", None, "canon.txt", "does-not-exist.cube"):
+            with self.assertRaises(ValueError):
+                media_kernel._validate_lut(junk)
+
+    def test_build_clog3_args_quotes_lut_path(self):
+        args = media_kernel.build_clog3_args(
+            "ffmpeg", "in.mp4", r"C:\luts\o'brien\canon.cube", "out.mkv")
+        self.assertIn(r"lut3d=file='C\:/luts/o\'brien/canon.cube'",
+                      ",".join(args))
+        self.assertIn("copy", args)
+        silent = media_kernel.build_clog3_args(
+            "ffmpeg", "in.mp4", "canon.cube", "out.mkv", has_audio=False)
+        self.assertNotIn("copy", silent)
+
+    @unittest.skipUnless(find_ffmpeg(), "ffmpeg not available")
+    def test_clog3_generated_render_and_cli(self):
+        ffmpeg = find_ffmpeg()
+        if not media_kernel.has_filter(ffmpeg, "lut3d"):
+            self.skipTest("ffmpeg build lacks lut3d")
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            source = write_test_video(ffmpeg, folder / "clip.mp4")
+            lut = write_identity_cube(folder / "canon.cube")
+            output, report = media_kernel.render_canon_log3(
+                ffmpeg, source, lut)
+            self.assertTrue(output.is_file())
+            self.assertTrue(str(output).endswith("_709.mkv"))
+            self.assertEqual(report["input"], "Canon C-Log 3 (C-Gamut)")
+            self.assertIn("Rec.709", report["output_profile"])
+            self.assertEqual(media_kernel._probe_dimensions(ffmpeg, output),
+                             media_kernel._probe_dimensions(ffmpeg, source))
+            result = subprocess.run(
+                [sys.executable, "-m", "media_kernel", "clog3",
+                 str(source), "--lut", str(lut)],
+                cwd=str(REPO), capture_output=True, text=True, timeout=600)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            cli_report = json.loads(result.stdout.strip().splitlines()[-1])
+            self.assertEqual(cli_report["command"], "clog3")
+            self.assertTrue(Path(cli_report["output"]).is_file())
 
 
 if __name__ == "__main__":

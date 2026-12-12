@@ -207,16 +207,20 @@ process (the BeeModel-style split: kernel CLI + GUI front-end):
 before GUI startup). Commands: `slowmo` (FFmpeg `minterpolate`
 optical-flow retime, pitch-preserved `atempo`, per-build `vsb`/`vsbmc`
 option probe), `stabilize` (two-pass `vidstabdetect`/`vidstabtransform`,
-smoothing 0..300), and `trackreframe` (pure-Python template tracking of
-the first frame's center subject at a 256px work width, smoothed and
-clamped centers, full-res crop render at the target `--ratio` W:H).
+smoothing 0..300), `trackreframe` (pure-Python template tracking of the
+first frame's center subject at a 256px work width, smoothed and clamped
+centers, full-res crop render at the target `--ratio` W:H), and `clog3`
+(Canon C-Log 3 (C-Gamut) to Rec.709 via the user's Canon `.cube` LUT and
+FFmpeg `lut3d`; LUTs are user-supplied, never bundled).
 Each renders a new `<stem>_slowmo.mkv` / `<stem>_stabilized.mkv` /
-`<stem>_reframed.mkv` beside the source plus a JSON report, prints the
-report as one JSON line on stdout, and exits nonzero with a clear error
-when the FFmpeg build lacks the filter. Hub panels (**Optical-flow
-slow-mo**, **Stabilize video**, **Tracked reframe**) spawn the kernel
-under Job manager records (`media-kernel-slowmo`, `media-kernel-stabilize`,
-`media-kernel-trackreframe`) and stream output to the job log; the
+`<stem>_reframed.mkv` / `<stem>_709.mkv` beside the source plus a JSON
+report, prints the report as one JSON line on stdout, and exits nonzero
+with a clear error when the FFmpeg build lacks the filter. Hub panels
+(**Optical-flow slow-mo**, **Stabilize video**, **Tracked reframe**,
+**Canon C-Log 3 to Rec.709**) spawn the kernel under Job manager
+records (`media-kernel-slowmo`, `media-kernel-stabilize`,
+`media-kernel-trackreframe`, `media-kernel-clog3`) and stream output
+to the job log; the
 transforms file is deleted after stabilization. Sources and the timeline
 are never modified; import results explicitly. Generated-media tests pass
 on Windows and in a Linux container (real-footage quality acceptance

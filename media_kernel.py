@@ -462,6 +462,58 @@ def render_track_reframe(ffmpeg, source, ratio=(9, 16)):
     return output, report
 
 
+def _validate_lut(lut):
+    """Validate the user-supplied .cube LUT path (Canon LUTs not bundled)."""
+    if lut is None or not str(lut).strip():
+        raise ValueError("Choose the Canon .cube LUT file first.")
+    path = Path(lut)
+    if path.suffix.lower() != ".cube":
+        raise ValueError("The LUT must be a .cube file.")
+    if not path.is_file():
+        raise ValueError("Choose an existing .cube LUT file first.")
+    return path
+
+
+def build_clog3_args(ffmpeg, source, lut, output, has_audio=True):
+    """FFmpeg args: Canon C-Log 3 (C-Gamut) -> Rec.709 via user .cube LUT."""
+    args = [str(ffmpeg), "-y", "-hide_banner", "-i", str(source),
+            "-vf", f"lut3d=file={_quote_path(lut)}",
+            "-c:v", "libx264", "-crf", "18", "-preset", "veryfast"]
+    if has_audio:
+        args += ["-c:a", "copy"]
+    args.append(str(output))
+    return args
+
+
+def render_canon_log3(ffmpeg, source, lut):
+    """Render Canon C-Log 3 source to Rec.709 via the user's LUT;
+    return (output, report). The .cube is user-supplied (Canon LUTs are
+    not bundled), matching the Premiere Lumetri input-LUT workflow."""
+    lut = _validate_lut(lut)
+    ffmpeg = _require_ffmpeg(ffmpeg)
+    source = _check_source(source)
+    info = probe_media(ffmpeg, source)
+    if not info["has_video"]:
+        raise ValueError("The source has no video stream to convert.")
+    if not has_filter(ffmpeg, "lut3d"):
+        raise RuntimeError("This FFmpeg build lacks the lut3d filter "
+                           "(Canon Log conversion); try another build.")
+    duration = _duration(ffmpeg, source, info)
+    output = unique_output(source.with_name(source.stem + "_709.mkv"))
+    result = _run(build_clog3_args(ffmpeg, source, lut, output,
+                                   has_audio=info["has_audio"]))
+    if result.returncode != 0 or not output.is_file() \
+            or output.stat().st_size == 0:
+        raise RuntimeError("FFmpeg Canon Log conversion failed: "
+                           f"{(result.stderr or result.stdout or '')[-1500:]}")
+    report = {"tool": "media_kernel", "command": "clog3",
+              "source": str(source), "output": str(output),
+              "lut": str(lut), "input": "Canon C-Log 3 (C-Gamut)",
+              "output_profile": "Rec.709 (via LUT)", "duration": duration}
+    _write_report(source, "clog3", report)
+    return output, report
+
+
 def _emit(text, stream):
     try:
         if stream is not None:
@@ -497,6 +549,13 @@ def main(argv=None):
                        help="crop ratio W:H (default 9:16)")
     track.add_argument("--report", type=Path,
                        help="also write the JSON report to this path")
+    clog = subparsers.add_parser(
+        "clog3", help="Canon C-Log 3 (C-Gamut) to Rec.709 via a .cube LUT")
+    clog.add_argument("source", help="source media file")
+    clog.add_argument("--lut", required=True,
+                      help="user-supplied Canon .cube LUT (not bundled)")
+    clog.add_argument("--report", type=Path,
+                       help="also write the JSON report to this path")
     args = parser.parse_args(argv)
     ffmpeg = Path(args.ffmpeg) if args.ffmpeg else find_ffmpeg()
     try:
@@ -505,6 +564,9 @@ def main(argv=None):
         elif args.command == "stabilize":
             _output, report = render_stabilize(ffmpeg, args.source,
                                                args.smoothing)
+        elif args.command == "clog3":
+            _output, report = render_canon_log3(ffmpeg, args.source,
+                                                args.lut)
         else:
             _output, report = render_track_reframe(
                 ffmpeg, args.source, _parse_ratio(args.ratio))
