@@ -646,7 +646,7 @@ FFmpeg builds leave shadows-only weights inert; `render_proxy` no
 longer defaults `scale` (which made width-only calls fail as
 mutually exclusive). 265 tests.
 
-## Unreleased (after v1.23.0) - 2026-12-12 - Music-fit loop crossfade
+## v1.24.0 - 2026-12-12 - Music-fit loop crossfade + MCP background jobs + project LUT
 
 `music_fit.py` gains an optional ``loop_crossfade``: when the source
 must loop to reach the target, repeats are joined with FFmpeg
@@ -658,7 +658,7 @@ overlap and repeat count. A generated-media test proves the seam
 blend spectrally (440 Hz head + 880 Hz tail both present in the
 overlap window). 268 tests.
 
-## Unreleased (after v1.23.0) - 2026-12-12 - MCP background jobs
+### MCP background jobs
 
 Render tools on the MCP server accept ``background=true``: the call
 returns a session ``job_id`` immediately, the kernel runs on a worker
@@ -669,7 +669,7 @@ Argument/flag validation still happens before spawning, doctor stays
 synchronous, and jobs are session-scoped (they vanish with the server
 process). 272 tests.
 
-## Unreleased (after v1.23.0) - 2026-12-12 - Project-copy LUT injection
+### Project-copy LUT injection
 
 ``color_presets.apply_lut`` writes an MLT ``lut3d`` filter referencing a
 user-supplied ``.cube`` (absolute path, validated) into a ``*_lut.kdenlive``

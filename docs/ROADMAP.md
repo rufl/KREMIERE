@@ -1,6 +1,6 @@
 # Roadmap and completion
 
-Updated 2026-12-12 for v1.23.0. Completion here describes delivered work, not a
+Updated 2026-12-12 for v1.24.0. Completion here describes delivered work, not a
 percentage of Premiere fidelity. Historical config-file counts are not a measure
 of working UI features.
 
@@ -89,11 +89,11 @@ flowchart TB
 | Media QC, transcript range search, and source-stem ducking | Implemented in v1.19.0 | Generated-audio/video tests (174 tests) and Hub construction checks pass; live Kdenlive return and real-media acceptance remain |
 | Project-wide media search (folder index) | Implemented in v1.20.0 | JSON snapshot index over one folder + same-stem SRTs, cross-file search/preview, per-file errors recorded; SQLite save/load/search; rebuild after changes, no visual AI index yet |
 | Optional AI/media CLIs | Piper TTS, music Remix, AI upscale | Deferred pending tools | Source-stem dialogue ducking uses FFmpeg sidechain compression; RNNoise denoise added (user-supplied model, FFmpeg `arnndn`); optical-flow slow-mo (source-bitrate-preserving or CRF-quality), vidstab stabilization, tracked reframe, Canon C-Log 3 conversion and parametric DaVinci-style grade shipped as the media-kernel CLI (v1.22.0); the rest still need their CLIs/models and need listening/visual acceptance tests |
-| Music duration fit (trim/loop to target, optional aubiotrack beat snap, loop crossfade joins) | Implemented in v1.21.0, crossfade after v1.23.0 | Generated-media tests (274 tests) and Hub construction pass; loop points are not musical phrases, real-music listening acceptance remains |
+| Music duration fit (trim/loop to target, optional aubiotrack beat snap, loop crossfade joins) | Implemented in v1.21.0, crossfade in v1.24.0 | Generated-media tests (274 tests) and Hub construction pass; loop points are not musical phrases, real-music listening acceptance remains |
 | RNNoise denoise (user model) | Implemented in v1.21.0 | 188 tests | Verified in a Linux container with a downloaded `std.rnnn` model; needs an FFmpeg build with librnnoise/`arnndn` (absent in some Windows builds, reported clearly) |
 | Media kernel CLI (background slow-mo + stabilize + tracked reframe + Canon Log 3 + parametric grade + transitions + animated lower thirds + proxies + doctor) | Shipped in v1.22.0 | 274 tests | Generated-media CLI renders pass on Windows + Linux container; Hub panels launch kernel jobs; every render verified post-render with immutable source revisions; golden-frame regression tests pin frame behaviour; real-footage quality acceptance remains |
-| MCP server over the kernel (typed tools for MCP hosts) | Shipped in v1.22.0 | 274 tests | Stdlib stdio server (`mcp_server.py`, launcher `--mcp`); one tool per kernel command spawns the kernel and returns its JSON report; `background=true` jobs + `media_kernel_job_status` polling shipped after v1.23.0 so long renders no longer block the tool result |
-| Project-copy LUT injection (non-baked MLT lut3d) | Shipped after v1.23.0 | 274 tests | `color_presets.apply_lut` references the user `.cube` by absolute path in a `*_lut.kdenlive` copy (one clip or all); unit tests pin element/selection/validation; installed Kdenlive Effect Stack recognition and melt render of the copy remain live-acceptance items |
+| MCP server over the kernel (typed tools for MCP hosts) | Shipped in v1.22.0 | 274 tests | Stdlib stdio server (`mcp_server.py`, launcher `--mcp`); one tool per kernel command spawns the kernel and returns its JSON report; `background=true` jobs + `media_kernel_job_status` polling shipped in v1.24.0 so long renders no longer block the tool result |
+| Project-copy LUT injection (non-baked MLT lut3d) | Shipped in v1.24.0 | 274 tests | `color_presets.apply_lut` references the user `.cube` by absolute path in a `*_lut.kdenlive` copy (one clip or all); unit tests pin element/selection/validation; installed Kdenlive Effect Stack recognition and melt render of the copy remain live-acceptance items |
 | Dark skin: original KDE scheme, clip colors, monitor surround | Delivered in v1.15, live-verified | Windows live launch on Kdenlive 26.08.3, measured panel/header tokens; custom-painted timeline/monitor surfaces are outside config reach |
 | Screenshot-verified workspace geometry | Delivered in v1.15 | Layouts checked against recent Adobe workspace, Color Mode and Audio screenshots; Text workspace renamed Captions and Graphics |
 | Installed Kdenlive validation | Partially delivered (Windows) | Done: live launch, skin + plain workspace tabs, clean-exit settings persistence. Remaining first priority: populated-timeline clip-color capture, 1366x768/4K-DPI layouts, Linux live run, and companion dispatch (Video Edit Clip, SVG reload, .rawr background, rough-cut project loading) |
@@ -109,7 +109,7 @@ flowchart TB
 2. **Durable job manager** — persistent FFmpeg/melt status, progress, cancellation and logs, with explicit open-output / import-result actions. (All Hub tools routed in v1.20.0: melt renders, media review, ducking, media index, media tools, transcribe, multicam sync.)
 3. **Project-wide media search** — extend single-source review to multiple clips, transcripts, metadata and scene ranges (SQLite index; visual AI search stays optional). (Folder JSON + SQLite indexes shipped in v1.20.0; visual AI search still planned.)
 4. **Editable transcript cleanup** — filler/pause review with preview, exported as a separate editable rough-cut project; native Speech Editor already builds sequences from selected source text. (Filler/pause analysis + rendered cleaned copy + JSON cut report + editable OTIO export shipped in v1.20.0; live Kdenlive OTIO import acceptance still pending.)
-5. **Music duration matching** — optional beat detection (e.g. `aubiotrack`) with previewable cut/crossfade arrangements; needs real-music listening tests before it ships. (Trim/loop fit with fades + beat snap shipped in v1.21.0; loop crossfade joins shipped after v1.23.0; listening acceptance still pending.)
+5. **Music duration matching** — optional beat detection (e.g. `aubiotrack`) with previewable cut/crossfade arrangements; needs real-music listening tests before it ships. (Trim/loop fit with fades + beat snap shipped in v1.21.0; loop crossfade joins shipped in v1.24.0; listening acceptance still pending.)
 
 ## Correcting the old closed list
 

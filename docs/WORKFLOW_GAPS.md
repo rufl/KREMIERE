@@ -1,6 +1,6 @@
 # Bridging the remaining editing gaps
 
-Reviewed 2026-12-12. Kremiere v1.23.0 (v1.19.0 was the first GitHub
+Reviewed 2026-12-12. Kremiere v1.24.0 (v1.19.0 was the first GitHub
 release since v1.14.1; v1.15.0–v1.18.0 were on `main` but unreleased).
 Companion applications remain optional and separately installed. This is a practical capability
 map, not a claim of Premiere compatibility or a measured fidelity percentage.
@@ -190,7 +190,7 @@ tools above need no new installs. Still missing, smallest viable bridge first:
   shipped in v1.22.0 as the kernel `clog3` command: user-supplied
   Canon `.cube` LUT applied via `lut3d`, rendered `<stem>_709.mkv`.
   Real C-Log3 footage acceptance pending. Non-baked project-copy
-  injection shipped after v1.23.0 as ``color_presets.apply_lut``:
+  injection shipped in v1.24.0 as ``color_presets.apply_lut``:
   MLT ``lut3d`` filter elements referencing the user ``.cube`` by
   absolute path in a ``*_lut.kdenlive`` copy (editable in the Effect
   Stack, source untouched); installed-app recognition of the inserted
@@ -220,7 +220,7 @@ tools above need no new installs. Still missing, smallest viable bridge first:
 - **MCP tool surface** — shipped in v1.22.0 as `mcp_server.py`: a
   stdlib stdio MCP server with one typed tool per kernel command
   (doctor first); each call spawns the kernel and returns its JSON
-  report. Background jobs shipped after v1.23.0: render tools accept
+  report. Background jobs shipped in v1.24.0: render tools accept
   ``background=true`` and return a session ``job_id`` immediately;
   ``media_kernel_job_status`` polls running/succeeded/failed (jobs
   live only for the server session). Next in the target profile:
