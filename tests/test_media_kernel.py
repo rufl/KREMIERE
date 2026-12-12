@@ -176,6 +176,43 @@ class PureTest(unittest.TestCase):
         self.assertGreater(right["bar_x"], left["bar_x"])
         self.assertEqual(left["bar_y"] + left["bar_h"], 240 - 12)
 
+    def test_build_proxy_args_scale_libx264(self):
+        args = media_kernel.build_proxy_args(
+            "ffmpeg", "in.mp4", "out.mkv", scale=0.5, encoder="libx264",
+            has_audio=True)
+        joined = " ".join(args)
+        self.assertIn("scale=iw*0.5:-2", joined)
+        self.assertIn("setsar=1,format=yuv420p", joined)
+        self.assertEqual(args[args.index("-crf") + 1], "23")
+        self.assertIn("-c:a", args)
+
+    def test_build_proxy_args_width_hw_bitrate(self):
+        args = media_kernel.build_proxy_args(
+            "ffmpeg", "in.mp4", "out.mkv", scale=None, width=960,
+            encoder="h264_nvenc", video_bitrate=800000, has_audio=False)
+        joined = " ".join(args)
+        self.assertIn("scale=960:-2", joined)
+        self.assertIn("h264_nvenc", args)
+        self.assertIn("800000", args)
+        self.assertNotIn("-crf", args)
+        self.assertNotIn("-c:a", args)
+
+    def test_proxy_validation_and_parsing(self):
+        self.assertEqual(media_kernel.parse_proxy_options("0.5"),
+                         (0.5, None, "auto"))
+        self.assertEqual(media_kernel.parse_proxy_options("960,auto"),
+                         (None, 960, "auto"))
+        self.assertEqual(
+            media_kernel.parse_proxy_options("0.5,h264_qsv")[2], "h264_qsv")
+        for bad_text in ("zip", "2", "0.5,bogus", "0.5,auto,extra"):
+            with self.assertRaises(ValueError):
+                media_kernel.parse_proxy_options(bad_text)
+        with self.assertRaises(ValueError):
+            media_kernel._validate_proxy(0.5, 960, "auto")
+        with self.assertRaises(ValueError):
+            media_kernel.build_proxy_args(
+                "ffmpeg", "in.mp4", "out.mkv", encoder="auto")
+
     def test_transition_validation_and_parsing(self):
         self.assertEqual(media_kernel._validate_transition("hardcut", 3),
                          ("hardcut", 0.0))
@@ -433,6 +470,30 @@ class GeneratedKernelTest(unittest.TestCase):
                 self.ffmpeg, self.source, "Jane Doe", start=1.5,
                 duration=1.0)
 
+    def test_proxy_half_size_renders(self):
+        output, report = media_kernel.render_proxy(
+            self.ffmpeg, self.source, scale=0.5, encoder="libx264")
+        self.assertEqual(output.name, "clip_proxy.mkv")
+        self.assertEqual(report["command"], "proxy")
+        self.assertEqual(report["encoder"], "libx264")
+        self.assertEqual(report["crf"], 23)
+        self.assertEqual(report["source_dimensions"], [160, 120])
+        self.assertEqual(report["proxy_dimensions"], [80, 60])
+        self.assertEqual(
+            media_kernel._probe_dimensions(self.ffmpeg, output), (80, 60))
+        self.assertTrue(report["verification"]["verified"])
+        with self.assertRaises(ValueError):
+            media_kernel.render_proxy(
+                self.ffmpeg, self.source, width=160, encoder="libx264")
+        encoders = media_kernel._parse_encoders(
+            _run([str(self.ffmpeg), "-hide_banner",
+                  "-encoders"]).stdout or "")
+        if "h264_videotoolbox" not in encoders:
+            with self.assertRaises(ValueError):
+                media_kernel.render_proxy(
+                    self.ffmpeg, self.source, scale=0.5,
+                    encoder="h264_videotoolbox")
+
     def test_missing_filter_reports_clearly(self):
         if media_kernel.has_filter(self.ffmpeg, "minterpolate"):
             self.skipTest("ffmpeg build has minterpolate")
@@ -506,7 +567,8 @@ class CliTest(unittest.TestCase):
         self.assertIn("drawtext", report["filters"])
         self.assertEqual(set(report["commands"]),
                          {"slowmo", "stabilize", "trackreframe",
-                          "clog3", "grade", "transition", "lowerthird"})
+                          "clog3", "grade", "transition", "lowerthird",
+                          "proxy"})
 
 
     def test_transition_cli_json_report(self):
@@ -543,6 +605,21 @@ class CliTest(unittest.TestCase):
             self.assertEqual(report["window"]["start"], 0.2)
             self.assertTrue(report["verification"]["verified"])
             self.assertTrue(Path(report["output"]).is_file())
+    def test_proxy_cli_json_report(self):
+        ffmpeg = find_ffmpeg()
+        with tempfile.TemporaryDirectory() as folder:
+            source = write_test_video(ffmpeg, Path(folder) / "clip.mp4")
+            result = self.run_kernel("proxy", str(source),
+                                     "--scale", "0.5",
+                                     "--encoder", "libx264")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = json.loads(result.stdout.strip().splitlines()[-1])
+            self.assertEqual(report["command"], "proxy")
+            self.assertEqual(report["encoder"], "libx264")
+            self.assertEqual(report["proxy_dimensions"], [80, 60])
+            self.assertTrue(report["verification"]["verified"])
+            self.assertTrue(Path(report["output"]).is_file())
+
     def test_cli_error_exit_and_stderr(self):
         result = self.run_kernel("slowmo", str(REPO / "does-not-exist.mp4"))
         self.assertNotEqual(result.returncode, 0)
@@ -565,6 +642,7 @@ class GuiTest(unittest.TestCase):
             kernel_panels.show_grade(root)
             kernel_panels.show_transition(root)
             kernel_panels.show_lowerthird(root)
+            kernel_panels.show_proxy(root)
             root.update()
         finally:
             root.destroy()

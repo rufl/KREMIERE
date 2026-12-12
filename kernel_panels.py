@@ -585,3 +585,36 @@ def show_lowerthird(parent, media=None, job_store=None):
     render_button = ttk.Button(row, text="Render via media kernel",
                                command=render)
     render_button.pack(side="left")
+
+
+def show_proxy(parent, media=None, job_store=None):
+    """Open the Optimised Media proxy panel (media kernel)."""
+
+    def build(option_text):
+        from media_kernel import parse_proxy_options
+        scale, width, encoder = parse_proxy_options(option_text)
+
+        def make(source, _report):
+            args = ["proxy", str(source), "--encoder", encoder,
+                    "--crf", "23"]
+            if width is not None:
+                args += ["--width", str(width)]
+            else:
+                args += ["--scale", str(scale)]
+            return args
+
+        return make
+
+    _show_kernel_panel(
+        parent, media, job_store, "media-kernel-proxy",
+        "Optimised Media proxy",
+        "Renders a scaled-down proxy copy for smoother editing "
+        "(Premiere-style Optimised Media): a value <= 1 is a scale "
+        "factor (0.5 = half resolution), above 1 a target width in "
+        "pixels; append ',<encoder>' to choose auto (first hardware "
+        "H.264 encoder present, else libx264), libx264, h264_nvenc, "
+        "h264_qsv, h264_amf or h264_videotoolbox. Audio is copied when "
+        "present. Runs the media kernel in the background and renders "
+        "a new <stem>_proxy.mkv beside the source. Import the result "
+        "explicitly.",
+        "Scale/width[,encoder]", "0.5", build)

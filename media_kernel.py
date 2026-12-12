@@ -320,6 +320,8 @@ def probe_capabilities(ffmpeg):
         "lowerthird": bool(all(filters[name] for name in
                                 ("drawtext", "drawbox", "overlay", "fade"))
                            and has_x264),
+        "proxy": bool(has_x264 or any(name in encoders
+                                      for name in PROXY_HW_ENCODERS)),
     }
     return report
 
@@ -1232,6 +1234,174 @@ def render_lowerthird(ffmpeg, source, name, title="", preset="fade",
     _write_report(source, "lowerthird", report)
     return output, report
 
+PROXY_HW_ENCODERS = ("h264_nvenc", "h264_qsv", "h264_amf",
+                     "h264_videotoolbox")
+PROXY_ENCODERS = ("libx264",) + PROXY_HW_ENCODERS
+
+
+def _validate_proxy(scale, width, encoder):
+    """Validate proxy scale/width/encoder; return (scale, width, encoder)
+    with exactly one of scale/width set."""
+    encoder = (encoder or "auto").lower()
+    if encoder != "auto" and encoder not in PROXY_ENCODERS:
+        raise ValueError(f"Unknown proxy encoder {encoder!r}; choose auto "
+                         f"or one of: {', '.join(PROXY_ENCODERS)}.")
+    if width is not None:
+        if scale is not None:
+            raise ValueError("Proxy scale and width are mutually "
+                             "exclusive.")
+        if isinstance(width, bool):
+            raise ValueError("Proxy width must be an integer pixel "
+                             "count.")
+        try:
+            width = int(width)
+        except (TypeError, ValueError):
+            raise ValueError("Proxy width must be an integer pixel "
+                             "count.") from None
+        if width < 16:
+            raise ValueError("Proxy width must be at least 16 pixels.")
+        return None, width, encoder
+    try:
+        scale = float(0.5 if scale is None else scale)
+    except (TypeError, ValueError):
+        raise ValueError("Proxy scale must be a number.") from None
+    if not math.isfinite(scale) or not 0.05 <= scale <= 1.0:
+        raise ValueError("Proxy scale must be between 0.05 and 1.")
+    return scale, None, encoder
+
+
+def parse_proxy_options(text):
+    """Parse panel text: '0.5', '960', '0.5,h264_nvenc' or '960,auto'.
+    A value <= 1 is a scale factor; above 1 it is a target width."""
+    parts = [part.strip() for part in (text or "").split(",")
+             if part.strip()]
+    if not parts or len(parts) > 2:
+        raise ValueError("Proxy option must be a scale such as 0.5 or a "
+                         "width such as 960, optionally with an encoder.")
+    try:
+        value = float(parts[0])
+    except ValueError:
+        raise ValueError("Proxy option must start with a scale or width "
+                         "number.") from None
+    encoder = parts[1].lower() if len(parts) > 1 else "auto"
+    if value <= 1:
+        return _validate_proxy(value, None, encoder)
+    if value != int(value):
+        raise ValueError("Proxy width must be an integer pixel count.")
+    return _validate_proxy(None, int(value), encoder)
+
+
+def build_proxy_args(ffmpeg, source, output, scale=0.5, width=None,
+                     encoder="libx264", crf=23, video_bitrate=None,
+                     has_audio=True):
+    """FFmpeg args: scaled-down proxy copy. libx264 uses CRF quality
+    mode; hardware encoders use an explicit video bitrate instead."""
+    scale, width, encoder = _validate_proxy(scale, width, encoder)
+    if encoder == "auto":
+        raise ValueError("Resolve proxy encoder 'auto' to a concrete "
+                         "encoder first (render_proxy does).")
+    if encoder == "libx264":
+        crf = _validate_crf(crf)
+        encoder_args = ["-c:v", "libx264", "-crf", str(crf),
+                        "-preset", "veryfast"]
+    else:
+        video_bitrate = _validate_video_bitrate(video_bitrate)
+        encoder_args = ["-c:v", encoder, "-b:v", str(video_bitrate)]
+    scale_filter = (f"scale={width}:-2" if width is not None
+                    else f"scale=iw*{scale:g}:-2")
+    args = [str(ffmpeg), "-y", "-hide_banner", "-i", str(source),
+            "-vf", f"{scale_filter},setsar=1,format=yuv420p",
+            *encoder_args]
+    if has_audio:
+        args += ["-c:a", "copy"]
+    args.append(str(output))
+    return args
+
+
+def render_proxy(ffmpeg, source, scale=0.5, width=None, encoder="auto",
+                 crf=23):
+    """Render an Optimised-Media-style proxy copy of ``source``; return
+    (output, report). ``encoder='auto'`` picks the first hardware H.264
+    encoder this build lists (NVENC/QSV/AMF/VideoToolbox) and falls back
+    to libx264 when that encode fails; an explicit encoder must be
+    present in the build. Audio is copied when present."""
+    scale, width, encoder = _validate_proxy(scale, width, encoder)
+    crf = _validate_crf(crf)
+    ffmpeg = _require_ffmpeg(ffmpeg)
+    source = _check_source(source)
+    info = probe_media(ffmpeg, source)
+    if not info["has_video"]:
+        raise ValueError("The source has no video stream to proxy.")
+    src_w, src_h = _probe_dimensions(ffmpeg, source)
+    if width is not None and width >= src_w:
+        raise ValueError("Proxy width must be smaller than the source "
+                         f"width ({src_w}); use --scale 1 for a same-size "
+                         "optimized copy.")
+    duration = _duration(ffmpeg, source, info)
+    factor = (width / src_w) if width is not None else scale
+    encoders = _parse_encoders(
+        _run([str(ffmpeg), "-hide_banner", "-encoders"]).stdout or "")
+    requested = encoder
+    if encoder == "auto":
+        chosen = next((name for name in PROXY_HW_ENCODERS
+                       if name in encoders), "libx264")
+    else:
+        chosen = encoder
+        if chosen not in encoders:
+            raise ValueError(f"Encoder {chosen!r} is not present in this "
+                             "FFmpeg build (see `media_kernel doctor`).")
+    if chosen == "libx264" and "libx264" not in encoders:
+        raise ValueError("Encoder 'libx264' is not present in this "
+                         "FFmpeg build (see `media_kernel doctor`).")
+    src_bitrate = _probe_video_bitrate(ffmpeg, source)
+    fps = probe_fps(ffmpeg, source)
+    if src_bitrate:
+        hw_bitrate = max(300_000, int(src_bitrate * factor * factor))
+    else:
+        hw_bitrate = max(300_000,
+                         int(src_w * factor * src_h * factor * fps * 0.12))
+    revision = _source_revision(source, duration)
+    output = unique_output(source.with_name(source.stem + "_proxy.mkv"))
+
+    def build(chosen_encoder):
+        return build_proxy_args(
+            ffmpeg, source, output, scale=scale, width=width,
+            encoder=chosen_encoder, crf=crf,
+            video_bitrate=hw_bitrate if chosen_encoder != "libx264"
+            else None,
+            has_audio=info["has_audio"])
+
+    fallback = False
+    result = _run(build(chosen))
+    failed = result.returncode != 0 or not output.is_file() \
+        or output.stat().st_size == 0
+    if failed and chosen != "libx264" and requested == "auto":
+        chosen = "libx264"
+        fallback = True
+        result = _run(build(chosen))
+        failed = result.returncode != 0 or not output.is_file() \
+            or output.stat().st_size == 0
+    if failed:
+        raise RuntimeError("FFmpeg proxy render failed: "
+                           f"{(result.stderr or result.stdout or '')[-1500:]}")
+    out_w, out_h = _probe_dimensions(ffmpeg, output)
+    verification = _verify_output(ffmpeg, output, duration)
+    report = {"tool": "media_kernel", "command": "proxy",
+              "source": str(source), "output": str(output),
+              "scale": scale, "width": width, "factor": factor,
+              "encoder": chosen, "encoder_requested": requested,
+              "encoder_fallback": fallback,
+              "crf": crf if chosen == "libx264" else None,
+              "video_bitrate": None if chosen == "libx264" else hw_bitrate,
+              "has_audio": bool(info["has_audio"]),
+              "source_dimensions": [src_w, src_h],
+              "proxy_dimensions": [out_w, out_h],
+              "duration": duration,
+              "source_revision": revision, "verification": verification}
+    _write_report(source, "proxy", report)
+    return output, report
+
+
 
 
 def _emit(text, stream):
@@ -1335,6 +1505,23 @@ def main(argv=None):
                        help="x264 quality 0..51, lower is better (default 18)")
     third.add_argument("--report", type=Path,
                        help="also write the JSON report to this path")
+    proxy = subparsers.add_parser(
+        "proxy", help="render an Optimised-Media proxy copy (scaled down)")
+    proxy.add_argument("source", help="source media file")
+    proxy_size = proxy.add_mutually_exclusive_group()
+    proxy_size.add_argument("--scale", type=float, default=None,
+                            help="size factor 0.05..1 (default 0.5)")
+    proxy_size.add_argument("--width", type=int, default=None,
+                            help="target width in pixels (< source width)")
+    proxy.add_argument("--encoder", default="auto",
+                       help="auto (first hardware H.264 encoder present, "
+                            "else libx264), libx264, h264_nvenc, h264_qsv, "
+                            "h264_amf or h264_videotoolbox")
+    proxy.add_argument("--crf", type=int, default=23,
+                       help="libx264 quality 0..51 (default 23; hardware "
+                            "encoders use a derived bitrate instead)")
+    proxy.add_argument("--report", type=Path,
+                       help="also write the JSON report to this path")
     doctor = subparsers.add_parser(
         "doctor", help="report FFmpeg filters/encoders this build supports")
     doctor.add_argument("--report", type=Path,
@@ -1371,6 +1558,10 @@ def main(argv=None):
                 preset=args.preset, start=args.start,
                 duration=args.duration, position=args.position,
                 accent=args.accent, font=args.font, crf=args.crf)
+        elif args.command == "proxy":
+            _output, report = render_proxy(
+                ffmpeg, args.source, scale=args.scale, width=args.width,
+                encoder=args.encoder, crf=args.crf)
         elif args.command == "doctor":
             report = probe_capabilities(ffmpeg)
         else:

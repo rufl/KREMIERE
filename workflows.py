@@ -306,6 +306,10 @@ def show_hub(root, state_dir, media=None):
         from kernel_panels import show_lowerthird
         show_lowerthird(root, selected.get() or None, job_store=job_store())
     ttk.Button(frame, text="Lower third (media kernel)", command=media_kernel_lowerthird).pack(anchor="w", pady=2)
+    def media_kernel_proxy():
+        from kernel_panels import show_proxy
+        show_proxy(root, selected.get() or None, job_store=job_store())
+    ttk.Button(frame, text="Optimised Media proxy (media kernel)", command=media_kernel_proxy).pack(anchor="w", pady=2)
     def transcript_cleanup():
         from transcript_cleanup import show_transcript_cleanup
         show_transcript_cleanup(root, selected.get() or None, job_store=job_store())

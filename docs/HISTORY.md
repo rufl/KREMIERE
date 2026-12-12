@@ -591,3 +591,24 @@ a drawtext/drawbox/overlay/fade-based `lowerthird` readiness entry.
 Hub **Lower third** panel spawns a `media-kernel-lowerthird` job.
 Generated-media tests (bar visible only inside the window; window-fit
 rejection) pass on Windows and in a Linux container. 242 tests.
+
+## Unreleased (feature branch after v1.21.0) - 2026-12-12 - Kernel proxies (Optimised Media)
+
+`media_kernel.py` gains `proxy SOURCE [--scale F | --width PX]
+[--encoder auto|libx264|h264_nvenc|h264_qsv|h264_amf|h264_videotoolbox]
+[--crf N]`: renders a scaled-down proxy copy (`<stem>_proxy.mkv`) for
+smoother editing, Premiere Optimised Media style. Size is a scale
+factor (0.05..1, default 0.5) or a target width below the source width;
+height follows with even rounding and audio is copied when present.
+`--encoder auto` (the default) picks the first hardware H.264 encoder
+the build lists (NVENC/QSV/AMF/VideoToolbox, as reported by `doctor`)
+at a bitrate derived from the source bitrate and scale factor, and
+falls back to libx264 CRF when the hardware encode fails; an explicit
+encoder must be present in the build. Reports record requested/chosen
+encoder, fallback, CRF-vs-bitrate mode, source/proxy dimensions, the
+source revision and post-render verification. `doctor` gains a
+`proxy` readiness entry (libx264 or any listed hardware H.264
+encoder). Hub **Optimised Media proxy** panel spawns a
+`media-kernel-proxy` job. Generated-media tests (half-size dimensions,
+width validation, missing-encoder rejection) pass on Windows and in a
+Linux container. 247 tests.

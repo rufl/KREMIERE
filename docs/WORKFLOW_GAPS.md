@@ -161,7 +161,7 @@ apps, nothing downloaded or bundled):
   a new music-only WAV from separate dialogue and music stems aligned at
   time zero. Threshold, ratio, attack and release are adjustable in the Hub.
   It does not create live track-volume keyframes or follow timeline edits.
-  Generated-media tests cover both tools (242 tests); live
+  Generated-media tests cover both tools (247 tests); live
   Kdenlive return and real-footage acceptance remain pending.
 
 ## Candidate small CLIs — assessed, not yet onboard
@@ -205,7 +205,14 @@ tools above need no new installs. Still missing, smallest viable bridge first:
   pop/static presets (no After Effects work), name+role lines on a
   bar with accent strip, six positions, `--start`/`--duration` window
   validated to fit the source. Next in the target profile: Optimised
-  Media (proxy copies) as kernel renders.
+  Media (proxy copies) as kernel renders — shipped below.
+- **Optimised Media proxies** — shipped after v1.21.0 as the kernel
+  `proxy` command: scaled copies by `--scale`/`--width` for smoother
+  editing, audio copied when present; encoder auto picks the first
+  hardware H.264 encoder `doctor` lists (NVENC/QSV/AMF/VideoToolbox)
+  at a derived bitrate and falls back to libx264 CRF when the hardware
+  encode fails. Next in the target profile: an MCP wrapper over the
+  kernel CLI (OpenEdit-style tool surface for agents).
 - **Kernel reliability (doctor + verification)** — shipped after
   v1.21.0: `doctor` probes the FFmpeg build per command (filters,
   vsb spelling, encoders incl. hardware); every kernel render verifies

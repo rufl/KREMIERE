@@ -218,7 +218,10 @@ FFmpeg `lut3d`; LUTs are user-supplied, never bundled), `grade`
 contrast/saturation, temperature — warm/cool/vivid/muted presets; no
 LUT), and `lowerthird` (animated GC: name/title lines on a bar with an
 accent strip — fade, slide-left, slide-up, pop or static presets,
-burned in via drawbox/drawtext on a transparent overlay). A diagnostic
+burned in via drawbox/drawtext on a transparent overlay), and
+`proxy` (Optimised-Media scaled copy by `--scale` or `--width`;
+encoder auto = first hardware H.264 encoder present else libx264,
+hardware modes use a derived bitrate, libx264 uses CRF). A diagnostic
 `doctor` command reports the FFmpeg version and
 ffprobe sibling, per-command filter readiness, the `vsb`/`vsbmc`
 spelling, `libx264` and the hardware encoders present in the build
@@ -233,10 +236,10 @@ clip minus the duration. `lowerthird SOURCE --name NAME` burns an
 animated lower third (preset, position, `--start`/`--duration` window
 validated to fit the source; `--font`/`--accent` optional). Each render
 (slow-mo, stabilization, tracked reframe, `clog3`, grade, transition,
-lower third) writes a new `<stem>_slowmo.mkv` /
+lower third, proxy) writes a new `<stem>_slowmo.mkv` /
 `<stem>_stabilized.mkv` / `<stem>_reframed.mkv` / `<stem>_709.mkv` /
-`<stem>_graded.mkv` / `<stem>_transition.mkv` / `<stem>_lowerthird.mkv`
-beside the source plus a JSON
+`<stem>_graded.mkv` / `<stem>_transition.mkv` / `<stem>_lowerthird.mkv` /
+`<stem>_proxy.mkv` beside the source plus a JSON
 report, prints the report as one JSON line on stdout, and exits
 nonzero with a clear error when the FFmpeg build lacks the filter.
 Every render report records an immutable `source_revision` (size,
@@ -246,11 +249,12 @@ duration within tolerance of the expectation; a mismatch fails the
 job instead of reporting success). Reports are written atomically
 (temp sibling + replace), so a crash never leaves truncated JSON.
 video**, **Tracked reframe**, **Canon C-Log 3 to Rec.709**,
-**Parametric grade**, **Transitions**, **Lower third**) spawn the
-kernel under Job manager records (`media-kernel-slowmo`,
-`media-kernel-stabilize`, `media-kernel-trackreframe`,
-`media-kernel-clog3`, `media-kernel-grade`, `media-kernel-transition`,
-`media-kernel-lowerthird`)
+**Parametric grade**, **Transitions**, **Lower third**,
+**Optimised Media proxy**) spawn the kernel under Job manager records
+(`media-kernel-slowmo`, `media-kernel-stabilize`,
+`media-kernel-trackreframe`, `media-kernel-clog3`, `media-kernel-grade`,
+`media-kernel-transition`, `media-kernel-lowerthird`,
+`media-kernel-proxy`)
 and stream output to the job log; the
 transforms file is deleted after stabilization. Sources and the timeline
 are never modified; import results explicitly. Generated-media tests pass
