@@ -445,3 +445,13 @@ frame-accurate source ranges at the probed fps, 25 fallback), plus the
 same `<stem>_cleanup.json` report; panel button records a Job manager
 job. `render_cleanup` refactored onto the shared `_cleanup_plan`.
 Live Kdenlive OTIO import acceptance pending. 174 tests.
+
+## Unreleased (after v1.20.0) — 2026-12-12 — Linux CI fix: case-insensitive SRT matching
+
+`media_index.matching_srt` now falls back to a case-folded directory scan
+when the exact `.srt`/`.SRT` probe misses, so `clip.MP4` pairs with
+`Clip.SRT` on case-sensitive filesystems. This was the sole Linux CI
+failure since the media-index landing (bisected via Actions API:
+green at the job-manager landing, red from the media-index landing);
+the test had passed on Windows' case-insensitive filesystem only.
+174 tests pass on Windows and under Linux/Xvfb (2 skipped).

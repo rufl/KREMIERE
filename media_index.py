@@ -31,13 +31,26 @@ def discover_media(folder):
 
 
 def matching_srt(media):
-    """Same-stem .srt beside media, or None."""
+    """Same-stem .srt beside media, or None.
+
+    Stem and suffix match case-insensitively: camera/Windows-share files
+    often pair ``clip.MP4`` with ``Clip.SRT``, which a case-sensitive
+    filesystem would otherwise miss.
+    """
     media = Path(media)
     for suffix in (".srt", ".SRT"):
         candidate = media.with_suffix(suffix)
         if candidate.is_file():
             return candidate
-    return None
+    wanted = (media.stem + ".srt").casefold()
+    try:
+        matches = sorted(
+            (p for p in media.parent.iterdir()
+             if p.is_file() and p.name.casefold() == wanted),
+            key=lambda p: p.name)
+    except OSError:
+        return None
+    return matches[0] if matches else None
 
 
 def index_source(ffmpeg, source, srt_text=None):
