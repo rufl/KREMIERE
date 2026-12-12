@@ -1,0 +1,169 @@
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import mcp_server
+from ffmpeg_tools import find_ffmpeg
+
+REPO = Path(__file__).resolve().parent.parent
+EXPECTED_TOOLS = {"media_kernel_doctor", "media_kernel_slowmo",
+                  "media_kernel_stabilize", "media_kernel_trackreframe",
+                  "media_kernel_canon_log3", "media_kernel_grade",
+                  "media_kernel_transition", "media_kernel_lowerthird",
+                  "media_kernel_proxy"}
+
+
+def call(method, params=None, mid=1):
+    message = {"jsonrpc": "2.0", "id": mid, "method": method}
+    if params is not None:
+        message["params"] = params
+    return mcp_server.handle_message(message)
+
+
+class ProtocolTest(unittest.TestCase):
+    def test_initialize_negotiates_and_identifies(self):
+        response = call("initialize",
+                        {"protocolVersion": "2025-03-26"})
+        self.assertEqual(response["result"]["protocolVersion"],
+                         "2025-03-26")
+        self.assertEqual(response["result"]["serverInfo"]["name"],
+                         "kremiere-media-kernel")
+        self.assertIn("tools", response["result"]["capabilities"])
+        fallback = call("initialize",
+                        {"protocolVersion": "2999-01-01"})
+        self.assertEqual(fallback["result"]["protocolVersion"],
+                         mcp_server.PROTOCOL_VERSIONS[0])
+
+    def test_tools_list_registers_every_kernel_command(self):
+        tools = call("tools/list")["result"]["tools"]
+        by_name = {tool["name"]: tool for tool in tools}
+        self.assertEqual(set(by_name), EXPECTED_TOOLS)
+        for tool in tools:
+            self.assertEqual(tool["inputSchema"]["type"], "object")
+            self.assertFalse(tool["inputSchema"]["additionalProperties"])
+        self.assertEqual(by_name["media_kernel_canon_log3"]
+                         ["inputSchema"]["required"], ["source", "lut"])
+        self.assertEqual(by_name["media_kernel_transition"]
+                         ["inputSchema"]["required"],
+                         ["source_a", "source_b"])
+        self.assertIn("dissolve", by_name["media_kernel_transition"]
+                      ["inputSchema"]["properties"]["transition"]["enum"])
+
+    def test_ping_notifications_and_unknowns(self):
+        self.assertEqual(call("ping")["result"], {})
+        self.assertIsNone(mcp_server.handle_message(
+            {"jsonrpc": "2.0", "method": "notifications/initialized"}))
+        self.assertEqual(call("bogus/method")["error"]["code"], -32601)
+        unknown = call("tools/call", {"name": "nope", "arguments": {}})
+        self.assertEqual(unknown["error"]["code"], -32602)
+        self.assertEqual(mcp_server.handle_message("x")["error"]["code"],
+                         -32600)
+
+
+class BuilderTest(unittest.TestCase):
+    def builder(self, name):
+        return mcp_server.TOOLS_BY_NAME[name]["builder"]
+
+    def test_slowmo_encoding_modes_are_mutually_exclusive(self):
+        build = self.builder("media_kernel_slowmo")
+        self.assertEqual(build({"source": "in.mp4"}),
+                         ["slowmo", "in.mp4", "--factor", "2.0"])
+        self.assertIn("--preserve-source-bitrate",
+                      build({"source": "in.mp4", "crf": 20,
+                             "preserve_source_bitrate": True}))
+        bitrate = build({"source": "in.mp4", "crf": 20,
+                         "video_bitrate": 8000000})
+        self.assertIn("--video-bitrate", bitrate)
+        self.assertNotIn("--crf", bitrate)
+        with self.assertRaises(ValueError):
+            build({})
+        with self.assertRaises(ValueError):
+            build({"source": "in.mp4", "factor": True})
+
+    def test_grade_params_map_to_flags_and_validate(self):
+        build = self.builder("media_kernel_grade")
+        argv = build({"source": "in.mp4", "preset": "warm",
+                      "params": {"exposure": 0.3, "saturation": 1.2}})
+        self.assertEqual(argv[:3], ["grade", "in.mp4", "--crf"])
+        for flag, value in (("--exposure", "0.3"),
+                            ("--saturation", "1.2")):
+            self.assertEqual(argv[argv.index(flag) + 1], value)
+        with self.assertRaises(ValueError):
+            build({"source": "in.mp4", "params": {"nope": 1}})
+
+    def test_proxy_scale_width_exclusive(self):
+        build = self.builder("media_kernel_proxy")
+        self.assertIn("--scale", build({"source": "in.mp4",
+                                        "scale": 0.5}))
+        self.assertIn("--width", build({"source": "in.mp4",
+                                        "width": 640}))
+        with self.assertRaises(ValueError):
+            build({"source": "in.mp4", "scale": 0.5, "width": 640})
+
+    def test_lowerthird_and_transition_defaults(self):
+        lt = self.builder("media_kernel_lowerthird")
+        argv = lt({"source": "in.mp4", "name": "Jane Doe"})
+        self.assertEqual(argv[argv.index("--preset") + 1], "fade")
+        self.assertEqual(argv[argv.index("--position") + 1],
+                         "bottom-left")
+        tr = self.builder("media_kernel_transition")
+        argv = tr({"source_a": "a.mp4", "source_b": "b.mp4"})
+        self.assertEqual(argv[argv.index("--transition") + 1], "dissolve")
+
+
+class ToolCallTest(unittest.TestCase):
+    def test_missing_argument_is_tool_error_not_protocol_error(self):
+        response = call("tools/call",
+                        {"name": "media_kernel_slowmo", "arguments": {}})
+        result = response["result"]
+        self.assertTrue(result["isError"])
+        self.assertNotIn("structuredContent", result)
+        self.assertIn("missing required argument",
+                      json.loads(result["content"][0]["text"])["error"])
+
+    @unittest.skipUnless(find_ffmpeg(), "ffmpeg not available")
+    def test_doctor_tool_runs_kernel_and_returns_report(self):
+        response = call("tools/call",
+                        {"name": "media_kernel_doctor", "arguments": {}})
+        result = response["result"]
+        self.assertFalse(result["isError"])
+        report = result["structuredContent"]
+        self.assertTrue(report["available"])
+        self.assertLessEqual(
+            {"slowmo", "stabilize", "trackreframe", "clog3", "grade",
+             "transition", "lowerthird", "proxy"},
+            set(report["commands"]))
+
+
+class StdioSessionTest(unittest.TestCase):
+    def test_ndjson_session_until_eof(self):
+        messages = [
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+             "params": {"protocolVersion": "2024-11-05"}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+            {"jsonrpc": "2.0", "id": 3, "method": "ping"},
+        ]
+        payload = "\n".join(json.dumps(m) for m in messages) \
+            + "\nnot-json\n"
+        result = subprocess.run(
+            [sys.executable, "mcp_server.py"], input=payload,
+            capture_output=True, text=True, timeout=120, cwd=str(REPO))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        responses = [json.loads(line)
+                     for line in result.stdout.splitlines() if line]
+        self.assertEqual([r["id"] for r in responses], [1, 2, 3, None])
+        self.assertEqual(responses[0]["result"]["protocolVersion"],
+                         "2024-11-05")
+        self.assertEqual({t["name"] for t in
+                          responses[1]["result"]["tools"]},
+                         EXPECTED_TOOLS)
+        self.assertEqual(responses[-1]["error"]["code"], -32700)
+
+
+if __name__ == "__main__":
+    unittest.main()

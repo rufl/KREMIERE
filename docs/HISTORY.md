@@ -612,3 +612,20 @@ encoder). Hub **Optimised Media proxy** panel spawns a
 `media-kernel-proxy` job. Generated-media tests (half-size dimensions,
 width validation, missing-encoder rejection) pass on Windows and in a
 Linux container. 247 tests.
+
+## Unreleased (feature branch after v1.21.0) - 2026-12-12 - Kernel MCP server
+
+`mcp_server.py` wraps the media kernel for MCP hosts (stdlib only,
+NDJSON over stdio): `initialize` with protocol-version negotiation,
+`ping`, `tools/list` and `tools/call` with one typed tool per kernel
+command (`media_kernel_doctor`, `media_kernel_slowmo`,
+`media_kernel_stabilize`, `media_kernel_trackreframe`,
+`media_kernel_canon_log3`, `media_kernel_grade`,
+`media_kernel_transition`, `media_kernel_lowerthird`,
+`media_kernel_proxy`). Each call spawns the kernel subprocess and
+returns its JSON report as text content plus `structuredContent`;
+argument/validation failures are `isError` tool results, unknown
+tools/methods are JSON-RPC errors, and stdout stays reserved for
+protocol messages. The packaged launcher gains a `--mcp` route next
+to `--kernel`. Protocol, builder and stdio-session tests pass on
+Windows (doctor-tool integration spawns the real kernel). 257 tests.

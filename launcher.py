@@ -411,6 +411,9 @@ def main(argv=None):
     if argv and argv[0] == "--kernel":
         from media_kernel import main as kernel_main
         return kernel_main(argv[1:])
+    if argv and argv[0] == "--mcp":
+        from mcp_server import main as mcp_main
+        return mcp_main()
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("media", nargs="?", help="source media sent by Kdenlive Edit Clip; opens the Workflow Hub")
     parser.add_argument("--workflows", action="store_true", help="open the companion Workflow Hub")

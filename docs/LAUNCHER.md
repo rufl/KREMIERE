@@ -146,7 +146,7 @@ The GUI diagnostic initializes a withdrawn window and reports font/license
 availability without detecting, patching or launching Kdenlive. Supply `--output`
 for the windowed executable, which has no console.
 
-247 tests pass, including fake-installation backup, exact unpatch, reapply,
+257 tests pass, including fake-installation backup, exact unpatch, reapply,
 write-failure recovery, running-process refusal, installation changes, backup
 corruption, profile isolation, metadata preservation, official-feed parsing,
 404 source fallback, network errors, font integrity and GUI initialization.

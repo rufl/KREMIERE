@@ -161,8 +161,8 @@ apps, nothing downloaded or bundled):
   a new music-only WAV from separate dialogue and music stems aligned at
   time zero. Threshold, ratio, attack and release are adjustable in the Hub.
   It does not create live track-volume keyframes or follow timeline edits.
-  Generated-media tests cover both tools (247 tests); live
-  Kdenlive return and real-footage acceptance remain pending.
+  Generated-media tests cover both tools (257 tests); live
+Kdenlive return and real-footage acceptance remain pending.
 
 ## Candidate small CLIs — assessed, not yet onboard
 
@@ -212,7 +212,12 @@ tools above need no new installs. Still missing, smallest viable bridge first:
   hardware H.264 encoder `doctor` lists (NVENC/QSV/AMF/VideoToolbox)
   at a derived bitrate and falls back to libx264 CRF when the hardware
   encode fails. Next in the target profile: an MCP wrapper over the
-  kernel CLI (OpenEdit-style tool surface for agents).
+  kernel CLI (OpenEdit-style tool surface for agents) — shipped below.
+- **MCP tool surface** — shipped after v1.21.0 as `mcp_server.py`: a
+  stdlib stdio MCP server with one typed tool per kernel command
+  (doctor first); each call spawns the kernel and returns its JSON
+  report. Next in the target profile: merge the kernel stack to
+  `main` and cut a release.
 - **Kernel reliability (doctor + verification)** — shipped after
   v1.21.0: `doctor` probes the FFmpeg build per command (filters,
   vsb spelling, encoders incl. hardware); every kernel render verifies

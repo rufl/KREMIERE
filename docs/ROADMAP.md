@@ -55,8 +55,9 @@ explicitly, and the timeline is never modified behind its back.
 
 Landing order stays target-profile first (cuts/transcript, optical
 retime with bitrate modes, parametric grade, `clog3`), then
-transitions, animated lower thirds and proxies, then an MCP wrapper
-and doctor-approved hardware encoding.
+transitions, animated lower thirds, proxies and doctor-approved
+hardware encoding (all shipped), then the MCP wrapper (shipped);
+next is merging the kernel stack to `main` and cutting a release.
 
 ```mermaid
 flowchart TB
@@ -90,7 +91,8 @@ flowchart TB
 | Optional AI/media CLIs | Piper TTS, music Remix, AI upscale | Deferred pending tools | Source-stem dialogue ducking uses FFmpeg sidechain compression; RNNoise denoise added (user-supplied model, FFmpeg `arnndn`); optical-flow slow-mo (source-bitrate-preserving or CRF-quality), vidstab stabilization, tracked reframe, Canon C-Log 3 conversion and parametric DaVinci-style grade shipped as the media-kernel CLI (feature branch after v1.21.0); the rest still need their CLIs/models and need listening/visual acceptance tests |
 | Music duration fit (trim/loop to target, optional aubiotrack beat snap) | Implemented in v1.21.0 | Generated-media tests (183 tests) and Hub construction pass; loop points are not musical phrases, real-music listening acceptance remains |
 | RNNoise denoise (user model) | Implemented in v1.21.0 | 188 tests | Verified in a Linux container with a downloaded `std.rnnn` model; needs an FFmpeg build with librnnoise/`arnndn` (absent in some Windows builds, reported clearly) |
-| Media kernel CLI (background slow-mo + stabilize + tracked reframe + Canon Log 3 + parametric grade + transitions + animated lower thirds + proxies + doctor) | Implemented after v1.21.0 | 247 tests | Generated-media CLI renders pass on Windows + Linux container; Hub panels launch kernel jobs; every render verified post-render with immutable source revisions; real-footage quality acceptance remains |
+| Media kernel CLI (background slow-mo + stabilize + tracked reframe + Canon Log 3 + parametric grade + transitions + animated lower thirds + proxies + doctor) | Implemented after v1.21.0 | 257 tests | Generated-media CLI renders pass on Windows + Linux container; Hub panels launch kernel jobs; every render verified post-render with immutable source revisions; real-footage quality acceptance remains |
+| MCP server over the kernel (typed tools for MCP hosts) | Implemented after v1.21.0 | 257 tests | Stdlib stdio server (`mcp_server.py`, launcher `--mcp`); one tool per kernel command spawns the kernel and returns its JSON report; synchronous calls, so long renders block the tool result |
 | Dark skin: original KDE scheme, clip colors, monitor surround | Delivered in v1.15, live-verified | Windows live launch on Kdenlive 26.08.3, measured panel/header tokens; custom-painted timeline/monitor surfaces are outside config reach |
 | Screenshot-verified workspace geometry | Delivered in v1.15 | Layouts checked against recent Adobe workspace, Color Mode and Audio screenshots; Text workspace renamed Captions and Graphics |
 | Installed Kdenlive validation | Partially delivered (Windows) | Done: live launch, skin + plain workspace tabs, clean-exit settings persistence. Remaining first priority: populated-timeline clip-color capture, 1366x768/4K-DPI layouts, Linux live run, and companion dispatch (Video Edit Clip, SVG reload, .rawr background, rough-cut project loading) |

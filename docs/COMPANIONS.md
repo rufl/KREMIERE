@@ -262,6 +262,27 @@ on Windows and in a Linux container (real-footage quality acceptance
 pending). The same Windows filter-quoting fix (forward slashes, escaped
 colons) was applied to the RNNoise `arnndn` model option.
 
+### MCP server
+`mcp_server.py` (stdlib only, NDJSON over stdio) wraps the same kernel
+for MCP hosts: `initialize`/`tools/list`/`ping`/`tools/call`, one typed
+tool per command (`media_kernel_doctor`, `media_kernel_slowmo`,
+`media_kernel_stabilize`, `media_kernel_trackreframe`,
+`media_kernel_canon_log3`, `media_kernel_grade`,
+`media_kernel_transition`, `media_kernel_lowerthird`,
+`media_kernel_proxy`). Each call spawns the kernel and returns its JSON
+report as content plus `structuredContent`; argument/validation
+failures come back as `isError` tool results and unknown tools/methods
+as JSON-RPC errors. Point an MCP host at the packaged launcher
+(`--mcp`) or, from a source checkout, at `python mcp_server.py` with
+the repo as working directory:
+
+```json
+{"mcpServers":{"kremiere-media-kernel":{"command":"<kremiere-launcher>","args":["--mcp"]}}}
+```
+
+Renders are synchronous tool calls: a long render runs to completion
+before its result returns.
+
 ## Transcript cleanup (v1.20.0)
 
 The Hub **Transcript cleanup** panel takes a media file plus an SRT
