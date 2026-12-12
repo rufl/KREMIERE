@@ -262,7 +262,7 @@ def _write_report(source, kind, report):
 
 
 DOCTOR_FILTERS = ("minterpolate", "vidstabdetect", "vidstabtransform",
-                 "lut3d", "curves", "eq", "colorbalance", "arnndn")
+                 "lut3d", "curves", "eq", "colorbalance", "arnndn", "xfade")
 HW_ENCODERS = ("h264_nvenc", "hevc_nvenc", "av1_nvenc", "h264_qsv",
                "hevc_qsv", "av1_qsv", "h264_amf", "hevc_amf", "av1_amf",
                "h264_videotoolbox", "hevc_videotoolbox", "h264_vaapi",
@@ -314,6 +314,7 @@ def probe_capabilities(ffmpeg):
         "clog3": bool(filters["lut3d"] and has_x264),
         "grade": bool(all(filters[name] for name in
                           ("curves", "eq", "colorbalance")) and has_x264),
+        "transition": bool(filters["xfade"] and has_x264),
     }
     return report
 
@@ -837,6 +838,185 @@ def render_grade(ffmpeg, source, preset=None, crf=18, **overrides):
     _write_report(source, "grade", report)
     return output, report
 
+TRANSITIONS = {
+    "dissolve": "fade",
+    "wipe-left": "wipeleft",
+    "wipe-right": "wiperight",
+    "wipe-up": "wipeup",
+    "wipe-down": "wipedown",
+    "slide-left": "slideleft",
+    "slide-right": "slideright",
+    "slide-up": "slideup",
+    "slide-down": "slidedown",
+    "glitch": "pixelize",
+    "hardcut": None,
+}
+
+
+def _validate_transition(name, duration):
+    """Validate a transition name/duration; return (name, duration)."""
+    if name not in TRANSITIONS:
+        raise ValueError(f"Unknown transition {name!r}; choose one of: "
+                         f"{', '.join(sorted(TRANSITIONS))}.")
+    try:
+        dur = float(duration)
+    except (TypeError, ValueError):
+        raise ValueError("Transition duration must be a number.") from None
+    if name == "hardcut":
+        return name, 0.0
+    if not math.isfinite(dur) or not 0.05 <= dur <= 10:
+        raise ValueError("Transition duration must be between 0.05 and "
+                         "10 seconds.")
+    return name, dur
+
+
+def parse_transition_params(text):
+    """Parse 'glitch', 'glitch,0.8' or 'glitch,0.8,12.5'."""
+    parts = [part.strip() for part in (text or "").split(",") if part.strip()]
+    if not parts:
+        raise ValueError("Enter a transition such as 'glitch' or "
+                         "'dissolve,0.5'.")
+    if len(parts) > 3:
+        raise ValueError("Transition option must be "
+                         "name[,duration[,offset]].")
+    try:
+        duration = float(parts[1]) if len(parts) > 1 else 0.5
+    except ValueError:
+        raise ValueError("Transition duration must be a number.") from None
+    offset = None
+    if len(parts) > 2:
+        try:
+            offset = float(parts[2])
+        except ValueError:
+            raise ValueError("Transition offset must be a number.") from None
+        if not math.isfinite(offset) or offset < 0:
+            raise ValueError("Transition offset must be a finite number "
+                             ">= 0.")
+    name, duration = _validate_transition(parts[0].lower(), duration)
+    return name, duration, offset
+
+
+def build_transition_args(ffmpeg, source_a, source_b, output,
+                          transition="dissolve", duration=0.5, offset=None,
+                          fps=25.0, width=1280, height=720, has_audio=True,
+                          crf=18):
+    """FFmpeg args: join two clips with an xfade transition (glitch adds
+    rgbashift+noise enabled only inside the transition window) or a hard
+    cut. The second clip is normalized to the first clip's fps/size."""
+    transition, duration = _validate_transition(transition, duration)
+    norm = (f"fps={fps:g},scale={width}:{height},setsar=1,"
+            "format=yuv420p,settb=AVTB")
+    anorm = "aformat=sample_rates=44100:channel_layouts=stereo,aresample=async=1"
+    graph = []
+    if transition == "hardcut":
+        va = f"[0:v]{norm}" + (f",trim=end={offset:g},setpts=PTS-STARTPTS"
+                               if offset is not None else "") + "[v0]"
+        vb = f"[1:v]{norm}" + (f",trim=start={offset:g},setpts=PTS-STARTPTS"
+                               if offset is not None else "") + "[v1]"
+        graph += [va, vb, "[v0][v1]concat=n=2:v=1:a=0[vout]"]
+        if has_audio:
+            aa = f"[0:a]{anorm}" + (f",atrim=end={offset:g},asetpts=PTS-STARTPTS"
+                                    if offset is not None else "") + "[a0]"
+            ab = f"[1:a]{anorm}" + (f",atrim=start={offset:g},asetpts=PTS-STARTPTS"
+                                    if offset is not None else "") + "[a1]"
+            graph += [aa, ab, "[a0][a1]concat=n=2:v=0:a=1[aout]"]
+    else:
+        if offset is None:
+            raise ValueError("xfade transitions need an offset; render "
+                             "resolves it from the first clip's duration.")
+        graph += [f"[0:v]{norm}[v0]", f"[1:v]{norm}[v1]",
+                  f"[v0][v1]xfade=transition={TRANSITIONS[transition]}"
+                  f":duration={duration:g}:offset={offset:g}[vxf]"]
+        if transition == "glitch":
+            window = f"enable='between(t,{offset:g},{offset + duration:g})'"
+            graph.append(f"[vxf]rgbashift=rh=10:bh=-10:{window},"
+                         f"noise=alls=24:allf=t:{window}[vout]")
+        else:
+            graph.append("[vxf]null[vout]")
+        if has_audio:
+            graph += [f"[0:a]{anorm}[a0]", f"[1:a]{anorm}[a1]",
+                      f"[a0][a1]acrossfade=d={duration:g}[aout]"]
+    args = [str(ffmpeg), "-y", "-hide_banner", "-i", str(source_a),
+            "-i", str(source_b), "-filter_complex", ";".join(graph),
+            "-map", "[vout]"]
+    if has_audio:
+        args += ["-map", "[aout]"]
+    args += ["-c:v", "libx264", "-crf", str(crf), "-preset", "veryfast"]
+    if has_audio:
+        args += ["-c:a", "aac", "-b:a", "192k"]
+    args.append(str(output))
+    return args
+
+
+def render_transition(ffmpeg, source_a, source_b, transition="dissolve",
+                      duration=0.5, offset=None, crf=18):
+    """Render clip A into clip B with a named transition between them;
+    return (output, report). Offset defaults to the last `duration`
+    seconds of A. Audio is kept only when both clips carry it."""
+    transition, duration = _validate_transition(transition, duration)
+    if not isinstance(crf, int) or isinstance(crf, bool) \
+            or not 0 <= crf <= 51:
+        raise ValueError("CRF must be an integer between 0 and 51.")
+    ffmpeg = _require_ffmpeg(ffmpeg)
+    a = _check_source(source_a)
+    b = _check_source(source_b)
+    info_a = probe_media(ffmpeg, a)
+    info_b = probe_media(ffmpeg, b)
+    if not info_a["has_video"] or not info_b["has_video"]:
+        raise ValueError("Both sources need a video stream to join.")
+    dur_a = _duration(ffmpeg, a, info_a)
+    dur_b = _duration(ffmpeg, b, info_b)
+    if transition == "hardcut":
+        if offset is not None and (not math.isfinite(offset)
+                                   or not 0 <= offset <= min(dur_a, dur_b)):
+            raise ValueError("Hard-cut offset must be between 0 and the "
+                             "shorter clip's duration.")
+        resolved = offset
+        expected = dur_a + dur_b if offset is None else dur_b
+    else:
+        resolved = dur_a - duration if offset is None else offset
+        if not math.isfinite(resolved) or resolved < 0:
+            raise ValueError("Transition offset must be >= 0 (the first "
+                             "clip is shorter than the transition).")
+        if resolved + duration > dur_a + 1e-6:
+            raise ValueError("The transition must fit inside the first "
+                             "clip; lower the offset or duration.")
+        if dur_b < duration:
+            raise ValueError("The second clip is shorter than the "
+                             "transition duration.")
+        if not has_filter(ffmpeg, "xfade"):
+            raise RuntimeError("This FFmpeg build lacks the xfade filter "
+                               "(transitions); try another build.")
+        if transition == "glitch":
+            for name in ("rgbashift", "noise"):
+                if not has_filter(ffmpeg, name):
+                    raise RuntimeError(f"This FFmpeg build lacks the {name} "
+                                       "filter (glitch transition); try "
+                                       "another build.")
+        expected = resolved + dur_b
+    fps = probe_fps(ffmpeg, a) or probe_fps(ffmpeg, b) or 25.0
+    width, height = _probe_dimensions(ffmpeg, a)
+    has_audio = bool(info_a["has_audio"] and info_b["has_audio"])
+    revisions = [_source_revision(a, dur_a), _source_revision(b, dur_b)]
+    output = unique_output(a.with_name(a.stem + "_transition.mkv"))
+    args = build_transition_args(ffmpeg, a, b, output, transition,
+                                 duration, resolved, fps, width, height,
+                                 has_audio=has_audio, crf=crf)
+    result = _run(args)
+    if result.returncode != 0 or not output.is_file() \
+            or output.stat().st_size == 0:
+        raise RuntimeError("FFmpeg transition render failed: "
+                           f"{(result.stderr or result.stdout or '')[-1500:]}")
+    verification = _verify_output(ffmpeg, output, expected)
+    report = {"tool": "media_kernel", "command": "transition",
+              "sources": [str(a), str(b)], "output": str(output),
+              "transition": transition, "duration": duration,
+              "offset": resolved, "crf": crf, "has_audio": has_audio,
+              "source_durations": [dur_a, dur_b],
+              "source_revisions": revisions, "verification": verification}
+    _write_report(a, "transition", report)
+    return output, report
+
 
 def _emit(text, stream):
     try:
@@ -904,6 +1084,20 @@ def main(argv=None):
                        help="x264 quality 0..51, lower is better (default 18)")
     grade.add_argument("--report", type=Path,
                        help="also write the JSON report to this path")
+    trans = subparsers.add_parser(
+        "transition", help="join two clips with an xfade/glitch/hardcut transition")
+    trans.add_argument("source_a", help="first clip")
+    trans.add_argument("source_b", help="second clip")
+    trans.add_argument("--transition", default="dissolve",
+                       help="dissolve, wipe-*, slide-*, glitch or hardcut")
+    trans.add_argument("--duration", type=float, default=0.5,
+                       help="transition duration seconds (default 0.5)")
+    trans.add_argument("--offset", type=float, default=None,
+                       help="transition start in first clip (default: its end)")
+    trans.add_argument("--crf", type=int, default=18,
+                       help="x264 quality 0..51, lower is better (default 18)")
+    trans.add_argument("--report", type=Path,
+                       help="also write the JSON report to this path")
     doctor = subparsers.add_parser(
         "doctor", help="report FFmpeg filters/encoders this build supports")
     doctor.add_argument("--report", type=Path,
@@ -929,6 +1123,11 @@ def main(argv=None):
             _output, report = render_grade(ffmpeg, args.source,
                                            preset=args.preset, crf=args.crf,
                                            **overrides)
+        elif args.command == "transition":
+            _output, report = render_transition(
+                ffmpeg, args.source_a, args.source_b,
+                transition=args.transition, duration=args.duration,
+                offset=args.offset, crf=args.crf)
         elif args.command == "doctor":
             report = probe_capabilities(ffmpeg)
         else:

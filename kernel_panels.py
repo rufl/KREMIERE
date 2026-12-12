@@ -305,3 +305,137 @@ def show_grade(parent, media=None, job_store=None):
         "the background and renders a new <stem>_graded.mkv beside "
         "the source. Import the result explicitly.",
         "Preset or key=value params", "warm", build)
+
+
+def show_transition(parent, media=None, job_store=None):
+    """Open the transitions panel (media kernel): join two clips."""
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, ttk
+
+    from job_manager import manual_job
+    window = tk.Toplevel(parent)
+    window.title("Transitions (xfade / glitch / hardcut)")
+    window.geometry("760x430")
+    body = ttk.Frame(window, padding=20)
+    body.pack(fill="both", expand=True)
+    ttk.Label(body, text="Transitions (xfade / glitch / hardcut)",
+              style="Title.TLabel").pack(anchor="w")
+    ttk.Label(body, text="Join a first clip into a second with a named "
+              "transition: dissolve, wipe-left/right/up/down, "
+              "slide-left/right/up/down, glitch or hardcut. Option format: "
+              "name[,duration[,offset]] e.g. 'glitch,0.5'; offset defaults "
+              "to the end of the first clip minus the duration. The second "
+              "clip is normalized to the first clip's size/fps. Runs the "
+              "media kernel in the background and renders a new "
+              "<first-stem>_transition.mkv. Import it explicitly.",
+              wraplength=700).pack(anchor="w", pady=8)
+    a_var = tk.StringVar(value=str(Path(media).resolve()) if media else "")
+    b_var = tk.StringVar(value="")
+    option_var = tk.StringVar(value="dissolve")
+    status_var = tk.StringVar(value="Choose both clips, set the transition, "
+                             "then render.")
+    results = Queue()
+
+    def row_for(var, label, choose=None):
+        row = ttk.Frame(body)
+        row.pack(fill="x", pady=4)
+        ttk.Label(row, text=label, width=16).pack(side="left")
+        ttk.Entry(row, textvariable=var).pack(side="left", fill="x",
+                                              expand=True)
+        if choose:
+            ttk.Button(row, text="Choose", command=choose).pack(side="left",
+                                                                 padx=6)
+        return row
+
+    def make_chooser(var):
+        def choose():
+            value = filedialog.askopenfilename(parent=window)
+            if value:
+                var.set(value)
+        return choose
+
+    row_for(a_var, "First clip", make_chooser(a_var))
+    row_for(b_var, "Second clip", make_chooser(b_var))
+    row_for(option_var, "Transition")
+    ttk.Label(body, textvariable=status_var, wraplength=700).pack(anchor="w",
+                                                                  pady=10)
+
+    def poll():
+        try:
+            kind_result, value = results.get_nowait()
+        except Empty:
+            try:
+                alive = window.winfo_exists()
+            except tk.TclError:
+                alive = False
+            if alive:
+                window.after(100, poll)
+            return
+        try:
+            render_button.configure(state="normal")
+        except tk.TclError:
+            return
+        if kind_result == "error":
+            status_var.set(str(value))
+        else:
+            status_var.set(f"Saved {value.name} plus its kernel report. "
+                           "Import it into Kdenlive explicitly.")
+
+    def render():
+        from media_kernel import parse_transition_params
+        a_path, b_path = Path(a_var.get()), Path(b_var.get())
+        if not a_path.is_file():
+            messagebox.showerror("Transitions",
+                                 "Choose an existing first clip.",
+                                 parent=window)
+            return
+        if not b_path.is_file():
+            messagebox.showerror("Transitions",
+                                 "Choose an existing second clip.",
+                                 parent=window)
+            return
+        try:
+            name, duration, offset = parse_transition_params(option_var.get())
+        except ValueError as exc:
+            messagebox.showerror("Transitions", str(exc), parent=window)
+            return
+        render_button.configure(state="disabled")
+        status_var.set("Working in the background (media kernel)…")
+        window.after(100, poll)
+
+        def work():
+            handle = tempfile.NamedTemporaryFile(
+                "w", suffix=".json", prefix=".kernel-report-", delete=False,
+                dir=str(a_path.parent), encoding="utf-8")
+            report_path = Path(handle.name)
+            handle.close()
+            try:
+                args = ["transition", str(a_path), str(b_path),
+                        "--transition", name, "--duration", str(duration),
+                        "--crf", "18"]
+                if offset is not None:
+                    args += ["--offset", str(offset)]
+                argv = kernel_argv([*args, "--report", report_path])
+
+                def job(record_id):
+                    return _run_kernel(job_store, record_id, argv, report_path)
+
+                result, _id = manual_job(job_store,
+                                         "media-kernel-transition",
+                                         a_path.name, str(a_path), job)
+                results.put(("done", result))
+            except Exception as exc:
+                results.put(("error", exc))
+            finally:
+                try:
+                    report_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+
+        threading.Thread(target=work, daemon=True).start()
+
+    row = ttk.Frame(body)
+    row.pack(fill="x", pady=6)
+    render_button = ttk.Button(row, text="Render via media kernel",
+                               command=render)
+    render_button.pack(side="left")

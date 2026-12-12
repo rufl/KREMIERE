@@ -87,6 +87,53 @@ class PureTest(unittest.TestCase):
                              path.stat().st_mtime_ns)
             self.assertEqual(revision["duration"], 2.5)
 
+    def test_build_transition_args_dissolve(self):
+        args = media_kernel.build_transition_args(
+            "ffmpeg", "a.mp4", "b.mp4", "out.mkv", "dissolve", 0.5, 2.5,
+            fps=10, width=320, height=240, has_audio=True)
+        joined = " ".join(args)
+        self.assertIn("xfade=transition=fade:duration=0.5:offset=2.5",
+                      joined)
+        self.assertIn("acrossfade=d=0.5", joined)
+        self.assertIn("scale=320:240", joined)
+
+    def test_build_transition_args_glitch_window(self):
+        args = media_kernel.build_transition_args(
+            "ffmpeg", "a.mp4", "b.mp4", "out.mkv", "glitch", 0.5, 2.5,
+            fps=10, width=320, height=240, has_audio=False)
+        joined = " ".join(args)
+        self.assertIn("xfade=transition=pixelize", joined)
+        self.assertIn("rgbashift=rh=10:bh=-10", joined)
+        self.assertIn("between(t,2.5,3)", joined)
+        self.assertNotIn("acrossfade", joined)
+
+    def test_build_transition_args_hardcut_concat(self):
+        plain = media_kernel.build_transition_args(
+            "ffmpeg", "a.mp4", "b.mp4", "out.mkv", "hardcut",
+            has_audio=False)
+        self.assertIn("concat=n=2:v=1:a=0", " ".join(plain))
+        self.assertNotIn("xfade", " ".join(plain))
+        cut = media_kernel.build_transition_args(
+            "ffmpeg", "a.mp4", "b.mp4", "out.mkv", "hardcut", offset=1.5,
+            has_audio=True)
+        joined = " ".join(cut)
+        self.assertIn("trim=end=1.5", joined)
+        self.assertIn("trim=start=1.5", joined)
+
+    def test_transition_validation_and_parsing(self):
+        self.assertEqual(media_kernel._validate_transition("hardcut", 3),
+                         ("hardcut", 0.0))
+        for name, dur in (("zip", 0.5), ("dissolve", 0), ("glitch", 99)):
+            with self.assertRaises(ValueError):
+                media_kernel._validate_transition(name, dur)
+        self.assertEqual(media_kernel.parse_transition_params("glitch"),
+                         ("glitch", 0.5, None))
+        self.assertEqual(
+            media_kernel.parse_transition_params("wipe-left,0.8,12.5"),
+            ("wipe-left", 0.8, 12.5))
+        with self.assertRaises(ValueError):
+            media_kernel.parse_transition_params("dissolve,0.5,-1")
+
     def test_slowmo_encoding_validation_precedes_ffmpeg(self):
         for kwargs in (
                 {"crf": 12, "preserve_source_bitrate": True},
@@ -172,6 +219,71 @@ class GeneratedKernelTest(unittest.TestCase):
         self.assertEqual(report["factor"], 2.0)
         duration = _duration(self.ffmpeg, output, probe_media(self.ffmpeg, output))
         self.assertAlmostEqual(duration, 4.0, delta=0.6)
+
+    def _two_moving_clips(self):
+        folder = Path(self.folder.name)
+        a = write_moving_square_video(self.ffmpeg, folder / "a.mp4")
+        b = write_moving_square_video(self.ffmpeg, folder / "b.mp4")
+        return a, b
+
+    def test_transition_dissolve_duration_and_report(self):
+        if not media_kernel.has_filter(self.ffmpeg, "xfade"):
+            self.skipTest("ffmpeg build lacks xfade")
+        a, b = self._two_moving_clips()
+        output, report = media_kernel.render_transition(
+            self.ffmpeg, a, b, "dissolve", 0.5)
+        self.assertEqual(report["command"], "transition")
+        self.assertEqual(report["transition"], "dissolve")
+        self.assertAlmostEqual(report["offset"], 2.5, delta=0.2)
+        self.assertEqual(len(report["source_revisions"]), 2)
+        self.assertTrue(report["verification"]["verified"])
+        duration = _duration(self.ffmpeg, output,
+                             probe_media(self.ffmpeg, output))
+        self.assertAlmostEqual(duration, 5.5, delta=0.6)
+
+    def test_transition_glitch_differs_only_inside_window(self):
+        if not all(media_kernel.has_filter(self.ffmpeg, name)
+                   for name in ("xfade", "rgbashift", "noise")):
+            self.skipTest("ffmpeg build lacks glitch filters")
+        a, b = self._two_moving_clips()
+        dissolve, _ = media_kernel.render_transition(
+            self.ffmpeg, a, b, "dissolve", 0.5)
+        glitch, _ = media_kernel.render_transition(
+            self.ffmpeg, a, b, "glitch", 0.5)
+
+        def frame_at(source, at):
+            width, height = media_kernel._probe_dimensions(
+                self.ffmpeg, source)
+            result = subprocess.run(
+                [str(self.ffmpeg), "-hide_banner", "-ss", str(at),
+                 "-i", str(source), "-frames:v", "1", "-f", "rawvideo",
+                 "-pix_fmt", "rgb24", "-"], capture_output=True, timeout=300)
+            return result.stdout[:width * height * 3]
+
+        def mean_abs_diff(left, right):
+            return sum(abs(x - y) for x, y in zip(left, right)) / len(left)
+
+        before = mean_abs_diff(frame_at(dissolve, 1.0),
+                               frame_at(glitch, 1.0))
+        inside = mean_abs_diff(frame_at(dissolve, 2.75),
+                               frame_at(glitch, 2.75))
+        self.assertLess(before, 1.0)
+        self.assertGreater(inside, 3.0)
+
+    def test_transition_hardcut_concatenates(self):
+        a, b = self._two_moving_clips()
+        output, report = media_kernel.render_transition(
+            self.ffmpeg, a, b, "hardcut")
+        self.assertEqual(report["duration"], 0.0)
+        duration = _duration(self.ffmpeg, output,
+                             probe_media(self.ffmpeg, output))
+        self.assertAlmostEqual(duration, 6.0, delta=0.6)
+
+    def test_transition_rejects_overlong_duration(self):
+        a, b = self._two_moving_clips()
+        with self.assertRaises(ValueError):
+            media_kernel.render_transition(self.ffmpeg, a, b,
+                                           "dissolve", 99.0)
 
     def test_render_report_revision_and_verification(self):
         if not all(media_kernel.has_filter(self.ffmpeg, name)
@@ -304,8 +416,24 @@ class CliTest(unittest.TestCase):
         self.assertIn("minterpolate", report["filters"])
         self.assertEqual(set(report["commands"]),
                          {"slowmo", "stabilize", "trackreframe",
-                          "clog3", "grade"})
+                          "clog3", "grade", "transition"})
 
+
+    def test_transition_cli_json_report(self):
+        ffmpeg = find_ffmpeg()
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            a = write_moving_square_video(ffmpeg, folder / "a.mp4")
+            b = write_moving_square_video(ffmpeg, folder / "b.mp4")
+            result = self.run_kernel("transition", str(a), str(b),
+                                     "--transition", "glitch",
+                                     "--duration", "0.5")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = json.loads(result.stdout.strip().splitlines()[-1])
+            self.assertEqual(report["command"], "transition")
+            self.assertEqual(report["transition"], "glitch")
+            self.assertTrue(report["verification"]["verified"])
+            self.assertTrue(Path(report["output"]).is_file())
     def test_cli_error_exit_and_stderr(self):
         result = self.run_kernel("slowmo", str(REPO / "does-not-exist.mp4"))
         self.assertNotEqual(result.returncode, 0)

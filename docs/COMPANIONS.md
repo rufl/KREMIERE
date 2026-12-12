@@ -220,9 +220,16 @@ LUT). A diagnostic `doctor` command reports the FFmpeg version and
 ffprobe sibling, per-command filter readiness, the `vsb`/`vsbmc`
 spelling, `libx264` and the hardware encoders present in the build
 (NVENC/QSV/AMF/VideoToolbox/VA-API), and the RNNoise model env; it
-exits nonzero when FFmpeg itself is missing. Each renders a new
-`<stem>_slowmo.mkv` / `<stem>_stabilized.mkv` / `<stem>_reframed.mkv` /
-`<stem>_709.mkv` / `<stem>_graded.mkv` beside the source plus a JSON
+exits nonzero when FFmpeg itself is missing. `transition A B` joins
+two clips with a named transition — dissolve, wipe-left/right/up/down,
+slide-left/right/up/down, glitch (pixelize xfade plus `rgbashift`+noise
+enabled only inside the transition window) or hardcut — acrossfading
+audio when both clips carry it; the second clip is normalized to the
+first clip's size/fps and the offset defaults to the end of the first
+clip minus the duration. Each render (slow-mo, stabilization, tracked
+reframe, `clog3`, grade, transition) writes a new `<stem>_slowmo.mkv` /
+`<stem>_stabilized.mkv` / `<stem>_reframed.mkv` / `<stem>_709.mkv` /
+`<stem>_graded.mkv` / `<stem>_transition.mkv` beside the source plus a JSON
 report, prints the report as one JSON line on stdout, and exits
 nonzero with a clear error when the FFmpeg build lacks the filter.
 Every render report records an immutable `source_revision` (size,
@@ -232,9 +239,10 @@ duration within tolerance of the expectation; a mismatch fails the
 job instead of reporting success). Reports are written atomically
 (temp sibling + replace), so a crash never leaves truncated JSON.
 video**, **Tracked reframe**, **Canon C-Log 3 to Rec.709**,
-**Parametric grade**) spawn the kernel under Job manager records
+**Parametric grade**, **Transitions**) spawn the kernel under Job manager records
 (`media-kernel-slowmo`, `media-kernel-stabilize`,
-`media-kernel-trackreframe`, `media-kernel-clog3`, `media-kernel-grade`)
+`media-kernel-trackreframe`, `media-kernel-clog3`, `media-kernel-grade`,
+`media-kernel-transition`)
 and stream output to the job log; the
 transforms file is deleted after stabilization. Sources and the timeline
 are never modified; import results explicitly. Generated-media tests pass

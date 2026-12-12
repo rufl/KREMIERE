@@ -554,3 +554,20 @@ expectation — slowmo expects source × factor) and record
 duration) in every JSON report. Reports, including `--report` copies,
 are written atomically via a temp sibling + replace. Generated-media
 tests pass on Windows and in a Linux container. 228 tests.
+
+## Unreleased (feature branch after v1.21.0) - 2026-12-12 - Kernel transitions (xfade/glitch/hardcut)
+
+`media_kernel.py` gains `transition A B [--transition NAME] [--duration S]
+[--offset S] [--crf N]`: joins two clips with a named transition —
+`dissolve`, directional `wipe-*`/`slide-*` passes, `glitch` (pixelize
+xfade with `rgbashift`+noise enabled only inside the transition
+window) or `hardcut` concat. The second clip is normalized to the
+first clip's fps/size; audio is acrossfaded when both clips carry it
+and dropped otherwise. Offset defaults to the end of the first clip
+minus the duration and is validated to fit. Reports record both
+source revisions, the resolved offset and the post-render
+verification. `doctor` gains an xfade-based `transition` readiness
+entry. Hub **Transitions** panel spawns a `media-kernel-transition`
+job. Generated-media tests (durations per mode; glitch frame differs
+from dissolve only inside the window) pass on Windows and in a Linux
+container. 237 tests.
