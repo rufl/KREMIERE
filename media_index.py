@@ -59,8 +59,11 @@ def index_source(ffmpeg, source, srt_text=None):
     }
 
 
-def build_index(ffmpeg, sources):
-    """Index every source; failures are recorded per-file, never fatal."""
+def build_index(ffmpeg, sources, on_progress=None):
+    """Index every source; failures are recorded per-file, never fatal.
+
+    on_progress(source, ok, detail) is called per source when given.
+    """
     index = {
         "version": 1,
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -71,14 +74,18 @@ def build_index(ffmpeg, sources):
         source = Path(source)
         try:
             index["sources"].append(index_source(ffmpeg, source))
+            if on_progress:
+                on_progress(str(source), True, "")
         except Exception as exc:  # keep indexing the remaining files
             index["errors"].append({"source": str(source),
                                     "error": str(exc)[:500]})
+            if on_progress:
+                on_progress(str(source), False, str(exc)[:200])
     return index
 
 
-def index_folder(ffmpeg, folder):
-    return build_index(ffmpeg, discover_media(folder))
+def index_folder(ffmpeg, folder, on_progress=None):
+    return build_index(ffmpeg, discover_media(folder), on_progress=on_progress)
 
 
 def search_index(index, query):
@@ -115,7 +122,7 @@ def load_index(path):
     return data
 
 
-def show_media_index(parent, media=None):
+def show_media_index(parent, media=None, job_store=None):
     """Open the folder media search panel."""
     import threading
     from queue import Empty, Queue
@@ -207,9 +214,26 @@ def show_media_index(parent, media=None):
         status_var.set("Indexing media folder...")
 
         def work():
+            record_id = None
+            if job_store is not None:
+                record = job_store.create("media-index", f"Index {folder.name}", [],
+                                          source=str(folder))
+                record_id = record["id"]
+                job_store.begin(record_id)
+                job_store.append_log(record_id, f"Indexing {folder}")
+            def progress(src, ok, detail):
+                if record_id:
+                    job_store.append_log(record_id,
+                                         f"{'ok' if ok else 'FAIL'} {Path(src).name} {detail}".rstrip())
             try:
-                results.put(("done", index_folder(ffmpeg, folder)))
+                index = index_folder(ffmpeg, folder,
+                                     on_progress=progress if record_id else None)
+                if record_id:
+                    job_store.finish(record_id, "succeeded")
+                results.put(("done", index))
             except Exception as exc:
+                if record_id:
+                    job_store.finish(record_id, "failed", error=exc)
                 results.put(("error", exc))
 
         threading.Thread(target=work, daemon=True).start()

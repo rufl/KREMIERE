@@ -64,7 +64,7 @@ def render_ducked(ffmpeg, music, dialogue, output=None, **controls):
     return output
 
 
-def show_audio_duck(parent, media=None):
+def show_audio_duck(parent, media=None, job_store=None):
     """Open the Kremiere music-ducking panel for two aligned source stems."""
     import tkinter as tk
     from tkinter import filedialog, messagebox, ttk
@@ -87,7 +87,7 @@ def show_audio_duck(parent, media=None):
     release_var = tk.StringVar(value="400")
     status_var = tk.StringVar(value="" if ffmpeg else "FFmpeg not found.")
     results = Queue()
-    state = {"output": None}
+    state = {"output": None, "record_id": None}
 
     def path_row(label, variable):
         row = ttk.Frame(body)
@@ -147,9 +147,21 @@ def show_audio_duck(parent, media=None):
         render_button.configure(state="disabled")
         status_var.set("Rendering ducked music…")
         def work():
+            record_id = None
+            if job_store is not None:
+                record = job_store.create("dialogue-duck", Path(music).name, [],
+                                          source=music)
+                record_id = record["id"]
+                job_store.begin(record_id)
+                job_store.append_log(record_id, f"Ducking {music} against {voice} controls={controls}")
             try:
-                results.put(("done", render_ducked(ffmpeg, music, voice, **controls)))
+                output = render_ducked(ffmpeg, music, voice, **controls)
+                if record_id:
+                    job_store.finish(record_id, "succeeded", output=str(output))
+                results.put(("done", output))
             except Exception as exc:
+                if record_id:
+                    job_store.finish(record_id, "failed", error=exc)
                 results.put(("error", exc))
         threading.Thread(target=work, daemon=True).start()
         window.after(100, poll)

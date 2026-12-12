@@ -395,3 +395,12 @@ The Hub **Project media search** panel searches QC events and transcript
 ranges across all indexed files with preview, and saves/loads the snapshot
 as `media_index.json`. Rebuild after media changes; no timeline inspection,
 no SQLite/visual-AI index yet. 152 tests.
+
+## Unreleased (feature branch after v1.19.0) - 2026-12-12 - Remaining Hub tools routed through Job manager
+
+`job_manager.JobStore` gains manual lifecycle helpers (`begin`/`finish`/
+`append_log`) for multi-step panel work with no single command. Media
+review analyses (record output filled in on JSON save), dialogue-ducking
+renders (output = ducked WAV) and media-index builds (per-file ok/FAIL log
+lines via a build progress callback) now record durable jobs alongside
+melt renders; media-tools/transcribe actions still pending. 155 tests.

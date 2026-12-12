@@ -147,6 +147,40 @@ class RenderQueuePersistenceTest(unittest.TestCase):
         self.assertEqual(reopened.get(job.record_id)["status"], "succeeded")
 
 
+class LifecycleTest(unittest.TestCase):
+    """Manual lifecycle for multi-step panel jobs (no single command)."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp(prefix="kremiere-jobs-life-"))
+        self.addCleanup(shutil.rmtree, self.folder, True)
+        self.store = JobStore(self.folder / "jobs")
+
+    def test_begin_append_log_finish(self):
+        record = self.store.create("media-index", "Index clips", [], source="/x")
+        started = self.store.begin(record["id"])
+        self.assertEqual(started["status"], "running")
+        self.assertTrue(started["started_at"])
+        self.store.append_log(record["id"], "line one")
+        self.store.append_log(record["id"], "line two")
+        finished = self.store.finish(record["id"], "succeeded", output="/x/out.json")
+        self.assertEqual(finished["status"], "succeeded")
+        self.assertEqual(finished["output"], "/x/out.json")
+        self.assertTrue(finished["finished_at"])
+        self.assertIsNone(finished["error"])
+        log = Path(finished["log"]).read_text(encoding="utf-8")
+        self.assertEqual(log.splitlines(), ["line one", "line two"])
+        reopened = JobStore(self.folder / "jobs")
+        self.assertEqual(reopened.get(record["id"])["status"], "succeeded")
+        with self.assertRaises(ValueError):
+            self.store.finish(record["id"], "running")
+
+    def test_begun_unfinished_reopens_interrupted(self):
+        record = self.store.create("media-review", "clip.wav", [], source="/x.wav")
+        self.store.begin(record["id"])
+        reopened = JobStore(self.folder / "jobs")
+        self.assertEqual(reopened.get(record["id"])["status"], "interrupted")
+
+
 class GuiTest(unittest.TestCase):
     def test_job_manager_constructs(self):
         import tkinter as tk

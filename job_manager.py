@@ -117,6 +117,29 @@ class JobStore:
             self._save(record)
             return dict(record)
 
+    def begin(self, job_id):
+        """Mark a manually driven (multi-step) job running."""
+        return self.update(job_id, status="running", started_at=_now(),
+                           finished_at=None, error=None, detail="")
+
+    def finish(self, job_id, status, error=None, output=None):
+        if status not in ("succeeded", "failed", "cancelled"):
+            raise ValueError(f"Invalid terminal job status: {status!r}")
+        fields = {"status": status, "finished_at": _now(), "detail": "",
+                  "error": (str(error)[:500] if error else None)}
+        if output is not None:
+            fields["output"] = str(output)
+        return self.update(job_id, **fields)
+
+    def append_log(self, job_id, text):
+        record = self.get(job_id)
+        if record is None:
+            return
+        log_path = Path(record["log"])
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with self._lock, log_path.open("a", encoding="utf-8") as log:
+            log.write(f"{text}\n")
+
     def cancel(self, job_id):
         """Ask a job running in this process to stop. False if not live here."""
         with self._lock:

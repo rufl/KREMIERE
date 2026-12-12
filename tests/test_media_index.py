@@ -117,6 +117,21 @@ class GeneratedIndexTest(unittest.TestCase):
             self.assertEqual(media_index.search_index(index, "interview cooking"), [])
 
 
+    def test_progress_callback_per_source(self):
+        ffmpeg = find_ffmpeg()
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            alpha = folder / "alpha.wav"
+            write_wav(alpha)
+            broken = folder / "broken.wav"
+            broken.write_text("not audio", encoding="utf-8")
+            calls = []
+            media_index.build_index(
+                ffmpeg, [alpha, broken],
+                on_progress=lambda s, ok, d: calls.append((Path(s).name, ok, bool(d))))
+            self.assertEqual(calls, [("alpha.wav", True, False),
+                                     ("broken.wav", False, True)])
+
 class GuiTest(unittest.TestCase):
     def test_media_index_constructs(self):
         import tkinter as tk

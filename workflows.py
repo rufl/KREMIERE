@@ -260,15 +260,15 @@ def show_hub(root, state_dir, media=None):
     ttk.Button(frame, text="B-roll suggestions", command=broll_tools).pack(anchor="w", pady=2)
     def media_review():
         from media_review import show_media_review
-        show_media_review(root, selected.get() or None)
+        show_media_review(root, selected.get() or None, job_store=job_store())
     ttk.Button(frame, text="Media QC and range search", command=media_review).pack(anchor="w", pady=2)
     def media_index():
         from media_index import show_media_index
-        show_media_index(root, selected.get() or None)
+        show_media_index(root, selected.get() or None, job_store=job_store())
     ttk.Button(frame, text="Project media search (folder index)", command=media_index).pack(anchor="w", pady=2)
     def dialogue_duck():
         from audio_duck import show_audio_duck
-        show_audio_duck(root, selected.get() or None)
+        show_audio_duck(root, selected.get() or None, job_store=job_store())
     ttk.Button(frame, text="Dialogue ducking (music WAV)", command=dialogue_duck).pack(anchor="w", pady=2)
     controls={}
     ttk.Separator(frame).pack(fill="x", pady=14)

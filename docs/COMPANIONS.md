@@ -182,9 +182,12 @@ marked `interrupted` on next open (inspect the log/output, then re-run).
 Cancel works only for jobs running in the current Hub session. **Open
 output folder** only opens the folder — import results into Kdenlive
 explicitly. Melt renders started from the Hub render queue are recorded this
-way (their `.log` stays beside the output); other Hub tools keep their
-existing per-tool records for now (rough-cut `job.json`, media-review JSON,
-multicam CSV/JSON).
+way (their `.log` stays beside the output). Media review analyses,
+dialogue-ducking renders and media-index builds record manual multi-step
+jobs (per-file lines in the index log; the media-review record gains its
+output path when the JSON report is saved). Other Hub tools keep their
+existing per-tool records for now (rough-cut `job.json`, multicam
+CSV/JSON); media-tools and transcribe actions are not routed yet.
 
 ## Project media search (feature branch after v1.19.0)
 

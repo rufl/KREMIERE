@@ -140,7 +140,7 @@ def save_report(report, srt_text=""):
     return target
 
 
-def show_media_review(parent, media=None):
+def show_media_review(parent, media=None, job_store=None):
     """Open the source-based QC and transcript search panel."""
     import tkinter as tk
     from tkinter import filedialog, messagebox, ttk
@@ -159,7 +159,7 @@ def show_media_review(parent, media=None):
     srt_var = tk.StringVar()
     query_var = tk.StringVar()
     status_var = tk.StringVar(value="" if ffmpeg else "FFmpeg not found.")
-    state = {"report": None, "srt": "", "ranges": [], "shown": []}
+    state = {"report": None, "srt": "", "ranges": [], "shown": [], "record_id": None}
     results = Queue()
 
     def path_row(label, variable, filetypes=None):
@@ -202,8 +202,8 @@ def show_media_review(parent, media=None):
         if kind == "error":
             status_var.set(str(value))
         else:
-            report, srt_text = value
-            state.update(report=report, srt=srt_text,
+            report, srt_text, record_id = value
+            state.update(report=report, srt=srt_text, record_id=record_id,
                          ranges=review_ranges(report, srt_text))
             refresh()
             level = report["loudness"]
@@ -223,11 +223,23 @@ def show_media_review(parent, media=None):
         analyze_button.configure(state="disabled")
         status_var.set("Analyzing source media…")
         def work():
+            record_id = None
+            if job_store is not None:
+                record = job_store.create("media-review", Path(source).name, [],
+                                          source=source)
+                record_id = record["id"]
+                job_store.begin(record_id)
+                job_store.append_log(record_id, f"Analyzing {source}")
             try:
                 report = inspect_media(ffmpeg, source)
                 text = Path(srt).read_text(encoding="utf-8-sig", errors="replace") if srt else ""
-                results.put(("done", (report, text)))
+                if record_id:
+                    job_store.finish(record_id, "succeeded")
+                    job_store.append_log(record_id, f"{len(report['events'])} QC finding(s)")
+                results.put(("done", (report, text, record_id)))
             except Exception as exc:
+                if record_id:
+                    job_store.finish(record_id, "failed", error=exc)
                 results.put(("error", exc))
         threading.Thread(target=work, daemon=True).start()
         window.after(100, poll)
@@ -252,6 +264,8 @@ def show_media_review(parent, media=None):
             return
         try:
             target = save_report(state["report"], state["srt"])
+            if job_store is not None and state.get("record_id"):
+                job_store.update(state["record_id"], output=str(target))
             status_var.set(f"Saved {target.name} beside the source.")
         except OSError as exc:
             messagebox.showerror("Media review", str(exc), parent=window)
