@@ -645,3 +645,15 @@ colorbalance shadows, midtones and highlights together because some
 FFmpeg builds leave shadows-only weights inert; `render_proxy` no
 longer defaults `scale` (which made width-only calls fail as
 mutually exclusive). 265 tests.
+
+## Unreleased (after v1.23.0) - 2026-12-12 - Music-fit loop crossfade
+
+`music_fit.py` gains an optional ``loop_crossfade``: when the source
+must loop to reach the target, repeats are joined with FFmpeg
+``acrossfade`` (triangular curves) instead of a hard restart. The
+planner computes the repeat count from source duration, cut length
+and overlap; the Hub panel exposes it as a seconds entry (0 = hard
+loop, the previous behaviour). The JSON report records the effective
+overlap and repeat count. A generated-media test proves the seam
+blend spectrally (440 Hz head + 880 Hz tail both present in the
+overlap window). 268 tests.
