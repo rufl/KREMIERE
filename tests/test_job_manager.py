@@ -1,0 +1,170 @@
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import job_manager
+import render_queue
+from job_manager import JobStore
+
+from ffmpeg_tools import find_ffmpeg
+FFMPEG = find_ffmpeg()
+MELT = render_queue.find_melt(FFMPEG) if FFMPEG else render_queue.find_melt()
+
+
+class StoreTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp(prefix="kremiere-jobs-test-"))
+        self.addCleanup(shutil.rmtree, self.folder, True)
+        self.store = JobStore(self.folder / "jobs")
+
+    def create(self, **kwargs):
+        kwargs.setdefault("command", [sys.executable, "-c", "pass"])
+        return self.store.create("test", "label", **kwargs)
+
+    def test_create_persists_and_reloads(self):
+        record = self.create(output=str(self.folder / "out.txt"))
+        self.assertTrue((self.folder / "jobs" / f"{record['id']}.json").is_file())
+        self.assertEqual(record["status"], "queued")
+        reopened = JobStore(self.folder / "jobs")
+        loaded = {r["id"]: r for r in reopened.list()}
+        self.assertIn(record["id"], loaded)
+        # A queued record from a previous Hub session is not resumed.
+        self.assertEqual(loaded[record["id"]]["status"], "interrupted")
+
+    def test_corrupt_record_skipped(self):
+        record = self.create()
+        (self.folder / "jobs" / "broken.json").write_text("{nope", encoding="utf-8")
+        reopened = JobStore(self.folder / "jobs")
+        self.assertEqual([r["id"] for r in reopened.list()
+                          if r["id"] == record["id"]], [record["id"]])
+
+    def test_running_record_interrupted_on_reopen(self):
+        record = self.create()
+        self.store.update(record["id"], status="running", pid=4242)
+        reopened = JobStore(self.folder / "jobs")
+        loaded = reopened.get(record["id"])
+        self.assertEqual(loaded["status"], "interrupted")
+        self.assertIsNotNone(loaded["finished_at"])
+        self.assertIn("Hub closed", loaded["error"])
+
+
+class RunnerTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp(prefix="kremiere-jobs-test-"))
+        self.addCleanup(shutil.rmtree, self.folder, True)
+        self.store = JobStore(self.folder / "jobs")
+
+    def run_python(self, script, output=None, extra_args=()):
+        record = self.store.create(
+            "test", "run", [sys.executable, "-c", script, *extra_args],
+            output=str(output) if output else None)
+        return job_manager.run_record(self.store, record)
+
+    def test_run_succeeds_and_streams_log(self):
+        output = self.folder / "out.txt"
+        self.assertEqual(job_manager.parse_progress_detail("x time=00:00:01.500 y"),
+                         "time 00:00:01.500")
+        record = self.run_python(
+            "import sys; print('hello'); open(sys.argv[1], 'w').write('x')",
+            output=output, extra_args=(str(output),))
+        self.assertEqual(record["status"], "succeeded")
+        self.assertEqual(record["returncode"], 0)
+        self.assertTrue(output.is_file())
+        log = Path(record["log"]).read_text(encoding="utf-8")
+        self.assertIn("hello", log)
+        self.assertEqual(self.store.get(record["id"])["status"], "succeeded")
+
+    def test_run_failed_exit_code(self):
+        record = self.run_python("import sys; sys.exit(3)")
+        self.assertEqual(record["status"], "failed")
+        self.assertEqual(record["returncode"], 3)
+
+    def test_run_failed_missing_output(self):
+        missing = self.folder / "never.txt"
+        record = self.run_python("print('ok')", output=missing)
+        self.assertEqual(record["status"], "failed")
+        self.assertIn("no output", record["error"])
+
+    def test_spawn_failure_recorded(self):
+        record = self.store.create("test", "missing",
+                                   [str(self.folder / "no-such-program")])
+        record = job_manager.run_record(self.store, record)
+        self.assertEqual(record["status"], "failed")
+        self.assertTrue(record["error"])
+
+    def test_cancel_running_job(self):
+        record = self.store.create(
+            "test", "sleeper", [sys.executable, "-c", "import time; time.sleep(60)"])
+        handle = job_manager.start_record(self.store, record)
+        try:
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                current = self.store.get(record["id"])
+                if current["status"] == "running" and current["pid"]:
+                    break
+                time.sleep(0.05)
+            self.assertEqual(current["status"], "running")
+            self.assertTrue(self.store.cancel(record["id"]))
+            self.assertTrue(handle.join(10), "cancelled job did not stop")
+        finally:
+            handle.cancel()
+            handle.join(10)
+        self.assertEqual(self.store.get(record["id"])["status"], "cancelled")
+
+
+@unittest.skipUnless(FFMPEG, "ffmpeg not available")
+@unittest.skipUnless(MELT, "melt not available beside ffmpeg/PATH")
+class RenderQueuePersistenceTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp(prefix="kremiere-jobs-render-"))
+        self.addCleanup(shutil.rmtree, self.folder, True)
+        self.video = self.folder / "red.mp4"
+        result = subprocess.run([str(FFMPEG), "-y", "-f", "lavfi", "-i",
+                                 "color=c=red:s=64x64:r=10:d=1", "-c:v", "libx264",
+                                 "-pix_fmt", "yuv420p", str(self.video)],
+                                capture_output=True, text=True)
+        assert result.returncode == 0, result.stderr[-800:]
+
+    def test_melt_render_recorded(self):
+        store = JobStore(self.folder / "jobs")
+        job = render_queue.RenderJob(self.video, "MP4 (H.264/AAC)", MELT)
+        render_queue.run_job(job, MELT, store=store)
+        self.assertEqual(job.status, "done",
+                         job.log.read_text(encoding="utf-8", errors="replace")[-500:])
+        self.assertTrue(job.output.is_file() and job.output.stat().st_size > 0)
+        record = store.get(job.record_id)
+        self.assertEqual(record["status"], "succeeded")
+        self.assertEqual(record["kind"], "melt-render")
+        self.assertEqual(record["log"], str(job.log))
+        self.assertIn("-consumer", job.log.read_text(encoding="utf-8", errors="replace"))
+        reopened = JobStore(self.folder / "jobs")
+        self.assertEqual(reopened.get(job.record_id)["status"], "succeeded")
+
+
+class GuiTest(unittest.TestCase):
+    def test_job_manager_constructs(self):
+        import tkinter as tk
+        try:
+            root = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(f"Tk unavailable: {exc}")
+        root.withdraw()
+        try:
+            folder = Path(tempfile.mkdtemp(prefix="kremiere-jobs-gui-"))
+            self.addCleanup(shutil.rmtree, folder, True)
+            store = JobStore(folder)
+            store.create("test", "label", [sys.executable, "-c", "pass"])
+            job_manager.show_job_manager(root, store)
+            root.update()
+        finally:
+            root.destroy()
+
+
+if __name__ == "__main__":
+    unittest.main()

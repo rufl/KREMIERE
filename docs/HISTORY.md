@@ -373,3 +373,15 @@ path is refused. The result is imported into Kdenlive explicitly — no live
 volume keyframes and no following of timeline edits. Generated-audio/video
 tests and Hub construction checks pass (137 tests); live
 Kdenlive return and real-media acceptance remain pending.
+
+## Unreleased (feature branch after v1.19.0) — 2026-12-12 — Durable job manager
+
+`job_manager.py` adds durable Hub job records: one atomic JSON record plus a
+streamed log per job in the Hub state directory's `jobs/` folder (kind,
+command, source, output, status, timestamps, return code, progress detail).
+Records survive a Hub restart; anything left `queued`/`running` by a closed
+Hub is marked `interrupted` on next open. Cancellation reaches jobs running
+in the current session; **Open output folder** never imports into Kdenlive.
+Melt renders started from the Hub render queue are recorded this way (their
+`.log` stays beside the output); other Hub tools keep their existing records
+for now. 147 tests.

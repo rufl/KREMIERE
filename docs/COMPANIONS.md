@@ -172,6 +172,20 @@ output — and the render length is the music file's duration. Import the
 result into Kdenlive explicitly; it creates no live track-volume keyframes
 and does not follow later timeline edits or track routing.
 
+## Durable job records (feature branch after v1.19.0)
+
+The Hub **Job manager** lists durable records (`<id>.json` + `<id>.log`) kept
+in the Hub state directory's `jobs/` folder: kind, command, source, output,
+status, timestamps, return code, progress detail and log path. Records
+survive a Hub restart; anything left `queued`/`running` by a closed Hub is
+marked `interrupted` on next open (inspect the log/output, then re-run).
+Cancel works only for jobs running in the current Hub session. **Open
+output folder** only opens the folder — import results into Kdenlive
+explicitly. Melt renders started from the Hub render queue are recorded this
+way (their `.log` stays beside the output); other Hub tools keep their
+existing per-tool records for now (rough-cut `job.json`, media-review JSON,
+multicam CSV/JSON).
+
 ## Boundaries
 
 - Calls are source-file round trips, not access to Kdenlive's selected timeline

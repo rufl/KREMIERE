@@ -3,7 +3,8 @@
 Uses melt (ships beside Kdenlive's ffmpeg). Jobs run sequentially on a worker
 thread; each writes a new output file beside the input plus a ``.log`` text
 file with the command and melt output tail. Sources are never overwritten.
-Queue is per-session (not persisted).
+Queue list is per-session; when opened from the Hub with a job store, each
+render is also recorded durably in the Job manager (status, log, cancel).
 """
 from __future__ import annotations
 
@@ -66,10 +67,36 @@ class RenderJob:
         self.log = self.output.with_suffix(self.output.suffix + ".log")
         self.args = build_render_args(melt, self.source, self.output, preset_name)
         self.status = "queued"
+        self.proc = None
+        self.returncode = None
+        self.record_id = None
 
 
-def run_job(job, melt, on_status=None):
-    """Run one job blocking; returns job with terminal status. Stop via proc."""
+def run_job(job, melt, on_status=None, store=None):
+    """Run one job blocking; returns job with terminal status. Stop via proc.
+
+    With store, the run is recorded durably via job_manager (output streams
+    to job.log); without, the legacy capture-tail log behavior is kept.
+    """
+    if store is not None:
+        from job_manager import run_record
+        if job.record_id is None:
+            record = store.create("melt-render", f"{job.preset} {job.source.name}",
+                                  job.args, source=str(job.source),
+                                  output=str(job.output), log=str(job.log))
+            job.record_id = record["id"]
+        else:
+            record = store.get(job.record_id)
+        job.status = "rendering"
+        if on_status:
+            on_status(job)
+        record = run_record(store, record)
+        job.returncode = record["returncode"]
+        job.status = {"succeeded": "done", "cancelled": "cancelled"}.get(
+            record["status"], "failed")
+        if on_status:
+            on_status(job)
+        return job
     from processes import clean_environment, external_dll_search
     job.status = "rendering"
     if on_status:
@@ -93,7 +120,7 @@ def run_job(job, melt, on_status=None):
     return job
 
 
-def show_render_queue(parent, ffmpeg=None):
+def show_render_queue(parent, ffmpeg=None, job_store=None):
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox
     from ffmpeg_tools import find_ffmpeg
@@ -106,7 +133,8 @@ def show_render_queue(parent, ffmpeg=None):
     body.pack(fill="both", expand=True)
     ttk.Label(body, text="Background render queue", style="Title.TLabel").pack(anchor="w")
     ttk.Label(body, text=("Renders .kdenlive projects or media files with melt (headless, Kdenlive stays "
-                            "responsive). Outputs are new *_render files beside each input, with a .log beside each."),
+                            "responsive). Outputs are new *_render files beside each input, with a .log beside each."
+                            + (" Renders opened from the Hub are recorded in Job manager.")),
               wraplength=740).pack(anchor="w", pady=8)
 
     state = {"jobs": [], "running": False, "proc_job": None}
@@ -166,7 +194,7 @@ def show_render_queue(parent, ffmpeg=None):
             if job.status != "queued":
                 continue
             state["proc_job"] = job
-            run_job(job, melt, on_status)
+            run_job(job, melt, on_status, store=job_store)
         state["running"] = False
         state["proc_job"] = None
 
@@ -188,9 +216,21 @@ def show_render_queue(parent, ffmpeg=None):
         status_var.set("Rendering in background…")
         threading.Thread(target=worker, daemon=True).start()
 
+    def cancel_rendering():
+        job = state.get("proc_job")
+        if job is None:
+            return
+        if job_store is not None and job.record_id and job_store.cancel(job.record_id):
+            status_var.set("Cancelling render...")
+            return
+        if getattr(job, "proc", None) is not None and job.proc.poll() is None:
+            job.proc.terminate()
+            status_var.set("Cancelling render...")
+
     row = ttk.Frame(body)
     row.pack(fill="x", pady=8)
     ttk.Button(row, text="Add to queue", command=add_job).pack(side="left")
     start_button = ttk.Button(row, text="Start rendering", command=start)
     start_button.pack(side="left", padx=8)
     ttk.Button(row, text="Remove selected", command=remove_selected).pack(side="left")
+    ttk.Button(row, text="Cancel rendering", command=cancel_rendering).pack(side="left", padx=8)

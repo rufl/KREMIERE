@@ -71,7 +71,8 @@ provided in this release.
 - **Color presets, render queue, B-roll:** original lift/gamma/gain presets
   written as Kdenlive's native effect into a project copy (`*_graded.kdenlive`,
   with ffmpeg signalstats frame readback); a background melt render queue for
-  projects/media; and B-roll suggestions from scene cuts + transcript keywords.
+  projects/media (Hub-started renders recorded in the durable Job manager:
+  status, log, cancel); and B-roll suggestions from scene cuts + transcript keywords.
 - **Media review:** source-based QC for black/frozen frames, silence and
   loudness, with searchable ranges from a matching SRT, previews, and a
   timecoded JSON report. It reads source media without changing the open
@@ -110,7 +111,7 @@ back when a tool has no native round-trip format.
 | Source media QC / search | Hub media review: black/frozen/silence scans, loudness, searchable SRT ranges with preview, JSON report | Single source file at source-media times; no timeline inspection or project-wide index yet |
 | Source / Program | Kdenlive Clip / Project Monitor | Independent native widgets and behavior |
 | Menu/theme overlays | Original configuration/reference files; KDE color scheme verified live in Kdenlive 26.08.3 | Custom-painted surfaces (timeline ruler/playhead, monitor overlays) are not recolorable via config |
-| Release validation | 137 unit tests; native frozen smoke checks on both OSes for v1.19.0 | Not a side-by-side Premiere test or a certification of native Kdenlive integration |
+| Release validation | 147 unit tests; native frozen smoke checks on both OSes for v1.19.0 | Not a side-by-side Premiere test or a certification of native Kdenlive integration |
 
 See the [capability map and prioritized integration work](docs/WORKFLOW_GAPS.md) for
 color, graphics, transcript editing, audio, stabilization and interchange.

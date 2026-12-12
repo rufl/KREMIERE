@@ -240,10 +240,20 @@ def show_hub(root, state_dir, media=None):
         from color_presets import show_color_presets
         show_color_presets(root, None, selected.get() or None)
     ttk.Button(frame, text="Color presets (lift/gamma/gain)", command=color_presets).pack(anchor="w", pady=2)
+    _job_store = {}
+    def job_store():
+        if "store" not in _job_store:
+            from job_manager import JobStore
+            _job_store["store"] = JobStore(Path(state_dir) / "jobs")
+        return _job_store["store"]
     def render_queue():
         from render_queue import show_render_queue
-        show_render_queue(root)
+        show_render_queue(root, job_store=job_store())
     ttk.Button(frame, text="Render queue (melt, background)", command=render_queue).pack(anchor="w", pady=2)
+    def job_manager():
+        from job_manager import show_job_manager
+        show_job_manager(root, job_store())
+    ttk.Button(frame, text="Job manager (durable status, logs, cancel)", command=job_manager).pack(anchor="w", pady=2)
     def broll_tools():
         from broll import show_broll
         show_broll(root, None, selected.get() or None)
