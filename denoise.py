@@ -28,7 +28,8 @@ def has_arnndn(ffmpeg):
 
 
 def _model_option(model):
-    escaped = str(model).replace("\\", "\\\\").replace("'", "\\'")
+    escaped = (str(model).replace("\\", "/")
+               .replace("'", "\\'").replace(":", "\\:"))
     return f"arnndn=model='{escaped}'"
 
 

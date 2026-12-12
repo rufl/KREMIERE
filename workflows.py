@@ -278,6 +278,14 @@ def show_hub(root, state_dir, media=None):
         from denoise import show_denoise
         show_denoise(root, selected.get() or None, job_store=job_store())
     ttk.Button(frame, text="RNNoise denoise (speech WAV)", command=denoise_tools).pack(anchor="w", pady=2)
+    def media_kernel_slowmo():
+        from kernel_panels import show_slowmo
+        show_slowmo(root, selected.get() or None, job_store=job_store())
+    ttk.Button(frame, text="Optical-flow slow-mo (media kernel)", command=media_kernel_slowmo).pack(anchor="w", pady=2)
+    def media_kernel_stabilize():
+        from kernel_panels import show_stabilize
+        show_stabilize(root, selected.get() or None, job_store=job_store())
+    ttk.Button(frame, text="Stabilize video (media kernel)", command=media_kernel_stabilize).pack(anchor="w", pady=2)
     def transcript_cleanup():
         from transcript_cleanup import show_transcript_cleanup
         show_transcript_cleanup(root, selected.get() or None, job_store=job_store())

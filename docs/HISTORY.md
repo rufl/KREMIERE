@@ -476,3 +476,17 @@ End-to-end verified in a Linux container with a downloaded `std.rnnn`
 model (generated noise-only segment RMS 2319 -> 34; tone preserved);
 integration test runs when filter + `KREMIERE_RNNOISE_MODEL` are present.
 188 tests.
+
+## Unreleased (feature branch after v1.21.0) - 2026-12-12 - Media kernel CLI
+
+`media_kernel.py` adds the headless kernel CLI: `slowmo` (minterpolate
+retime with per-build `vsb`/`vsbmc` probing — FFmpeg 9 renamed the option)
+and `stabilize` (two-pass vidstab), JSON reports beside the source and on
+stdout, nonzero exit with a clear message when a filter is missing.
+Packaged launcher gains `--kernel` passthrough (intercepted before GUI
+startup); Hub panels spawn the kernel as background Job manager jobs.
+Windows filtergraph quoting fixed in the kernel and in denoise's
+`_model_option` (forward slashes + escaped colons/quotes; bare drive
+colons broke option parsing). Generated-media tests pass on Windows and
+under Linux/Xvfb in a container (minterpolate + vidstab exercised for
+real); real-footage quality acceptance pending. 203 tests.

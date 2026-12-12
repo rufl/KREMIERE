@@ -1,0 +1,189 @@
+"""Workflow Hub panels driving ``media_kernel.py`` as a background process.
+
+The panels never render in-process: they spawn the media kernel CLI
+(``python -m media_kernel ...`` in source mode, ``--kernel ...`` on the
+packaged launcher) under a Job manager record and stream its output to
+the job log. The kernel writes the JSON report; the panel reads the
+resulting output path from it.
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import threading
+from pathlib import Path
+from queue import Empty, Queue
+
+
+def kernel_argv(kernel_args):
+    """Argv that runs the media kernel in source or packaged mode."""
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--kernel", *[str(a) for a in kernel_args]]
+    return [sys.executable, "-m", "media_kernel", *[str(a) for a in kernel_args]]
+
+
+def _run_kernel(job_store, record_id, argv, report_path):
+    from processes import spawn_external
+    proc = spawn_external(argv, stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          text=True, errors="replace")
+    tail = []
+    for line in proc.stdout:
+        line = line.rstrip()
+        tail.append(line)
+        if record_id and job_store:
+            job_store.append_log(record_id, line)
+    returncode = proc.wait()
+    if returncode != 0:
+        raise RuntimeError("media kernel failed: " + "\n".join(tail[-5:]))
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    return Path(report["output"])
+
+
+def _show_kernel_panel(parent, media, job_store, kind, title, blurb,
+                       option_label, option_default, build_kernel_args):
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, ttk
+
+    from job_manager import manual_job
+    window = tk.Toplevel(parent)
+    window.title(title)
+    window.geometry("760x430")
+    body = ttk.Frame(window, padding=20)
+    body.pack(fill="both", expand=True)
+    ttk.Label(body, text=title, style="Title.TLabel").pack(anchor="w")
+    ttk.Label(body, text=blurb, wraplength=700).pack(anchor="w", pady=8)
+    media_var = tk.StringVar(value=str(Path(media).resolve()) if media else "")
+    option_var = tk.StringVar(value=option_default)
+    status_var = tk.StringVar(value="Choose a media file, set the option, then render.")
+    results = Queue()
+
+    def row_for(var, label, command=None):
+        row = ttk.Frame(body)
+        row.pack(fill="x", pady=4)
+        ttk.Label(row, text=label, width=16).pack(side="left")
+        ttk.Entry(row, textvariable=var).pack(side="left", fill="x", expand=True)
+        if command:
+            ttk.Button(row, text="Choose", command=command).pack(side="left", padx=6)
+        return row
+
+    def choose_media():
+        value = filedialog.askopenfilename(parent=window)
+        if value:
+            media_var.set(value)
+
+    row_for(media_var, "Media file", choose_media)
+    row_for(option_var, option_label)
+    ttk.Label(body, textvariable=status_var, wraplength=700).pack(anchor="w", pady=10)
+
+    def poll():
+        try:
+            kind_result, value = results.get_nowait()
+        except Empty:
+            try:
+                alive = window.winfo_exists()
+            except tk.TclError:
+                alive = False
+            if alive:
+                window.after(100, poll)
+            return
+        try:
+            render_button.configure(state="normal")
+        except tk.TclError:
+            return
+        if kind_result == "error":
+            status_var.set(str(value))
+        else:
+            status_var.set(f"Saved {value.name} plus its kernel report. "
+                           "Import it into Kdenlive explicitly.")
+
+    def render():
+        source = Path(media_var.get())
+        if not source.is_file():
+            messagebox.showerror(title, "Choose an existing media file.", parent=window)
+            return
+        try:
+            kernel_args = build_kernel_args(option_var.get())
+        except ValueError as exc:
+            messagebox.showerror(title, str(exc), parent=window)
+            return
+        render_button.configure(state="disabled")
+        status_var.set("Working in the background (media kernel)…")
+        window.after(100, poll)
+
+        def work():
+            handle = tempfile.NamedTemporaryFile(
+                "w", suffix=".json", prefix=".kernel-report-", delete=False,
+                dir=str(source.parent), encoding="utf-8")
+            report_path = Path(handle.name)
+            handle.close()
+            try:
+                argv = kernel_argv([*kernel_args(source, report_path),
+                                    "--report", report_path])
+
+                def job(record_id):
+                    return _run_kernel(job_store, record_id, argv, report_path)
+
+                result, _id = manual_job(job_store, kind, source.name,
+                                         str(source), job)
+                results.put(("done", result))
+            except Exception as exc:
+                results.put(("error", exc))
+            finally:
+                try:
+                    report_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+
+        threading.Thread(target=work, daemon=True).start()
+
+    row = ttk.Frame(body)
+    row.pack(fill="x", pady=6)
+    render_button = ttk.Button(row, text="Render via media kernel", command=render)
+    render_button.pack(side="left")
+
+
+def show_slowmo(parent, media=None, job_store=None):
+    """Open the optical-flow slow-motion panel (media kernel)."""
+
+    def build(option_text):
+        try:
+            factor = float(option_text)
+        except ValueError:
+            raise ValueError("Enter a numeric slow-motion factor.")
+        return lambda source, _report: ["slowmo", source, "--factor", repr(factor)]
+
+    _show_kernel_panel(
+        parent, media, job_store, "media-kernel-slowmo",
+        "Optical-flow slow motion",
+        "Renders slower (factor > 1) or faster playback with FFmpeg "
+        "minterpolate optical-flow frames; audio follows pitch-preserved. "
+        "Runs the media kernel in the background and renders a new "
+        "<stem>_slowmo.mkv beside the source. Requires an FFmpeg build with "
+        "the minterpolate filter (Kdenlive-bundled builds have it). Import "
+        "the result explicitly.",
+        "Factor (0.1..8)", "2.0", build)
+
+
+def show_stabilize(parent, media=None, job_store=None):
+    """Open the video stabilization panel (media kernel)."""
+
+    def build(option_text):
+        try:
+            smoothing = int(option_text)
+        except ValueError:
+            raise ValueError("Enter an integer smoothing value.")
+        return lambda source, _report: ["stabilize", source,
+                                        "--smoothing", str(smoothing)]
+
+    _show_kernel_panel(
+        parent, media, job_store, "media-kernel-stabilize",
+        "Stabilize video",
+        "Two-pass FFmpeg vidstab stabilization (smoothing 0..300, default "
+        "10). Runs the media kernel in the background and renders a new "
+        "<stem>_stabilized.mkv beside the source. Requires an FFmpeg build "
+        "with the vidstab filters (Kdenlive-bundled builds have them). "
+        "Import the result explicitly.",
+        "Smoothing (0..300)", "10", build)

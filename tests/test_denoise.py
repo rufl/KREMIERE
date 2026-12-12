@@ -51,7 +51,7 @@ class PureTest(unittest.TestCase):
         args = denoise.build_denoise_args(
             "ffmpeg", "in.wav", r"C:\media\o'brien\std.rnnn", "out.wav", mix=0.5)
         joined = ",".join(args)
-        self.assertIn(r"arnndn=model='C:\\media\\o\'brien\\std.rnnn':mix=0.5", joined)
+        self.assertIn(r"arnndn=model='C\:/media/o\'brien/std.rnnn':mix=0.5", joined)
         plain = denoise.build_denoise_args("ffmpeg", "in.wav", "/tmp/std.rnnn", "out.wav")
         self.assertIn("arnndn=model='/tmp/std.rnnn'", ",".join(plain))
 

@@ -197,6 +197,29 @@ explicitly. Verified end-to-end in a Linux container with a downloaded
 the generated-media test runs when the filter and
 `KREMIERE_RNNOISE_MODEL` are present.
 
+
+## Media kernel CLI (feature branch after v1.21.0)
+
+`media_kernel.py` is the headless kernel the Hub drives as a background
+process (the BeeModel-style split: kernel CLI + GUI front-end):
+`python -m media_kernel slowmo SOURCE --factor 2` in source mode, or
+`launcher --kernel slowmo ...` in the packaged launcher (intercepted
+before GUI startup). Commands: `slowmo` (FFmpeg `minterpolate`
+optical-flow retime, pitch-preserved `atempo`, per-build `vsb`/`vsbmc`
+option probe) and `stabilize` (two-pass `vidstabdetect`/`vidstabtransform`,
+smoothing 0..300). Each renders a new `<stem>_slowmo.mkv` /
+`<stem>_stabilized.mkv` beside the source plus a `<stem>_slowmo.json` /
+`<stem>_stabilize.json` report, prints the report as one JSON line on
+stdout, and exits nonzero with a clear error when the FFmpeg build lacks
+the filter. Hub panels (**Optical-flow slow-mo**, **Stabilize video**)
+spawn the kernel under Job manager records (`media-kernel-slowmo`,
+`media-kernel-stabilize`) and stream its output to the job log; the
+transforms file is deleted after stabilization. Sources and the timeline
+are never modified; import results explicitly. Generated-media tests pass
+on Windows and in a Linux container (real-footage quality acceptance
+pending). The same Windows filter-quoting fix (forward slashes, escaped
+colons) was applied to the RNNoise `arnndn` model option.
+
 ## Transcript cleanup (v1.20.0)
 
 The Hub **Transcript cleanup** panel takes a media file plus an SRT

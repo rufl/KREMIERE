@@ -160,7 +160,7 @@ apps, nothing downloaded or bundled):
   a new music-only WAV from separate dialogue and music stems aligned at
   time zero. Threshold, ratio, attack and release are adjustable in the Hub.
   It does not create live track-volume keyframes or follow timeline edits.
-  Generated-media tests cover both tools (188 tests); live
+  Generated-media tests cover both tools (203 tests); live
   Kdenlive return and real-footage acceptance remain pending.
 
 ## Candidate small CLIs — assessed, not yet onboard
@@ -176,10 +176,13 @@ tools above need no new installs. Still missing, smallest viable bridge first:
 - **Text-to-speech voiceover** (Premiere TTS) — Piper single binary + voice
   model. Deferred: per-voice model licensing/download and real-voice checks.
 - **RNNoise speech denoise** (Premiere Enhance Speech) — `afftdn` denoise
-  shipped in v1.17.0; ffmpeg `arnndn` still needs an RNNoise model file.
-  Deferred: model acceptance on real speech.
-- **Optical-flow slow motion** — ffmpeg `minterpolate` exists; render cost and
-  artifacts on real footage unverified.
+  shipped in v1.17.0; user-model `arnndn` panel shipped in v1.21.0.
+  Deferred: real-speech acceptance.
+- **Optical-flow slow motion / stabilization** — shipped after v1.21.0 as
+  the media-kernel CLI (`slowmo` via `minterpolate` with per-build
+  `vsb`/`vsbmc` probe, `stabilize` via two-pass vidstab), driven by Hub
+  panels as background jobs. Render cost/quality on real footage
+  acceptance pending.
 - **Auto-ducking / Remix** — source-stem ducking is available in the Hub;
   automatic timeline keyframes still need dialogue/music track routing.
   Music Remix still needs beat and structure detection (aubio is a
