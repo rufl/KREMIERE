@@ -1,9 +1,11 @@
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -202,6 +204,95 @@ class ToolCallTest(unittest.TestCase):
             self.assertEqual(payload["status"], "succeeded", payload)
             self.assertEqual(payload["job_id"], job_id)
             self.assertTrue(Path(payload["output"]).is_file())
+
+
+class DurableJobsTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.store = Path(self.folder.name) / "jobs.json"
+        self._prev_env = os.environ.get("KREMIERE_MCP_JOBS")
+        os.environ["KREMIERE_MCP_JOBS"] = str(self.store)
+        self._prev_jobs = dict(mcp_server._JOBS)
+        self._prev_loaded = mcp_server._LOADED
+        mcp_server._JOBS.clear()
+        mcp_server._LOADED = False
+
+    def tearDown(self):
+        mcp_server._JOBS.clear()
+        mcp_server._JOBS.update(self._prev_jobs)
+        mcp_server._LOADED = self._prev_loaded
+        if self._prev_env is None:
+            os.environ.pop("KREMIERE_MCP_JOBS", None)
+        else:
+            os.environ["KREMIERE_MCP_JOBS"] = self._prev_env
+
+    def _restart(self):
+        mcp_server._JOBS.clear()
+        mcp_server._LOADED = False
+
+    def _poll(self, job_id):
+        result = call("tools/call", {
+            "name": "media_kernel_job_status",
+            "arguments": {"job_id": job_id}})["result"]
+        return result, json.loads(result["content"][0]["text"])
+
+    def _seed(self, job_id, record):
+        self.store.write_text(json.dumps({job_id: record}),
+                              encoding="utf-8")
+
+    def test_finished_job_survives_restart(self):
+        self._seed("job-done", {
+            "tool": "media_kernel_proxy", "status": "succeeded",
+            "started_at": "2026-12-12T00:00:00+00:00",
+            "result": {"output": "proxy.mkv"}, "is_error": False})
+        self._restart()
+        result, payload = self._poll("job-done")
+        self.assertFalse(result["isError"])
+        self.assertEqual(payload["status"], "succeeded")
+        self.assertEqual(payload["output"], "proxy.mkv")
+
+    def test_running_job_is_interrupted_after_restart(self):
+        self._seed("job-stuck", {
+            "tool": "media_kernel_slowmo", "status": "running",
+            "started_at": "2026-12-12T00:00:00+00:00",
+            "result": None, "is_error": False})
+        self._restart()
+        result, payload = self._poll("job-stuck")
+        self.assertTrue(result["isError"])
+        self.assertEqual(payload["status"], "interrupted")
+        self.assertIn("restarted", payload["error"])
+
+    def test_background_start_persists_and_completes(self):
+        source = Path(self.folder.name) / "clip.mp4"
+        source.write_bytes(b"fake")
+        with mock.patch.object(mcp_server, "_execute",
+                               lambda argv: ({"output": "done"}, False)):
+            started = call("tools/call", {
+                "name": "media_kernel_proxy",
+                "arguments": {"source": str(source), "scale": 0.5,
+                              "background": True}})["result"]
+        job_id = started["structuredContent"]["job_id"]
+        deadline = time.time() + 10
+        payload = {}
+        while time.time() < deadline:
+            _result, payload = self._poll(job_id)
+            if payload["status"] != "running":
+                break
+            time.sleep(0.05)
+        self.assertEqual(payload["status"], "succeeded", payload)
+        deadline = time.time() + 10
+        stored = {}
+        while time.time() < deadline:
+            stored = json.loads(self.store.read_text(encoding="utf-8"))
+            if stored.get(job_id, {}).get("status") == "succeeded":
+                break
+            time.sleep(0.05)
+        self.assertEqual(stored[job_id]["status"], "succeeded")
+        self._restart()
+        _result, payload = self._poll(job_id)
+        self.assertEqual(payload["status"], "succeeded")
+        self.assertEqual(payload["output"], "done")
 
 
 class StdioSessionTest(unittest.TestCase):

@@ -698,3 +698,11 @@ manager (Windows ``explorer /select``, macOS ``open -R``, folder fallback
 elsewhere or when the output is missing), and the Job manager panel gains
 **Reveal output** and **Copy output path** actions. Importing into
 Kdenlive remains an explicit user action. 286 tests.
+
+``mcp_server.py`` background jobs are now durable: records persist to a
+JSON job store (``KREMIERE_MCP_JOBS`` env override, default
+``kremiere-mcp-jobs.json`` in the system temp folder) with atomic
+replacement and brief retry against Windows sharing contention.
+``media_kernel_job_status`` after a server restart replays finished
+jobs and reports ``interrupted`` for jobs that were running when the
+server died. 289 tests (Windows full suite + Linux container MCP).

@@ -1,8 +1,8 @@
 # Bridging the remaining editing gaps
 
 Reviewed 2026-12-12. Kremiere v1.25.0 plus unreleased Job manager
-reveal/copy work on `main` (v1.19.0 was the first GitHub release since
-v1.14.1; v1.15.0–v1.18.0 were on `main` but unreleased).
+reveal/copy and durable MCP job records on `main` (v1.19.0 was the first
+GitHub release since v1.14.1; v1.15.0–v1.18.0 were on `main` but unreleased).
 Companion applications remain optional and separately installed. This is a practical capability
 map, not a claim of Premiere compatibility or a measured fidelity percentage.
 
@@ -171,6 +171,11 @@ Kdenlive return and real-footage acceptance remain pending.
   results (music fit, TTS, ducking) as job output; the Job manager panel
   gains **Reveal output** (selects the file in the OS file manager) and
   **Copy output path**. Importing into Kdenlive remains explicit/manual.
+- **Durable MCP jobs**: background kernel jobs on the MCP server persist
+  their records to a JSON job store (`KREMIERE_MCP_JOBS` or a tempdir
+  default), so `media_kernel_job_status` survives a server restart; a job
+  still `running` when the server died reports as `interrupted`. Saves
+  retry briefly against Windows file-sharing contention.
 
 ## Candidate small CLIs — assessed, not yet onboard
 
@@ -232,9 +237,11 @@ tools above need no new installs. Still missing, smallest viable bridge first:
   stdlib stdio MCP server with one typed tool per kernel command
   (doctor first); each call spawns the kernel and returns its JSON
   report. Background jobs shipped in v1.24.0: render tools accept
-  ``background=true`` and return a session ``job_id`` immediately;
-  ``media_kernel_job_status`` polls running/succeeded/failed (jobs
-  live only for the server session). Next in the target profile:
+  ``background=true`` and return a ``job_id`` immediately;
+  ``media_kernel_job_status`` polls running/succeeded/failed (or
+  ``interrupted`` when the server restarted mid-job). Records persist
+  to a JSON job store after v1.25.0 (see unreleased section above) —
+  no longer session-only. Next in the target profile:
   real-footage quality acceptance of the kernel renders; golden-frame
   regression tests shipped in v1.23.0 (see reliability bullet below).
 - **Kernel reliability (doctor + verification)** — shipped in

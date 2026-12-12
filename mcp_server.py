@@ -8,16 +8,20 @@ Stdout is reserved for JSON-RPC messages; diagnostics go to stderr.
 
 Run from the packaged launcher as ``--mcp`` or from source as
 ``python mcp_server.py``. Renders are synchronous by default; pass
-``background: true`` to any render tool to run it as a session job
+``background: true`` to any render tool to run it as a durable job
 and poll ``media_kernel_job_status`` with the returned ``job_id``
-(jobs live only as long as this server process).
+(records persist in a JSON job store; a job still ``running`` when the
+server died is reported as ``interrupted`` after restart).
 """
 from __future__ import annotations
 
 import json
 import subprocess
+import os
 import sys
 import threading
+import tempfile
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -317,17 +321,81 @@ TOOLS.append(
     {"name": JOB_STATUS_TOOL,
      "description": "Status of a background kernel job started with "
                     "background=true: running, succeeded (with the "
-                    "kernel JSON report), or failed (with its error).",
+                    "kernel JSON report), failed (with its error), or "
+                    "interrupted (server restarted while running).",
      "inputSchema": _schema(
          {"job_id": {"type": "string",
                      "description": "id returned by the background call"}},
          ("job_id",)),
      "builder": None})
-
-# Session-scoped background jobs: job_id -> record dict mutated by the
-# worker thread (status/result/error); the stdio loop only reads it.
-_JOBS = {}
 TOOLS_BY_NAME = {tool["name"]: tool for tool in TOOLS}
+
+# Durable background jobs: job_id -> record dict (tool/status/started_at/
+# result/is_error), mutated by the worker thread and persisted to a JSON
+# store so status survives a server restart. ``KREMIERE_MCP_JOBS`` points
+# at the store file; the default is ``kremiere-mcp-jobs.json`` in the
+# system temp folder. Records still ``running`` at load time belonged to
+# a dead server process and become ``interrupted``.
+_JOBS = {}
+_JOBS_LOCK = threading.Lock()
+_LOADED = False
+_MAX_JOBS = 200
+
+
+def _jobs_path():
+    raw = os.environ.get("KREMIERE_MCP_JOBS")
+    if raw:
+        return Path(raw)
+    return Path(tempfile.gettempdir()) / "kremiere-mcp-jobs.json"
+
+
+def _load_jobs():
+    global _LOADED
+    if _LOADED:
+        return
+    _LOADED = True
+    try:
+        data = json.loads(_jobs_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if not isinstance(data, dict):
+        return
+    with _JOBS_LOCK:
+        for job_id, record in data.items():
+            if not isinstance(record, dict):
+                continue
+            if record.get("status") == "running":
+                record["status"] = "interrupted"
+                record["result"] = {
+                    "error": "server restarted while the job was running"}
+                record["is_error"] = True
+            _JOBS.setdefault(str(job_id), record)
+
+
+def _save_jobs():
+    with _JOBS_LOCK:
+        while len(_JOBS) > _MAX_JOBS:
+            finished = [(rec.get("started_at", ""), jid) for jid, rec
+                        in _JOBS.items() if rec.get("status") != "running"]
+            if not finished:
+                break
+            del _JOBS[min(finished)[1]]
+        snapshot = dict(_JOBS)
+    path = _jobs_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        for _attempt in range(10):
+            try:
+                tmp.write_text(json.dumps(snapshot), encoding="utf-8")
+                os.replace(tmp, path)
+                break
+            except PermissionError:
+                # Windows: a concurrent reader holds the store open
+                # without delete sharing; retry briefly.
+                time.sleep(0.05)
+    except OSError:
+        pass  # durability is best-effort; the in-memory job still runs
 
 
 def _public_tools():
@@ -372,11 +440,15 @@ def _execute(argv):
     return {"error": message}, True
 
 
-def _run_job(job, argv):
+def _run_job(job_id, argv):
     payload, is_error = _execute(argv)
-    job["result"] = payload
-    job["is_error"] = is_error
-    job["status"] = "failed" if is_error else "succeeded"
+    with _JOBS_LOCK:
+        job = _JOBS.get(job_id)
+        if job is not None:
+            job["result"] = payload
+            job["is_error"] = is_error
+            job["status"] = "failed" if is_error else "succeeded"
+    _save_jobs()
 
 
 def _job_status_result(arguments):
@@ -385,6 +457,7 @@ def _job_status_result(arguments):
     except ValueError as exc:
         return _tool_result({"error": str(exc)}, is_error=True)
     job_id = str(arguments["job_id"])
+    _load_jobs()
     job = _JOBS.get(job_id)
     if job is None:
         return _tool_result(
@@ -410,12 +483,14 @@ def _run_tool(tool, arguments):
     if not background or tool["name"] == "media_kernel_doctor":
         payload, is_error = _execute(argv)
         return _tool_result(payload, is_error=is_error)
+    _load_jobs()
     job_id = f"job-{uuid.uuid4().hex[:12]}"
     job = {"tool": tool["name"], "status": "running",
            "started_at": datetime.now(timezone.utc).isoformat(),
            "result": None, "is_error": False}
     _JOBS[job_id] = job
-    threading.Thread(target=_run_job, args=(job, argv),
+    _save_jobs()
+    threading.Thread(target=_run_job, args=(job_id, argv),
                      daemon=True).start()
     return _tool_result({"job_id": job_id, "tool": tool["name"],
                          "status": "running"})
