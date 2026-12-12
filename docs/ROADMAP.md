@@ -18,6 +18,34 @@ plus transition variety, complete the profile. Kernel slices land in
 that order: cuts, optical retime, parametric grade, then xfade
 transitions and animated lower thirds as background kernel commands.
 
+## Kernel strategy (concentrate OSS parity work, brute-force the gaps)
+
+Kdenlive stays the live frontend (timeline, monitors, native effects,
+project model). The headless kernel (`media_kernel.py` + Hub panels +
+Job manager) concentrates what open-source Premiere-parity efforts
+already prove out, instead of forking another editor: FilmCraft's
+measured-parity discipline (typed commands, golden tests, `doctor`),
+OpenEdit's local shape (ingest -> transcribe -> edit graph -> render
+-> QC, durable jobs, verified outputs), and Wabcut/Picasso
+command-and-recipe ideas (beat markers, chapters, proxies, presets) —
+concepts clean-room; GPL code is not reused. FFmpeg/Melt stay the
+render engines, and external single-purpose CLIs are absorbed as
+kernel commands behind one JSON contract (`doctor` probes,
+post-render verification, immutable source revision, atomic reports).
+
+Where live parity is unreachable from outside — synchronized panels,
+Dynamic Link, `.mogrt`, live mask UI — the kernel fills the gap with
+batch brute force instead: long renders as durable, cancellable jobs,
+whole-file QC, chunked passes, retry-with-verification, and explicit
+import-back of finished files. No live link is needed: every result
+returns as a new file plus JSON report that the editor imports
+explicitly, and the timeline is never modified behind its back.
+
+Landing order stays target-profile first (cuts/transcript, optical
+retime with bitrate modes, parametric grade, `clog3`), then
+transitions, animated lower thirds and proxies, then an MCP wrapper
+and doctor-approved hardware encoding.
+
 ```mermaid
 flowchart TB
     A[Reversible launcher and settings snapshots] --> B[Six dock layouts and native shortcut mappings]
