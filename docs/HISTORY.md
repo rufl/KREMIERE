@@ -668,3 +668,13 @@ the payload; failure returns the error as an ``isError`` result).
 Argument/flag validation still happens before spawning, doctor stays
 synchronous, and jobs are session-scoped (they vanish with the server
 process). 272 tests.
+
+## Unreleased (after v1.23.0) - 2026-12-12 - Project-copy LUT injection
+
+``color_presets.apply_lut`` writes an MLT ``lut3d`` filter referencing a
+user-supplied ``.cube`` (absolute path, validated) into a ``*_lut.kdenlive``
+project copy for one clip or every timeline clip - the non-baked
+alternative to the kernel ``clog3`` render. The source project is untouched
+and the grade stays editable in Kdenlive; the .cube is not copied and must
+travel with the copy. Installed-app Effect Stack recognition of the
+inserted effect remains pending live acceptance. 274 tests.

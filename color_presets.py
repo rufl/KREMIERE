@@ -7,6 +7,12 @@ assets). Applying inserts one filter element per timeline entry for the
 chosen bin clip (or every timeline clip) in a *_graded.kdenlive copy; the
 source project is never modified. Scope-style readback uses ffmpeg's
 signalstats on a single frame.
+``apply_lut`` inserts MLT service ``lut3d`` referencing a user-supplied
+.cube file (absolute path) into a ``*_lut.kdenlive`` copy instead of
+baking pixels: the grade stays editable in Kdenlive's Effect Stack and
+the source project/media are never modified, but the .cube must travel
+with the project copy when shared. Requires MLT's lut3d filter in the
+Kdenlive/melt build.
 """
 from __future__ import annotations
 
@@ -25,6 +31,7 @@ PRESETS = {
     "Teal shadows": ((0.0, 0.020, 0.030), (1.0, 0.99, 0.97), (1.02, 1.0, 0.97)),
 }
 SERVICE = "lift_gamma_gain"
+LUT_SERVICE = "lut3d"
 
 
 def _fmt(value):
@@ -77,6 +84,48 @@ def apply_preset(project_path, preset_name, media_path=None, output=None):
     return _save(tree, source, output, "_graded"), len(entries)
 
 
+def _validate_lut_path(lut_path):
+    """Resolve the user-supplied .cube LUT; no LUT files are bundled."""
+    lut = Path(lut_path or "")
+    if lut.suffix.lower() != ".cube":
+        raise ValueError("The LUT must be a .cube file.")
+    if not lut.is_file():
+        raise ValueError("Choose an existing .cube LUT file first.")
+    return lut.resolve()
+
+
+def build_lut_filter_element(filter_id, lut):
+    element = ET.Element("filter", {"id": filter_id})
+    props = [("mlt_service", LUT_SERVICE), ("kdenlive_id", LUT_SERVICE),
+             ("file", str(lut)), ("kdenlive:collapsed", "0")]
+    for name, value in props:
+        prop = ET.SubElement(element, "property")
+        prop.set("name", name)
+        prop.text = value
+    return element
+
+
+def apply_lut(project_path, lut_path, media_path=None, output=None):
+    """Project copy with MLT lut3d on matching timeline entries.
+
+    Non-destructive alternative to baking a LUT into rendered pixels:
+    ``media_path=None`` applies to every timeline entry, otherwise only
+    entries whose producer resolves to ``media_path``. The .cube is
+    referenced by absolute path and is not copied. Returns
+    (output_path, entries_graded).
+    """
+    lut = _validate_lut_path(lut_path)
+    tree, root, source = _load(project_path)
+    entries = list(timeline_entries(root, media_path))
+    if not entries:
+        raise ValueError("No timeline clips match; add the clip to the timeline first.")
+    next_id = _next_filter_id(root)
+    for entry, _producer in entries:
+        entry.append(build_lut_filter_element(f"filter{next_id}", lut))
+        next_id += 1
+    return _save(tree, source, output, "_lut"), len(entries)
+
+
 def parse_signalstats(text):
     """Parse lavfi.signalstats.* values from ffmpeg metadata output."""
     wanted = ("YMIN", "YMAX", "YAVG", "UMIN", "UMAX", "UAVG",
@@ -113,7 +162,7 @@ def show_color_presets(parent, ffmpeg=None, media=None):
     ffmpeg = ffmpeg or find_ffmpeg()
     window = tk.Toplevel(parent)
     window.title("Color presets (project)")
-    window.geometry("760x470")
+    window.geometry("760x540")
     body = ttk.Frame(window, padding=20)
     body.pack(fill="both", expand=True)
     ttk.Label(body, text="Lift/gamma/gain presets", style="Title.TLabel").pack(anchor="w")
@@ -138,8 +187,10 @@ def show_color_presets(parent, ffmpeg=None, media=None):
 
     project_var = tk.StringVar()
     media_var = tk.StringVar(value=str(media) if media else "")
+    lut_var = tk.StringVar()
     pick_row("Project", project_var, [("Kdenlive project", "*.kdenlive")])
     pick_row("Clip (only)", media_var, [("Media", "*.*")])
+    pick_row("LUT (.cube)", lut_var, [("Cube LUT", "*.cube")])
     all_var = tk.BooleanVar(value=False)
     ttk.Checkbutton(body, text="Apply to every timeline clip (ignore clip above)",
                     variable=all_var).pack(anchor="w", pady=4)
@@ -164,6 +215,20 @@ def show_color_presets(parent, ffmpeg=None, media=None):
         except (ValueError, OSError) as exc:
             messagebox.showerror("Color presets", str(exc), parent=window)
 
+
+    def do_apply_lut():
+        project = project_var.get()
+        if not project:
+            messagebox.showerror("Color presets", "Choose a .kdenlive project first.", parent=window)
+            return
+        try:
+            output, count = apply_lut(project, lut_var.get(),
+                                      None if all_var.get() else (media_var.get() or None))
+            status_var.set(f"LUT applied to {count} timeline clip(s) -> {output.name}. "
+                           "The lut3d filter appears in each clip's Effect Stack; keep the "
+                           ".cube file alongside the project copy.")
+        except (ValueError, OSError) as exc:
+            messagebox.showerror("Color presets", str(exc), parent=window)
     def do_measure():
         source = media_var.get()
         if not ffmpeg or not source:
@@ -182,4 +247,5 @@ def show_color_presets(parent, ffmpeg=None, media=None):
         threading.Thread(target=work, daemon=True).start()
 
     ttk.Button(body, text="Apply preset to project copy", command=do_apply).pack(anchor="w", pady=4)
+    ttk.Button(body, text="Apply LUT to project copy", command=do_apply_lut).pack(anchor="w", pady=2)
     ttk.Button(body, text="Measure frame (signalstats)", command=do_measure).pack(anchor="w", pady=2)

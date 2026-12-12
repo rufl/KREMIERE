@@ -138,7 +138,7 @@ back when a tool has no native round-trip format.
 | Area | Available | Boundary |
 |---|---|---|
 | Workspace positions | Generated KDDockWidgets layouts and startup setting, live-launched on Kdenlive 26.08.3 (Windows) | Native minimum sizes/DPI and multi-size behavior can still change the result |
-| Color | Native effects/scopes, Apply LUT, bundled LUT builder, original lift/gamma/gain presets into a project copy, optional Natron | No live Lumetri-style panel replica, masks, or automatic HDR/log pipeline |
+| Color | Native effects/scopes, Apply LUT, bundled LUT builder, original lift/gamma/gain presets and project-copy LUT injection (MLT lut3d, user .cube) into a project copy, optional Natron | No live Lumetri-style panel replica, masks, or automatic HDR/log pipeline |
 | Titles/motion | Native titles, editable SVG generator/Inkscape, Glaxnimate `.rawr` integration | No `.mogrt`, Essential Graphics or Dynamic Link compatibility |
 | Text editing | Native Speech Editor inserts selected source-transcript ranges; Hub transcribe panel (user whisper.cpp binary/model) exports SRT, previews transcript ranges and writes clip markers | Models must be configured/supplied; not sequence-wide text deletion |
 | Rough cuts | Optional Auto-Editor CLI exports a new `.kdenlive` project; built-in silence-trim render needs no extra install | Whole-source loudness/silence cuts; installed CLI/project acceptance still pending |
@@ -147,7 +147,7 @@ back when a tool has no native round-trip format.
 | Source media QC / search | Hub media review: black/frozen/silence scans, loudness, searchable SRT ranges with preview, JSON report | Single source file at source-media times; no timeline inspection or project-wide index yet |
 | Source / Program | Kdenlive Clip / Project Monitor | Independent native widgets and behavior |
 | Menu/theme overlays | Original configuration/reference files; KDE color scheme verified live in Kdenlive 26.08.3 | Custom-painted surfaces (timeline ruler/playhead, monitor overlays) are not recolorable via config |
-Release validation | 272 unit tests; native frozen smoke checks on both OSes for v1.19.0 | Not a side-by-side Premiere test or a certification of native Kdenlive integration
+Release validation | 274 unit tests; native frozen smoke checks on both OSes for v1.19.0 | Not a side-by-side Premiere test or a certification of native Kdenlive integration
 
 See the [capability map and prioritized integration work](docs/WORKFLOW_GAPS.md) for
 color, graphics, transcript editing, audio, stabilization and interchange.

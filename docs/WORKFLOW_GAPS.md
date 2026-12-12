@@ -161,7 +161,7 @@ apps, nothing downloaded or bundled):
   a new music-only WAV from separate dialogue and music stems aligned at
   time zero. Threshold, ratio, attack and release are adjustable in the Hub.
   It does not create live track-volume keyframes or follow timeline edits.
-  Generated-media tests cover both tools (272 tests); live
+  Generated-media tests cover both tools (274 tests); live
 Kdenlive return and real-footage acceptance remain pending.
 
 ## Candidate small CLIs — assessed, not yet onboard
@@ -189,8 +189,12 @@ tools above need no new installs. Still missing, smallest viable bridge first:
 - **Canon C-Log 3 input conversion** (Lumetri Input LUT equivalent) —
   shipped in v1.22.0 as the kernel `clog3` command: user-supplied
   Canon `.cube` LUT applied via `lut3d`, rendered `<stem>_709.mkv`.
-  Real C-Log3 footage acceptance pending; project-copy (non-baked)
-  LUT injection remains future work.
+  Real C-Log3 footage acceptance pending. Non-baked project-copy
+  injection shipped after v1.23.0 as ``color_presets.apply_lut``:
+  MLT ``lut3d`` filter elements referencing the user ``.cube`` by
+  absolute path in a ``*_lut.kdenlive`` copy (editable in the Effect
+  Stack, source untouched); installed-app recognition of the inserted
+  effect and a melt render of the copy remain live-acceptance items.
 - **Parametric color grade** (DaVinci primaries, no LUT) — shipped
   in v1.22.0 as the kernel `grade` command: lift/gamma/gain curve,
   exposure/contrast/saturation, temperature and presets. Animated

@@ -121,6 +121,39 @@ class ColorPresetTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             color_presets.apply_preset(self.project, "Adobe Movie", str(self.clip))
 
+    def test_lut_filter_and_apply(self):
+        lut = self.folder / "look.cube"
+        lut.write_text("LUT_3D_SIZE 2\n0 0 0\n1 0 0\n0 1 0\n1 1 0\n"
+                       "0 0 1\n1 0 1\n0 1 1\n1 1 1\n", encoding="utf-8")
+        element = color_presets.build_lut_filter_element("filter9", lut.resolve())
+        props = {p.get("name"): p.text for p in element.findall("property")}
+        self.assertEqual(props["mlt_service"], "lut3d")
+        self.assertEqual(props["kdenlive_id"], "lut3d")
+        self.assertEqual(props["file"], str(lut.resolve()))
+        output, count = color_presets.apply_lut(self.project, lut, str(self.clip))
+        self.assertEqual(count, 1)
+        self.assertTrue(output.name.endswith("_lut.kdenlive"))
+        root = ET.parse(output).getroot()
+        graded = []
+        for entry in root.iter("entry"):
+            if entry.get("producer") not in ("chain0", "chain1"):
+                continue
+            for filt in entry.iter("filter"):
+                service = filt.find("property[@name='mlt_service']")
+                if service is not None and service.text == "lut3d":
+                    graded.append(entry.get("producer"))
+                    self.assertEqual(filt.find("property[@name='file']").text,
+                                     str(lut.resolve()))
+        self.assertEqual(graded, ["chain0"])
+
+    def test_lut_validation(self):
+        with self.assertRaises(ValueError):
+            color_presets.apply_lut(self.project, str(self.folder / "missing.cube"))
+        not_cube = self.folder / "look.txt"
+        not_cube.write_text("x", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            color_presets.apply_lut(self.project, not_cube)
+
     def test_parse_signalstats(self):
         text = "lavfi.signalstats.YAVG=76.0\nlavfi.signalstats.UAVG=85.0\nlavfi.signalstats.other=1\n"
         stats = color_presets.parse_signalstats(text)
