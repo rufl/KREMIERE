@@ -1,6 +1,6 @@
 # Roadmap and completion
 
-Updated 2026-12-12 for v1.24.0. Completion here describes delivered work, not a
+Updated 2026-12-12 for v1.25.0. Completion here describes delivered work, not a
 percentage of Premiere fidelity. Historical config-file counts are not a measure
 of working UI features.
 
@@ -88,7 +88,7 @@ flowchart TB
 | Color presets into project copy, melt render queue, B-roll suggestions | Implemented in v1.18.0 | Native lift/gamma/gain filters (service verified against Kdenlive effect XML; graded sample rendered by melt); melt job integration on generated media; suggestions panel generates no timeline placement |
 | Media QC, transcript range search, and source-stem ducking | Implemented in v1.19.0 | Generated-audio/video tests (174 tests) and Hub construction checks pass; live Kdenlive return and real-media acceptance remain |
 | Project-wide media search (folder index) | Implemented in v1.20.0 | JSON snapshot index over one folder + same-stem SRTs, cross-file search/preview, per-file errors recorded; SQLite save/load/search; rebuild after changes, no visual AI index yet |
-| Optional AI/media CLIs | music Remix, AI upscale | Deferred pending tools | Source-stem dialogue ducking uses FFmpeg sidechain compression; RNNoise denoise added (user-supplied model, FFmpeg `arnndn`); Piper TTS shipped after v1.24.0 as a Hub panel (user binary + voice model, WAV + JSON report); optical-flow slow-mo (source-bitrate-preserving or CRF-quality), vidstab stabilization, tracked reframe, Canon C-Log 3 conversion and parametric DaVinci-style grade shipped as the media-kernel CLI (v1.22.0); the rest still need their CLIs/models and need listening/visual acceptance tests |
+| Optional AI/media CLIs | music Remix, AI upscale | Deferred pending tools | Source-stem dialogue ducking uses FFmpeg sidechain compression; RNNoise denoise added (user-supplied model, FFmpeg `arnndn`); Piper TTS shipped in v1.25.0 as a Hub panel (user binary + voice model, WAV + JSON report); optical-flow slow-mo (source-bitrate-preserving or CRF-quality), vidstab stabilization, tracked reframe, Canon C-Log 3 conversion and parametric DaVinci-style grade shipped as the media-kernel CLI (v1.22.0); the rest still need their CLIs/models and need listening/visual acceptance tests |
 | Music duration fit (trim/loop to target, optional aubiotrack beat snap, loop crossfade joins) | Implemented in v1.21.0, crossfade in v1.24.0 | Generated-media tests (280 tests) and Hub construction pass; loop points are not musical phrases, real-music listening acceptance remains |
 | RNNoise denoise (user model) | Implemented in v1.21.0 | 188 tests | Verified in a Linux container with a downloaded `std.rnnn` model; needs an FFmpeg build with librnnoise/`arnndn` (absent in some Windows builds, reported clearly) |
 | Media kernel CLI (background slow-mo + stabilize + tracked reframe + Canon Log 3 + parametric grade + transitions + animated lower thirds + proxies + doctor) | Shipped in v1.22.0 | 280 tests | Generated-media CLI renders pass on Windows + Linux container; Hub panels launch kernel jobs; every render verified post-render with immutable source revisions; golden-frame regression tests pin frame behaviour; real-footage quality acceptance remains |

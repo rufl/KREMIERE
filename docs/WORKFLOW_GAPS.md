@@ -1,6 +1,6 @@
 # Bridging the remaining editing gaps
 
-Reviewed 2026-12-12. Kremiere v1.24.0 (v1.19.0 was the first GitHub
+Reviewed 2026-12-12. Kremiere v1.25.0 (v1.19.0 was the first GitHub
 release since v1.14.1; v1.15.0–v1.18.0 were on `main` but unreleased).
 Companion applications remain optional and separately installed. This is a practical capability
 map, not a claim of Premiere compatibility or a measured fidelity percentage.
@@ -174,7 +174,7 @@ tools above need no new installs. Still missing, smallest viable bridge first:
 - **Auto captions runner** — shipped in v1.17.0 as the Hub transcribe panel
   (user whisper.cpp binary + model): SRT export, clickable preview, range
   renders, clip markers. Live transcription with a real model still pending.
-- **Text-to-speech voiceover** (Premiere TTS) — shipped after v1.24.0 as
+- **Text-to-speech voiceover** (Premiere TTS) — shipped in v1.25.0 as
   the Hub Piper panel (`tts.py`): user-installed `piper` binary + voice
   `.onnx` (config auto-detected or explicit), text on stdin, spoken WAV
   + JSON report out, registered in the Job manager. Nothing bundled or

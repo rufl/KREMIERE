@@ -679,7 +679,7 @@ and the grade stays editable in Kdenlive; the .cube is not copied and must
 travel with the copy. Installed-app Effect Stack recognition of the
 inserted effect remains pending live acceptance. 274 tests.
 
-## Unreleased (after v1.24.0) - 2026-12-12 - Piper text to speech
+## v1.25.0 - 2026-12-12 - Piper text to speech
 
 ``tts.py`` adds a Hub **Text to speech (Piper)** panel in the whisper.cpp
 pattern: user-installed ``piper`` binary (PATH or chosen) plus a
