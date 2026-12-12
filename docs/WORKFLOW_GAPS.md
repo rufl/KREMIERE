@@ -1,6 +1,6 @@
 # Bridging the remaining editing gaps
 
-Reviewed 2026-12-12. Kremiere v1.21.0 (v1.19.0 was the first GitHub
+Reviewed 2026-12-12. Kremiere v1.23.0 (v1.19.0 was the first GitHub
 release since v1.14.1; v1.15.0–v1.18.0 were on `main` but unreleased).
 Companion applications remain optional and separately installed. This is a practical capability
 map, not a claim of Premiere compatibility or a measured fidelity percentage.
@@ -218,15 +218,15 @@ tools above need no new installs. Still missing, smallest viable bridge first:
   (doctor first); each call spawns the kernel and returns its JSON
   report. Next in the target profile: real-footage quality
   acceptance of the kernel renders; golden-frame regression tests
-  shipped after v1.22.0 (see reliability bullet below).
+  shipped in v1.23.0 (see reliability bullet below).
 - **Kernel reliability (doctor + verification)** — shipped in
   v1.22.0: `doctor` probes the FFmpeg build per command (filters,
   vsb spelling, encoders incl. hardware); every kernel render verifies
   its output (streams + duration tolerance) before reporting success
   and stamps an immutable source revision into the JSON report,
   written atomically. Hardware-encode approval shipped with the
-  proxies above. Golden-frame regression tests
-  (`tests/test_kernel_golden.py`) pin per-command frame behaviour
+  proxies above. Golden-frame regression tests (v1.23.0;
+  `tests/test_kernel_golden.py`) pin per-command frame behaviour
   (centroids, channel means, durations) on a synthetic scene;
   real-footage acceptance remains.
 - **Auto-ducking / Remix** — source-stem ducking is available in the Hub;

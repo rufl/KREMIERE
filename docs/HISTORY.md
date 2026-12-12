@@ -630,7 +630,7 @@ protocol messages. The packaged launcher gains a `--mcp` route next
 to `--kernel`. Protocol, builder and stdio-session tests pass on
 Windows (doctor-tool integration spawns the real kernel). 257 tests.
 
-## Unreleased (after v1.22.0) - 2026-12-12 - Kernel golden-frame regression tests + fixes
+## v1.23.0 - 2026-12-12 - Kernel golden-frame regression tests + fixes
 
 `tests/test_kernel_golden.py` renders a deterministic synthetic scene
 (moving square, jittered square, solid colors, flat gray) through
