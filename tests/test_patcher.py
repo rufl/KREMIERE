@@ -107,6 +107,38 @@ class CycleTest(unittest.TestCase):
         self.assertEqual(patcher.list_backups(str(self.cfg), str(self.gui), keep=1), 0)
         self.assertEqual(len(list(root.iterdir())), 1)
 
+    def test_v136_menubar_premiere_contents(self):
+        (self.gui / "kdenliveui.rc").unlink()
+        self.assertEqual(self.run_apply(), 0)
+        mb = ET.parse(str(self.gui / "menubar.xml")).getroot().find("Menubar")
+        by_name = {m.get("name"): m for m in mb.findall("Menu")}
+        def actions(menu):
+            return [a.get("name") for a in by_name[menu].findall("Action")]
+        # Premiere File: Open Recent + Save variants + Revert.
+        for a in ("file_open_recent", "file_save_copy", "file_revert", "project_settings"):
+            self.assertIn(a, actions("file"))
+        self.assertGreaterEqual(len(by_name["file"].findall("Separator")), 3)
+        # Premiere Edit: Delete (Clear) + Duplicate selected clip.
+        for a in ("delete_selected_item", "duplicate_clip"):
+            self.assertIn(a, actions("edit"))
+        # Premiere Sequence: add/delete tracks + sequence settings + render zone.
+        for a in ("insert_track", "delete_track", "timeline_settings", "prerender_timeline_zone"):
+            self.assertIn(a, actions("sequence"))
+        # Premiere Markers: clip + sequence marker management, split by separator.
+        marks = list(by_name["markers"])
+        names = [c.get("name") for c in marks]
+        self.assertIn("add_sequence_marker", names)
+        self.assertIn("delete_all_sequence_markers", names)
+        self.assertIn("delete_all_clip_markers", names)
+        sep_at = [i for i, c in enumerate(marks) if c.tag == "Separator"]
+        between = marks[names.index("delete_all_clip_markers") + 1:names.index("add_sequence_marker")]
+        self.assertTrue(any(c.tag == "Separator" for c in between))
+        # Window: panel toggles via the dynamic dock_actions list placeholder.
+        lists = [a.get("name") for a in by_name["window"].findall("ActionList")]
+        self.assertIn("dock_actions", lists)
+        # View: fullscreen + monitor overlays (Premiere Viewer settings).
+        for a in ("fullscreen", "monitor_overlay_tc", "monitor_overlay_fps", "monitor_overlay_markers"):
+            self.assertIn(a, actions("view"))
     def test_shortcuts_xml_creates_missing_key_and_text_variant(self):
         root = ET.Element("gui", {"name": "kdenlive"})
         sc1 = ET.SubElement(root, "shortcut", {"name": "tool_selection"})

@@ -212,6 +212,18 @@ Kdenlive return and real-footage acceptance remain pending.
   end-to-end Piper TTS synthesis with a real voice in TEMP. Details
   in the Canon C-Log 3 bullet below.
 
+## Changes implemented in v1.36.0
+
+- **Premiere menu contents + dialog polish**: menubar lists now follow
+  Premiere (File: Open Recent/Save Copy/Revert/Project Settings; Edit:
+  Delete/Duplicate; Sequence: tracks + settings + render zone; Markers:
+  clip/sequence sections; View: fullscreen + overlays; Window: panel
+  toggles via `dock_actions`), all ids verified in 26.08.3 rc. Style
+  plugin adds grey menu selection, accent focus frame/progress/sliders.
+  Verified: 304 tests pass (3 skipped); real-binary launch with rebuilt
+  plugin renders custom controls. Editor menubar visual capture and
+  C++-painted surfaces remain open.
+
 ## Changes implemented in v1.35.0
 
 - **Editor defaults + workspace activation (config-side)**: dock tabs

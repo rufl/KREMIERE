@@ -759,6 +759,25 @@ full parity is not achieved. Batch outputs and Hub windows do not close live
 interface gaps. Documentation only: no theme values, native Kdenlive code or
 runtime behavior changed; no new GUI acceptance or fidelity score is claimed.
 
+## v1.36.0 - 2026-12-13 - Premiere menu contents; dialog/menu polish in style plugin
+
+Menubar spec expanded to Premiere contents using only action ids verified
+in the 26.08.3 `kdenliveui.rc`: File gains Open Recent, Save Copy and
+Revert; Edit gains Delete/Duplicate; Sequence gains Insert/Delete Track
+and Sequence Settings; Markers gains sequence-marker management split
+from clip markers by a separator; View gains Full Screen and monitor
+overlays; Window gains the dynamic panel-toggle list (`dock_actions`).
+Separators and `list:` ActionList placeholders are now first-class spec
+tokens shared by the create and merge builders. The `kremiere` Qt style
+plugin (rebuilt MinGW, same ABI gates) now draws Premiere-style dialog
+surfaces: raised-grey menu selection instead of accent, accent focus
+frames, accent progress bars, and thin-groove/accent-fill sliders.
+304 tests pass (3 skipped). Runtime: disposable patched profile launched
+on the real 26.08.3 binary with the rebuilt plugin on QT_PLUGIN_PATH;
+welcome dialog renders with the custom accent controls visible. Editor
+menubar visual capture remains pending (welcome-screen automation limit);
+menu contents are unit-verified against the generated menubar.xml.
+
 ## v1.35.0 - 2026-12-13 - Editor defaults and workspace activation
 
 Patcher-side editor UI batch (source-audited against KDE/kdenlive

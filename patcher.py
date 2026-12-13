@@ -18,7 +18,7 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-PATCHER_VERSION = "1.35.0"
+PATCHER_VERSION = "1.36.0"
 MARKER_ATTR = "kremiere_premiere"
 
 # Premiere Pro defaults -> Kdenlive action ids that already exist in a user's
@@ -167,14 +167,33 @@ PREMIERE_MENUS = [
 # Functional action identifiers checked against Kdenlive v26.08.3 kdenliveui.rc.
 # Existing menus and their dynamic ActionLists remain intact.
 MENUBAR_ACTIONS = {
-    "file": ["file_new", "file_open", "file_save", "file_save_as", "add_clip", "project_render", "file_quit"],
-    "edit": ["edit_undo", "edit_redo", "edit_cut", "edit_copy", "edit_paste", "paste_effects", "project_find"],
-    "clip": ["edit_item_speed", "edit_item_duration", "clip_switch", "show_clip_properties", "edit_clip", "duplicate_clip", "save_to_bin"],
-    "sequence": ["insert_to_in_point", "overwrite_to_in_point", "remove_lift", "remove_extract", "cut_timeline_clip", "prerender_timeline_zone"],
-    "markers": ["add_marker_guide_quickly", "add_clip_marker", "edit_clip_marker", "delete_clip_marker"],
-    "graphics": ["add_text_clip", "add_text_template_clip", "add_animation_clip", "add_subtitle"],
-    "view": ["view_zoom_in", "view_zoom_out", "zoom_fit", "monitor_fullscreen"],
-    "window": ["load_layouts", "save_layout", "manage_layout", "show_titlebars"],
+    # Premiere Pro contents mapped to Kdenlive actions verified in the
+    # 26.08.3 kdenliveui.rc. Tokens: "separator" emits a Separator,
+    # "list:NAME" emits an ActionList placeholder (dynamic actions).
+    "file": ["file_new", "file_open", "file_open_recent", "separator",
+             "file_save", "file_save_as", "file_save_copy", "file_revert", "separator",
+             "add_clip", "project_settings", "archive_project", "separator",
+             "project_render", "file_quit"],
+    "edit": ["edit_undo", "edit_redo", "separator",
+             "edit_cut", "edit_copy", "edit_paste", "paste_effects", "separator",
+             "delete_selected_item", "duplicate_clip", "separator", "project_find"],
+    "clip": ["edit_item_speed", "edit_item_duration", "clip_switch", "show_clip_properties",
+             "separator", "renamefile", "replace_clip", "reload_clip", "edit_clip",
+             "separator", "clip_enable_all", "clip_disable_all", "duplicate_clip", "save_to_bin"],
+    "sequence": ["insert_to_in_point", "overwrite_to_in_point", "remove_lift", "remove_extract",
+                 "cut_timeline_clip", "separator", "insert_track", "delete_track",
+                 "timeline_settings", "separator", "prerender_timeline_zone"],
+    "markers": ["add_marker_guide_quickly", "add_clip_marker", "edit_clip_marker",
+                "delete_clip_marker", "delete_all_clip_markers", "separator",
+                "add_sequence_marker", "edit_sequence_marker", "delete_sequence_marker",
+                "delete_all_sequence_markers"],
+    "graphics": ["add_text_clip", "add_text_template_clip", "add_animation_clip",
+                 "add_color_clip", "separator", "add_subtitle"],
+    "view": ["view_zoom_in", "view_zoom_out", "zoom_fit", "separator",
+             "fullscreen", "monitor_fullscreen", "separator",
+             "monitor_overlay_tc", "monitor_overlay_fps", "monitor_overlay_markers"],
+    "window": ["load_layouts", "save_layout", "manage_layout", "separator",
+               "show_titlebars", "list:dock_actions"],
     "help": ["help_contents", "help_about_app"],
 }
 
@@ -277,6 +296,20 @@ def find_menubar(root):
     native = root.find("MenuBar")
     return native if native is not None else root.find("Menubar")
 
+def _add_menu_items(menu, name):
+    emitted = 0
+    for item in MENUBAR_ACTIONS.get(name, []):
+        if item == "separator":
+            ET.SubElement(menu, "Separator")
+            continue
+        if item.startswith("list:"):
+            ET.SubElement(menu, "ActionList", {"name": item[5:]})
+        else:
+            ET.SubElement(menu, "Action", {"name": item})
+        emitted += 1
+        if emitted == 1 and name in ("clip", "sequence"):
+            ET.SubElement(menu, "Separator")
+
 
 def build_menubar_tree():
     root = ET.Element("kxmlguiversion", {"version": "1", MARKER_ATTR: "1"})
@@ -284,10 +317,7 @@ def build_menubar_tree():
     for name, text in PREMIERE_MENUS:
         menu = ET.SubElement(menubar, "Menu", {"name": name})
         t = ET.SubElement(menu, "text" if menubar.tag == "MenuBar" else "Text"); t.text = text
-        for i, action in enumerate(MENUBAR_ACTIONS.get(name, [])):
-            ET.SubElement(menu, "Action", {"name": action})
-            if i == 0 and name in ("clip", "sequence"):
-                ET.SubElement(menu, "Separator")
+        _add_menu_items(menu, name)
     return ET.ElementTree(root)
 
 def already_patched(cfg, gui):
@@ -315,8 +345,7 @@ def merge_menubar(tree):
             continue
         menu = ET.Element("Menu", {"name": name})
         t = ET.SubElement(menu, "text" if menubar.tag == "MenuBar" else "Text"); t.text = text
-        for action in MENUBAR_ACTIONS.get(name, []):
-            ET.SubElement(menu, "Action", {"name": action})
+        _add_menu_items(menu, name)
         # insertion index: after last present menu that precedes it in Premiere order
         idx = len(menubar)
         for i, child in enumerate(list(menubar)):

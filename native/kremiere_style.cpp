@@ -23,6 +23,8 @@
 #include "QtGui/QFontDatabase"
 #include "QtCore/QString"
 #include "QtCore/QList"
+#include "QtWidgets/QMenu"
+#include "QtWidgets/QSlider"
 
 namespace {
 
@@ -105,6 +107,15 @@ public:
             || qobject_cast<QComboBox *>(widget) != nullptr
             || qobject_cast<QTabBar *>(widget) != nullptr) {
             widget->setFont(premiereFont(9));
+        }
+        if (widget->inherits("QMenu")) {
+            // Premiere menu selection: raised dark grey, not accent blue.
+            QPalette pal = widget->palette();
+            pal.setColor(QPalette::Active, QPalette::Highlight, QColor(61, 61, 61));
+            pal.setColor(QPalette::Inactive, QPalette::Highlight, QColor(61, 61, 61));
+            pal.setColor(QPalette::Active, QPalette::HighlightedText, QColor(255, 255, 255));
+            pal.setColor(QPalette::Inactive, QPalette::HighlightedText, QColor(255, 255, 255));
+            widget->setPalette(pal);
         }
     }
 
@@ -191,6 +202,14 @@ public:
             painter->restore();
             return;
         }
+        if (element == PE_FrameFocusRect) {
+            painter->save();
+            painter->setPen(QPen(kAccent, 1));
+            painter->setBrush(Qt::NoBrush);
+            painter->drawRect(option->rect.adjusted(0, 0, -1, -1));
+            painter->restore();
+            return;
+        }
         QProxyStyle::drawPrimitive(element, option, painter, widget);
     }
 
@@ -206,7 +225,70 @@ public:
             painter->restore();
             return;
         }
+        if (element == CE_ProgressBar) {
+            // Render/export dialogs: recessed track, accent fill.
+            const QStyleOptionProgressBar *bar = (const QStyleOptionProgressBar *)option;
+            painter->save();
+            const QRect rect = option->rect.adjusted(0, 0, -1, -1);
+            painter->setPen(QPen(kBorder, 1));
+            painter->setBrush(QBrush(kBase));
+            painter->drawRect(rect);
+            if (bar != nullptr && bar->maximum > bar->minimum) {
+                const int done = qBound(bar->minimum, bar->progress, bar->maximum) - bar->minimum;
+                const int range = bar->maximum - bar->minimum;
+                const int w = rect.width() * done / range;
+                if (w > 4) {
+                    painter->setPen(Qt::NoPen);
+                    painter->fillRect(QRect(rect.x() + 1, rect.y() + 1, w - 2, rect.height() - 2), QBrush(kAccent));
+                }
+            }
+            painter->restore();
+            return;
+        }
         QProxyStyle::drawControl(element, option, painter, widget);
+    }
+    void drawComplexControl(ComplexControl control, const QStyleOptionComplex *option, QPainter *painter,
+                            const QWidget *widget) const override
+    {
+        if (control != CC_Slider) {
+            QProxyStyle::drawComplexControl(control, option, painter, widget);
+            return;
+        }
+        const QStyleOptionSlider *sl = (const QStyleOptionSlider *)option;
+        if (sl == nullptr || sl->tickPosition != QSlider::NoTicks) {
+            QProxyStyle::drawComplexControl(control, option, painter, widget);
+            return;
+        }
+        const bool horiz = sl->orientation == Qt::Horizontal;
+        const qreal frac = sl->maximum > sl->minimum
+            ? qreal(sl->sliderPosition - sl->minimum) / qreal(sl->maximum - sl->minimum) : 0;
+        const QStyleOptionComplex *complexOpt = (const QStyleOptionComplex *)option;
+        const QRect grooveRect = subControlRect(CC_Slider, complexOpt, SC_SliderGroove, widget);
+        const QRect handleRect = subControlRect(CC_Slider, complexOpt, SC_SliderHandle, widget);
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        const QRect groove = horiz
+            ? QRect(grooveRect.x(), grooveRect.center().y() - 2, grooveRect.width(), 4)
+            : QRect(grooveRect.center().x() - 2, grooveRect.y(), 4, grooveRect.height());
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(QBrush(kBorder));
+        painter->drawRoundedRect(groove, 2, 2);
+        QRect filled = groove;
+        if (horiz) {
+            filled.setWidth(int(qRound(groove.width() * frac)));
+        } else {
+            const int h = int(qRound(groove.height() * frac));
+            filled.setY(groove.y() + groove.height() - h);
+            filled.setHeight(h);
+        }
+        if (filled.width() > 4 || filled.height() > 4) {
+            painter->setBrush(QBrush(kAccent));
+            painter->drawRoundedRect(filled, 2, 2);
+        }
+        painter->setPen(QPen(kBorder, 1));
+        painter->setBrush(QBrush(kText));
+        painter->drawRoundedRect(handleRect.adjusted(1, 1, -1, -1), 3, 3);
+        painter->restore();
     }
 };
 
