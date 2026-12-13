@@ -31,6 +31,7 @@
 #include "QtCore/QList"
 #include "QtWidgets/QMenu"
 #include "QtWidgets/QSlider"
+#include "QtCore/QSize"
 
 namespace {
 
@@ -138,6 +139,11 @@ public:
             || qobject_cast<QTabBar *>(widget) != nullptr) {
             widget->setFont(premiereFont(9));
         }
+        if (widget->property("layoutid").isValid()) {
+            // Workspace switcher buttons (LayoutSwitcher in the menu bar):
+            // compact text so all six Premiere workspaces fit at 1080p.
+            widget->setFont(premiereFont(8));
+        }
         if (widget->inherits("QMenu") || widget->inherits("QMenuBar")) {
             // Premiere menu selection: raised dark grey, not accent blue.
             QPalette pal = widget->palette();
@@ -147,6 +153,14 @@ public:
             pal.setColor(QPalette::Inactive, QPalette::HighlightedText, QColor(255, 255, 255));
             widget->setPalette(pal);
         }
+    }
+
+    QSize sizeFromContents(ContentsType element, const QStyleOption *option, const QSize &size, const QWidget *widget) const override
+    {
+        QSize hint = QProxyStyle::sizeFromContents(element, option, size, widget);
+        if (element == CT_PushButton && widget && widget->property("layoutid").isValid())
+            return QSize(qMax(0, hint.width() - 14), qMax(0, hint.height() - 2));
+        return hint;
     }
 
     int pixelMetric(PixelMetric metric, const QStyleOption *option, const QWidget *widget) const override

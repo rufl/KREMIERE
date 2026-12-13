@@ -212,6 +212,32 @@ Kdenlive return and real-footage acceptance remain pending.
   end-to-end Piper TTS synthesis with a real voice in TEMP. Details
   in the Canon C-Log 3 bullet below.
 
+## Changes implemented in v1.40.0
+
+- **Reference video review** ("What's New in Premiere | 2026 Updates",
+  Adobe Video, 2026-01-20, 3m48s; watched via downloaded frames +
+  captions): sampled panel/effects backgrounds `#1b1b1b`–`#222222`
+  match shipped `#1d1d1d` (no palette change); the vivid timeline
+  purple is per-clip label color, not clip-body color, so body
+  colors are unchanged. Feature mapping: AI object masks and
+  redesigned shape masks (ellipse/pen, bezier, tracking) ->
+  Kdenlive rotoscoping/geometry effects in the Effect Stack (no
+  QAction exists, so no menu/shortcut parity is addable via
+  config; monitor overlay handles already use the patched accent);
+  interactive video/audio fade handles -> native timeline fade
+  handles (accent-patched, 1s default since v1.35.0); effects
+  panel organization/naming -> native MLT effect names, not
+  renameable via config; Firefly/Frame.io/Stock panels -> Hub
+  companion workflows (external, by design).
+- **Workspace switcher compaction** (style plugin): upstream
+  `LayoutSwitcher` shows at most 5 layouts in the menu-bar corner
+  (source-verified), so Captions and Graphics (#6 in
+  `layoutsOrder`) is reached via Window > Workspaces or
+  Alt+Shift+6. Switcher buttons (`layoutid` property) now use 8pt
+  text and a reduced size hint so the switcher fits/shows at
+  narrower window widths instead of being clipped by the corner
+  widget.
+
 ## Changes implemented in v1.39.0
 
 - **Launcher applies the latest patch**: `LauncherService.apply_latest()`
