@@ -139,5 +139,16 @@ class NativeQmlPatchTest(unittest.TestCase):
         self.assertEqual(self.exe.read_bytes(), original)
 
 
+    def test_real_spec_matches_installed_loose_files(self):
+        loose = pathlib.Path("C:/Program Files/Kdenlive/bin/org/kde/kdenlive")
+        if not loose.is_dir():
+            self.skipTest("no installed Kdenlive loose QML to check against")
+        nqp.QML_PATCHES[FAKE_NAME] = self._saved
+        for name, spec in nqp.QML_PATCHES.items():
+            content = (loose / name).read_bytes()
+            self.assertEqual(hashlib.sha256(content).hexdigest(),
+                             spec["sha256"], name)
+            self.assertIsNotNone(nqp.patch_content(name, content), name)
+
 if __name__ == "__main__":
     unittest.main()

@@ -44,7 +44,10 @@ QML_PATCHES = {
         "sha256": "554bcd6e8e6b3a0bcf5b56a994f9e5c67d5447ed89a035aea07f84e127795ba0",
         "swaps": [(b"#FFCC0000", b"#FF2F6BDF", 1),
                   (b"#FF800000", b"#FF2456B8", 1),
-                  (b"#FF66FFFF", b"#FFFFFFFF", 2)],
+                  (b"#FF66FFFF", b"#FFFFFFFF", 2),
+                  (b"#fdbc4b", b"#2f6bdf", 2),
+                  (b"#cc0033", b"#2f6bdf", 1),
+                  (b"#555555", b"#1d1d1d", 1)],
     },
     "MonitorGeometryScene.qml": {
         "sha256": "720cbe35bc663a20c41b618924bd65b1f01fc5180a6e6ac326de90646d081900",
@@ -75,8 +78,61 @@ QML_PATCHES = {
         "sha256": "028cec0a0e3f169b79794ac875c2b55504427ded7113dfa9794db096fa3ac66c",
         "swaps": [(b"#99FF0000", b"#99FFFFFF", 1)],
     },
-}
 
+    # v1.30.0 additions: monitor overlay chrome (timecode/fps/in-out
+    # labels, trim labels), subtitle edit field, auto-keyframe dot,
+    # clip active-feature badges (#fdbc4b/#cc0033 in Clip.qml above),
+    # splash border, audio-view stream label, ruler effect zones.
+    "MonitorTrimming.qml": {
+        "sha256": "0185a53c3132204825cfdc55e7285ee306b7b6904db563fac9fc300ef3c93357",
+        "swaps": [(b"#990000", b"#2f6bdf", 2)],
+    },
+    "EffectToolBar.qml": {
+        "sha256": "fd0d0db3cc6220988dfc05ec20d754aede5cda93669a3f2fa61ad4ede7649cf2",
+        "swaps": [(b"#ff3b30", b"#2456b8", 1)],
+    },
+    "SubTitle.qml": {
+        "sha256": "221d9139fd365acd93d02d56ad7c58d6497acf9a07f81c58757a2cfb4833f0b2",
+        "swaps": [(b'"#ff6666"', b'"#2456b8"', 1),
+                  (b"'#ccccff'", b"'#202020'", 1),
+                  (b'"#fff"', b'"#222"', 1),
+                  (b"'black'", b"'white'", 1)],
+    },
+    "ClipMonitor.qml": {
+        "sha256": "72074573adbe2bce79a13cc17b6976a9e0368febc4b38da5de31de8a603fea00",
+        "swaps": [(b"#CC222277", b"#CC1d1d1d", 1),
+                  (b"#88222277", b"#881d1d1d", 1),
+                  (b"#DD006600", b"#DD2f6bdf", 1),
+                  (b"#66004400", b"#661d1d1d", 1),
+                  (b"#99ff0000", b"#992f6bdf", 1),
+                  (b"#228b22", b"#2f6bdf", 1),
+                  (b"#770000", b"#5794ec", 1)],
+    },
+    "ProjectMonitor.qml": {
+        "sha256": "2a2235ff5bb92ed8252fe16c268e267fa09d474aaa782fc7a9bf9eeffae9329c",
+        "swaps": [(b"#DD006600", b"#DD2f6bdf", 1),
+                  (b"#66004400", b"#661d1d1d", 1),
+                  (b"#99ff0000", b"#992f6bdf", 1),
+                  (b"#228b22", b"#2f6bdf", 1),
+                  (b"#770000", b"#5794ec", 1)],
+    },
+    "Splash.qml": {
+        "sha256": "a4f24904e3f414b1ef0b5b14c269271d6b61f48d439bcc3e9f6a444075bd63a9",
+        "swaps": [(b"#d7566e", b"#2f6bdf", 1)],
+    },
+    "Simplesplash.qml": {
+        "sha256": "5f4ce5362fd7c6ccdad008f2bcd9d5460cfd457e1a14eb01e62f08337b0fc771",
+        "swaps": [(b"#d7566e", b"#2f6bdf", 1)],
+    },
+    "AudioView.qml": {
+        "sha256": "2191b5c6696292841de960407051a79de138d6e4936ece056e81c7d61b638c09",
+        "swaps": [(b"#222277", b"#202020", 1)],
+    },
+    "Ruler.qml": {
+        "sha256": "4cb1e94b3dca38d437c359f6ec6296595c68cf40e110e032da4432d3ce832faf",
+        "swaps": [(b'"blueviolet"', b'"mediumblue"', 1)],
+    },
+}
 ZSTD_MAGIC = bytes.fromhex("28b52ffd")
 MANIFEST_NAME = "manifest.json"
 

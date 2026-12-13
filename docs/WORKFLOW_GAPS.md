@@ -212,6 +212,28 @@ Kdenlive return and real-footage acceptance remain pending.
   end-to-end Piper TTS synthesis with a real voice in TEMP. Details
   in the Canon C-Log 3 bullet below.
 
+## Changes implemented in v1.30.0
+
+- **Embedded QML patch extended (binary patching)**: `native_qml_patch.py`
+  now covers 17 QML files (16 patched on the real 26.08.3 executable;
+  `AudioZoomBar.qml` still has no exact-fit frame and stays skipped).
+  A full hex/named-color audit of every loose QML file in the install
+  classified the remaining literals by role. Accent-mapped: clip
+  active-feature badges (effects-stack/proxy amber `#fdbc4b`, remap
+  crimson `#cc0033`) and effect-name chip (`#555555` to panel), monitor
+  trim labels, timecode/fps overlay chromes, in/out-point labels,
+  auto-keyframe indicator, splash border, ruler master-effect zones
+  (`blueviolet` to `mediumblue`), subtitle edit field, audio-view
+  stream label.
+  Kept deliberately: the audio meter green/amber/red scale and the
+  record-button reds (both match Premiere). Dropped-frame overlay
+  chrome was accent-mapped; missing-media status red stays.
+  Verified on disposable copies: per-segment decompression checks
+  (16 of 17, restore hash-identical) and a patched copy launching to
+  the main window with a test-suite project. Per-scene GUI captures
+  (geometry/automask/corner/trim scenes activate on tool use) and the
+  C++-painted timeline/monitor surfaces remain open.
+
 ## Changes implemented in v1.29.0
 
 - **Embedded QML accent patch (binary patching)**: `native_qml_patch.py`

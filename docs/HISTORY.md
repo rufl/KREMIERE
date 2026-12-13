@@ -759,6 +759,26 @@ full parity is not achieved. Batch outputs and Hub windows do not close live
 interface gaps. Documentation only: no theme values, native Kdenlive code or
 runtime behavior changed; no new GUI acceptance or fidelity score is claimed.
 
+## v1.30.0 - 2026-12-13 - Embedded QML patch extended to monitor/timeline chrome
+
+`native_qml_patch` spec extended from 8 to 17 files (16 patched on the
+real 26.08.3 executable; AudioZoomBar still has no exact-fit frame).
+New gated swaps: clip active-feature badges (effects-stack/proxy
+amber and remap crimson to accent, effect-name chip to panel grey),
+monitor trim In/Out labels to accent, timecode/fps overlay chromes to
+accent/dark tints, in/out-point labels to accent/focus blue, clip-name
+hover navy to neutral dark, auto-keyframe indicator dot to darker
+accent, subtitle edit field (locked pink / disabled lavender / editing
+white to accent/panel greys with white text), splash border to
+accent, audio-view stream label to panel grey, ruler master-effect
+zones blueviolet to mediumblue. Verified on disposable copies only:
+unit tests, per-segment decompression checks on a copy of the real
+executable (16 of 17 entries, restore hash-identical), and a patched
+copy launching to the main window with a test-suite project. 301 tests
+pass (3 skipped). Not a
+1:1 acceptance: per-scene GUI captures and timeline/monitor custom
+painting (C++) remain open.
+
 ## v1.29.0 - 2026-12-13 - Embedded QML accent patch inside kdenlive.exe
 
 New `native_qml_patch.py` reaches the hardcoded accent colors that
