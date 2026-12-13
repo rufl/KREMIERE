@@ -759,6 +759,27 @@ full parity is not achieved. Batch outputs and Hub windows do not close live
 interface gaps. Documentation only: no theme values, native Kdenlive code or
 runtime behavior changed; no new GUI acceptance or fidelity score is claimed.
 
+## v1.33.0 - 2026-12-13 - Embedded QML patch completed via size tuning
+
+`native_qml_patch` spec extended from 23 to 25 files and all 25 now
+patch on the real 26.08.3 executable (zero skipped entries).
+`AudioZoomBar.qml` (playhead to white), `MonitorRuler.qml`
+(monitor playhead to focus blue `#5794ec`) and `Composition.qml`
+(transition body mediumpurple to dark accent) previously had no
+exact-fit frame: measured overshoot was only +1 to +12 compressed
+bytes. New same-length size-tuning swaps fix the fit with inert
+QML-comment edits (zero runtime effect): one flipped comment
+character in AudioZoomBar, one neutralized comment line each in
+MonitorRuler and Composition, recompressing under the slot for a
+flush/skippable fit. The tuning swaps are ordinary gated spec
+entries (sha256 + exact counts), so identity/restore semantics are
+unchanged. Verified on disposable copies only: unit tests,
+per-segment decompression checks on a copy of the real executable
+(25 of 25 entries, restore hash-identical), and a patched copy
+launching to the main window with a test-suite project. 301 tests
+pass (3 skipped). Not a 1:1 acceptance: per-scene GUI captures and
+C++-painted timeline/monitor surfaces remain open.
+
 ## v1.32.0 - 2026-12-13 - Embedded QML patch extended to straggler literals
 
 `native_qml_patch` spec extended from 22 to 23 files (22 patched on

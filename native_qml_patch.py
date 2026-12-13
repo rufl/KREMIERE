@@ -89,7 +89,9 @@ QML_PATCHES = {
     },
     "AudioZoomBar.qml": {
         "sha256": "028cec0a0e3f169b79794ac875c2b55504427ded7113dfa9794db096fa3ac66c",
-        "swaps": [(b"#99FF0000", b"#99FFFFFF", 1)],
+        "swaps": [(b"#99FF0000", b"#99FFFFFF", 1),
+                  (b"// Normal color for the audio wave",
+                   b"// xormal color for the audio wave", 1)],
     },
 
     # v1.30.0 additions: monitor overlay chrome (timecode/fps/in-out
@@ -195,6 +197,24 @@ QML_PATCHES = {
     "Track.qml": {
         "sha256": "2c2a5e200b1c61a68478ce3df083699121f6d9b732bb075955fb8efebce54799",
         "swaps": [(b"'blueviolet'", b"'#ffffff'" + b" " * 3, 1)],
+    },
+    # v1.33.0 additions: size-tuned entries. The accent swap alone
+    # recompresses a few bytes over the exact slot; a same-length
+    # inert comment edit (zero runtime effect -- QML comments) tunes
+    # the frame back under the slot (skippable/flush fit). AudioZoomBar
+    # above uses the same trick (one flipped comment char).
+    "MonitorRuler.qml": {
+        "sha256": "89277ba17f19818f9c6abf0d130234c21d156543e912f88151afed508b591d35",
+        "swaps": [(b"playhead.color = activePalette.windowText",
+                   b'playhead.color = "#5794ec"' + b" " * 15, 1),
+                  (b"//onDoubleClicked: timeline.editMarker(clipRoot.binId, model.frame)",
+                   b"//" + b"x" * 65, 1)],
+    },
+    "Composition.qml": {
+        "sha256": "c130cc43afdf9bc305a15e1d2c06d9fb81a02138ee66d15300abd12dbf8db448",
+        "swaps": [(b"'mediumpurple'", b"'#2456b8'" + b" " * 5, 2),
+                  (b"// We set coordinates to ensure the item can be found using childAt in timeline.qml getItemAtPosq",
+                   b"//" + b"x" * 95, 1)],
     },
 }
 ZSTD_MAGIC = bytes.fromhex("28b52ffd")
