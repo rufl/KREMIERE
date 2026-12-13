@@ -18,7 +18,7 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-PATCHER_VERSION = "1.40.0"
+PATCHER_VERSION = "1.41.0"
 MARKER_ATTR = "kremiere_premiere"
 
 # Premiere Pro defaults -> Kdenlive action ids that already exist in a user's
@@ -1076,8 +1076,8 @@ THEME_PALETTES = {
 # instead of Kdenlive's amber/cyan defaults.
 SKIN_DISPLAY_SETTINGS = {
     "sdl": {"window_background": "#1d1d1d", "monitor_background": "#1d1d1d"},
-    "unmanaged": {"videoColor": "#3d5a73", "audioColor": "#2e5941",
-                  "titleColor": "#5b3d73", "imageColor": "#37626b",
+    "unmanaged": {"videoColor": "#265d68", "audioColor": "#34541d",
+                  "titleColor": "#721886", "imageColor": "#37626b",
                   "slideshowColor": "#71593a",
                   # Waveform channel colors: render-green #2d9d78 lightened
                   # toward white so they read on the dark audio clip body.

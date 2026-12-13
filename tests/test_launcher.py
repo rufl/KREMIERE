@@ -215,7 +215,7 @@ class LauncherCycleTest(unittest.TestCase):
         self.assertEqual(parser.get("unmanaged","videoColor"),"#ff0000")
         self.assertEqual(parser.get("unmanaged","thumbColor1"),"#ff00ff")
         self.assertEqual(parser.get("unmanaged","thumbColor2"),"#7fbca6")
-        self.assertEqual(parser.get("unmanaged","audioColor"),"#2e5941")
+        self.assertEqual(parser.get("unmanaged","audioColor"),"#34541d")
         self.assertEqual(parser.get("unmanaged","titleColor"),"#123456")
         self.assertEqual(parser.get("unmanaged","imageColor"),"#37626b")
         self.assertEqual(parser.get("unmanaged","slideshowColor"),"#71593a")

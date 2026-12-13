@@ -212,6 +212,30 @@ Kdenlive return and real-footage acceptance remain pending.
   end-to-end Piper TTS synthesis with a real voice in TEMP. Details
   in the Canon C-Log 3 bullet below.
 
+## Changes implemented in v1.41.0
+
+- **Reference video review** ("Premiere Pro Tutorial For Beginners
+  (2026 Update)", Collin Michael, 2026-09-16, 22m25s; watched via
+  downloaded 720p frames at chapter timestamps): the video walks
+  the Premiere 2026 Editing workspace end to end (Import/Edit/
+  Export pages, Source/Program monitors, Lumetri Color, text/
+  graphics, PiP via adjustment layer, export). Panel backgrounds
+  sampled `#181818`–`#272727`, consistent with shipped `#1d1d1d`;
+  timeline filmstrip thumbnails + waveforms already enabled
+  (`videothumbnails`/`audiothumbnails`, filmstrip timeline
+  option). Flat timeline body samples: video `#265d68`, audio
+  `#34541d`, text clip `#721886`, adjustment layer `#5e106f`
+  (Kdenlive has no adjustment-clip color key; adjustment clips
+  paint with the video/title colors by type).
+- **Clip body retint** (`[unmanaged] videoColor/audioColor/
+  titleColor`): `#3d5a73/#2e5941/#5b3d73` -> the sampled values
+  above. Kdenlive's QML clip painter uses these as flat base
+  colors (`getColor()`), so sampled rendered colors map 1:1.
+  Remaining visible gaps are native-painted and unchanged:
+  track-header target badges/icons, Lumetri gradient slider
+  tracks, Effects-panel category names (MLT metadata), and the
+  Import/Edit/Export page strip.
+
 ## Changes implemented in v1.40.0
 
 - **Reference video review** ("What's New in Premiere | 2026 Updates",
