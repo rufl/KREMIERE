@@ -759,6 +759,35 @@ full parity is not achieved. Batch outputs and Hub windows do not close live
 interface gaps. Documentation only: no theme values, native Kdenlive code or
 runtime behavior changed; no new GUI acceptance or fidelity score is claimed.
 
+## v1.32.0 - 2026-12-13 - Embedded QML patch extended to straggler literals
+
+`native_qml_patch` spec extended from 22 to 23 files (22 patched on
+the real 26.08.3 executable; AudioZoomBar still has no exact-fit
+frame for an acceptable playhead color). Straggler-literal audit
+(every remaining hex/named/Qt.rgba literal in the loose QML,
+context-classified) added gated swaps: automask mask-point colors
+(negative `#FF990000` to dark accent, positive `#FF006600` to focus
+blue) and darkred hint chips to accent; geometry-scene stroke-only
+frames to white; clip composition-add handles mediumpurple to
+accent and fade handles (green/darkred/red) to white; ruler
+preview-chunk blocks (dirty darkred to grey, rendered darkgreen
+and working orange to accent) and effect-zone orchid handle to
+accent; clip-monitor usage bar goldenrod to accent and render-job
+popup to dark panel; splash/Simplesplash alert tints to dark
+accent/grey/white; track effect-zone line blueviolet to white
+(only fitting target). Kept deliberately: opacity-0 drag handles,
+commented-out code, uiDebugMode-only labels, recording fill,
+audio-meter scale. Full embedded-frame inventory of
+`kdenlive.exe` found no other color surfaces (non-QML frames are
+kpartgui menu XML and an effects list). Composition.qml body and
+MonitorRuler monitor playhead have no exact-fit frame for accent
+targets and stay unpatched. Verified on disposable copies only:
+unit tests, per-segment decompression checks on a copy of the real
+executable (22 of 23 entries, restore hash-identical), and a patched
+copy launching to the main window with a test-suite project. 301
+tests pass (3 skipped). Not a 1:1 acceptance: per-scene GUI captures
+and C++-painted timeline/monitor surfaces remain open.
+
 ## v1.31.0 - 2026-12-13 - Embedded QML patch extended to canvas-drawn and playhead accents
 
 `native_qml_patch` spec extended from 17 to 22 files (21 patched on

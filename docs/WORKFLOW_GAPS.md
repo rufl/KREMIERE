@@ -212,6 +212,34 @@ Kdenlive return and real-footage acceptance remain pending.
   end-to-end Piper TTS synthesis with a real voice in TEMP. Details
   in the Canon C-Log 3 bullet below.
 
+## Changes implemented in v1.32.0
+
+- **Embedded QML patch extended (binary patching)**: `native_qml_patch.py`
+  now covers 23 QML files (22 patched on the real 26.08.3 executable;
+  `AudioZoomBar.qml` still has no exact-fit frame for an acceptable
+  playhead color and stays skipped). A straggler-literal audit of all
+  loose QML (context-classified: opacity-0 drag handles, commented
+  code, debug-only and recording indicators kept) added gated swaps:
+  automask negative/positive mask-point colors to dark/focus accent
+  and its `darkred` hint chips to accent; geometry-scene
+  stroke-only frames to white; clip fade-in/out handles to white
+  and composition-add handles from `mediumpurple` to accent; ruler
+  preview-chunk blocks (dirty to grey, rendered/working to accent)
+  and the effect-zone handle to accent; clip-monitor usage bar to
+  accent and render-job popup to dark panel; splash/Simplesplash
+  alert tints (`#22FF0000`/`#2200FF00` family) to dark accent/grey;
+  track effect-zone line to white (only fitting target). An
+  embedded-resource inventory (all zstd frames in `kdenlive.exe`)
+  found no other color surfaces: the only non-QML frames are the
+  kpartgui menu XML and an effects list. `Composition.qml`'s
+  `mediumpurple` body has no exact-fit frame at any searched
+  setting and stays unpatched, as does `MonitorRuler.qml`'s monitor
+  playhead (only off-token white fits). Verified on disposable
+  copies: per-segment decompression checks (22 of 23, restore
+  hash-identical) and a patched copy launching to the main window
+  with a test-suite project. Per-scene GUI captures and the
+  C++-painted timeline/monitor surfaces remain open.
+
 ## Changes implemented in v1.31.0
 
 - **Embedded QML patch extended (binary patching)**: `native_qml_patch.py`

@@ -47,13 +47,19 @@ QML_PATCHES = {
                   (b"#FF66FFFF", b"#FFFFFFFF", 2),
                   (b"#fdbc4b", b"#2f6bdf", 2),
                   (b"#cc0033", b"#2f6bdf", 1),
-                  (b"#555555", b"#1d1d1d", 1)],
+                  (b"#555555", b"#1d1d1d", 1),
+                  (b"'mediumpurple'", b"'#2f6bdf'" + b" " * 5, 4),
+                  (b"'green'", b"'#fff'" + b" " * 1, 2),
+                  (b"'darkred'", b"'#ffffff'", 1),
+                  (b"border.color: 'red'", b"border.color:'#fff'", 1)],
     },
     "MonitorGeometryScene.qml": {
         "sha256": "720cbe35bc663a20c41b618924bd65b1f01fc5180a6e6ac326de90646d081900",
         "swaps": [(b"#ff0000", b"#ffffff", 2),
                   (b"Qt.rgba(1, 0, 0, 0.5)", b'"#ffffff80"' + b" " * 10, 1),
-                  (b"Qt.rgba(1, 0, 0, 1)", b'"#ffffff"' + b" " * 10, 1)],
+                  (b"Qt.rgba(1, 0, 0, 1)", b'"#ffffff"' + b" " * 10, 1),
+                  (b"strokeColor: 'red'", b"strokeColor:'#fff'", 1),
+                  (b'strokeColor: "red"', b'strokeColor:"#fff"', 1)],
     },
     "MonitorCornerScene.qml": {
         "sha256": "3f09de1e5315bdb3ec453092a07f4d02ff7962c5541c0f63db5b4f9616596282",
@@ -62,7 +68,11 @@ QML_PATCHES = {
     },
     "MonitorAutomask.qml": {
         "sha256": "bb12bcb6acd841cf17bb728021232d1485e2686ef3e203388bb48a40ef247572",
-        "swaps": [(b"#ff0000", b"#ffffff", 1)],
+        "swaps": [(b"#ff0000", b"#ffffff", 1),
+                  (b"#FF990000", b"#FF2456B8", 1),
+                  (b"#FF006600", b"#FF5794EC", 1),
+                  (b'"darkred"', b'"#2456b8"', 1),
+                  (b"'darkred'", b"'#2456b8'", 3)],
     },
     "ResizeHandle.qml": {
         "sha256": "f21f70e8f85a43438e307f72ab0c84119241d33dec8b9648717c20b1b5f29eb8",
@@ -110,7 +120,9 @@ QML_PATCHES = {
                   (b"#99ff0000", b"#992f6bdf", 1),
                   (b"#228b22", b"#2f6bdf", 1),
                   (b"#770000", b"#5794ec", 1),
-                  (b'"darkgreen"', b'"steelblue"', 1)],
+                  (b'"darkgreen"', b'"steelblue"', 1),
+                  (b"'goldenrod'", b"'#2f6bdf'" + b" " * 2, 1),
+                  (b"#80333333", b"#801d1d1d", 1)],
     },
     "ProjectMonitor.qml": {
         "sha256": "2a2235ff5bb92ed8252fe16c268e267fa09d474aaa782fc7a9bf9eeffae9329c",
@@ -123,11 +135,15 @@ QML_PATCHES = {
     },
     "Splash.qml": {
         "sha256": "a4f24904e3f414b1ef0b5b14c269271d6b61f48d439bcc3e9f6a444075bd63a9",
-        "swaps": [(b"#d7566e", b"#2f6bdf", 1)],
+        "swaps": [(b"#d7566e", b"#2f6bdf", 1),
+                  (b"#22FF0000", b"#222456B8", 2),
+                  (b"#2200FF00", b"#22202020", 1)],
     },
     "Simplesplash.qml": {
         "sha256": "5f4ce5362fd7c6ccdad008f2bcd9d5460cfd457e1a14eb01e62f08337b0fc771",
-        "swaps": [(b"#d7566e", b"#2f6bdf", 1)],
+        "swaps": [(b"#d7566e", b"#2f6bdf", 1),
+                  (b"#11FF0000", b"#112F6BDF", 1),
+                  (b"#2200FF00", b"#22FFFFFF", 1)],
     },
     "AudioView.qml": {
         "sha256": "2191b5c6696292841de960407051a79de138d6e4936ece056e81c7d61b638c09",
@@ -136,7 +152,11 @@ QML_PATCHES = {
     },
     "Ruler.qml": {
         "sha256": "4cb1e94b3dca38d437c359f6ec6296595c68cf40e110e032da4432d3ce832faf",
-        "swaps": [(b'"blueviolet"', b'"mediumblue"', 1)],
+        "swaps": [(b'"blueviolet"', b'"mediumblue"', 1),
+                  (b"'darkred'", b"'#666666'", 1),
+                  (b"'darkgreen'", b"'#2f6bdf'" + b" " * 2, 1),
+                  (b"color: 'orange'", b"color:'#2f6bdf'", 1),
+                  (b'color: "orchid"', b'color:"#2f6bdf"', 1)],
     },
     # v1.31.0 additions: canvas-drawn monitor outlines (Qt.rgba red
     # strokes), record-arm track tint, keyframe graph wash/curve,
@@ -166,6 +186,15 @@ QML_PATCHES = {
         "sha256": "4e7ca3d8b22be42cc397cdae17c44cb7c8b29ad76e1ae7681397f74e6c55032a",
         "swaps": [(b"playhead.color = activePalette.windowText",
                    b'playhead.color = "#5794ec"               ', 1)],
+    },
+    # v1.32.0 additions: straggler literal audit -- automask point
+    # colors, geometry-scene stroke-only frames, clip fade/composition
+    # handles, ruler preview-chunk blocks + effect-zone handle, clip
+    # monitor usage bar + job popup, splash alert tints, track
+    # effect-zone line.
+    "Track.qml": {
+        "sha256": "2c2a5e200b1c61a68478ce3df083699121f6d9b732bb075955fb8efebce54799",
+        "swaps": [(b"'blueviolet'", b"'#ffffff'" + b" " * 3, 1)],
     },
 }
 ZSTD_MAGIC = bytes.fromhex("28b52ffd")
