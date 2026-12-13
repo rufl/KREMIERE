@@ -720,6 +720,15 @@ filter elements to existing timeline entries in real projects
 recognition on a real project remains pending; GUI mouse automation
 was stopped while the machine session was in active use.
 
+Verified the same day on a genuine gen-5 project (KDE
+``kdenlive-test-suite`` ``avfilter-eq.kdenlive``, resource repointed
+at a generated clip in TEMP): ``apply_lut`` graded exactly 1
+``playlist0`` entry, source file hash unchanged, and the installed
+melt rendered the timeline (1.0 s) with the LUT applied alongside
+the project's existing avfilter.eq effect (VAVG 124.2 -> 138.1,
+UAVG 125.4 -> 123.6). GUI Effect Stack visual recognition remains
+pending a free machine session.
+
 ## v1.26.1 - 2026-12-13 - LUT service fix + live acceptance evidence
 
 Live acceptance on installed Kdenlive 26.08.3 found project-copy LUT
