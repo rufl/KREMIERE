@@ -51,11 +51,14 @@ QML_PATCHES = {
     },
     "MonitorGeometryScene.qml": {
         "sha256": "720cbe35bc663a20c41b618924bd65b1f01fc5180a6e6ac326de90646d081900",
-        "swaps": [(b"#ff0000", b"#ffffff", 2)],
+        "swaps": [(b"#ff0000", b"#ffffff", 2),
+                  (b"Qt.rgba(1, 0, 0, 0.5)", b'"#ffffff80"' + b" " * 10, 1),
+                  (b"Qt.rgba(1, 0, 0, 1)", b'"#ffffff"' + b" " * 10, 1)],
     },
     "MonitorCornerScene.qml": {
         "sha256": "3f09de1e5315bdb3ec453092a07f4d02ff7962c5541c0f63db5b4f9616596282",
-        "swaps": [(b"#ff0000", b"#ffffff", 1)],
+        "swaps": [(b"#ff0000", b"#ffffff", 1),
+                  (b"Qt.rgba(1, 0, 0, 0.5)", b"Qt.rgba(1, 1, 1, 0.5)", 1)],
     },
     "MonitorAutomask.qml": {
         "sha256": "bb12bcb6acd841cf17bb728021232d1485e2686ef3e203388bb48a40ef247572",
@@ -106,7 +109,8 @@ QML_PATCHES = {
                   (b"#66004400", b"#661d1d1d", 1),
                   (b"#99ff0000", b"#992f6bdf", 1),
                   (b"#228b22", b"#2f6bdf", 1),
-                  (b"#770000", b"#5794ec", 1)],
+                  (b"#770000", b"#5794ec", 1),
+                  (b'"darkgreen"', b'"steelblue"', 1)],
     },
     "ProjectMonitor.qml": {
         "sha256": "2a2235ff5bb92ed8252fe16c268e267fa09d474aaa782fc7a9bf9eeffae9329c",
@@ -114,7 +118,8 @@ QML_PATCHES = {
                   (b"#66004400", b"#661d1d1d", 1),
                   (b"#99ff0000", b"#992f6bdf", 1),
                   (b"#228b22", b"#2f6bdf", 1),
-                  (b"#770000", b"#5794ec", 1)],
+                  (b"#770000", b"#5794ec", 1),
+                  (b'"darkgreen"', b'"steelblue"', 1)],
     },
     "Splash.qml": {
         "sha256": "a4f24904e3f414b1ef0b5b14c269271d6b61f48d439bcc3e9f6a444075bd63a9",
@@ -126,11 +131,41 @@ QML_PATCHES = {
     },
     "AudioView.qml": {
         "sha256": "2191b5c6696292841de960407051a79de138d6e4936ece056e81c7d61b638c09",
-        "swaps": [(b"#222277", b"#202020", 1)],
+        "swaps": [(b"#222277", b"#202020", 1),
+                  (b'color: "red"', b'color:"#fff"', 1)],
     },
     "Ruler.qml": {
         "sha256": "4cb1e94b3dca38d437c359f6ec6296595c68cf40e110e032da4432d3ce832faf",
         "swaps": [(b'"blueviolet"', b'"mediumblue"', 1)],
+    },
+    # v1.31.0 additions: canvas-drawn monitor outlines (Qt.rgba red
+    # strokes), record-arm track tint, keyframe graph wash/curve,
+    # split-preview line, timeline playhead. Where the accent has no
+    # same-length Qt.rgba spelling, the replacement is a hex literal
+    # padded with trailing spaces to the exact original byte length
+    # (valid QML/JS: whitespace after the expression).
+    "MonitorRotoScene.qml": {
+        "sha256": "14bcd286cefd23598ceb69265ffaf356cf3fb45c7a29a3665025baf1edbfba2a",
+        "swaps": [(b"Qt.rgba(1, 0, 0, 0.5)", b"Qt.rgba(1, 1, 1, 0.5)", 1),
+                  (b'"yellow"', b'"#fff"  ', 1)],
+    },
+    "TrackHead.qml": {
+        "sha256": "ed42e923a968ce2127b94bee9071b1b0ba997e253b0875faac81cc4b42decce6",
+        "swaps": [(b"Qt.rgba(1, 0, 0, 0.16)", b'"#2f6bdf29"' + b" " * 11, 2)],
+    },
+    "KeyframeView.qml": {
+        "sha256": "3126fb9229b3a28bf09008e4c50e6f993ca4ad58c3b1a15a47f4a5e5c8b9d830",
+        "swaps": [(b"Qt.rgba(1,1,0.8, 0.3)", b"Qt.rgba(0,0,0, 0.3)" + b" " * 2, 1),
+                  (b"Qt.rgba(0,0,0.8, 0.5)", b"Qt.rgba(0,.4,.9, 0.5)", 1)],
+    },
+    "MonitorSplit.qml": {
+        "sha256": "48a8553e16ad28977f8871fd94fd6e71cb9fb95aa0464ec6e0412d364336ab69",
+        "swaps": [(b'color: "red"', b'color:"#fff"', 2)],
+    },
+    "Timeline.qml": {
+        "sha256": "4e7ca3d8b22be42cc397cdae17c44cb7c8b29ad76e1ae7681397f74e6c55032a",
+        "swaps": [(b"playhead.color = activePalette.windowText",
+                   b'playhead.color = "#5794ec"               ', 1)],
     },
 }
 ZSTD_MAGIC = bytes.fromhex("28b52ffd")

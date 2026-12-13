@@ -759,6 +759,27 @@ full parity is not achieved. Batch outputs and Hub windows do not close live
 interface gaps. Documentation only: no theme values, native Kdenlive code or
 runtime behavior changed; no new GUI acceptance or fidelity score is claimed.
 
+## v1.31.0 - 2026-12-13 - Embedded QML patch extended to canvas-drawn and playhead accents
+
+`native_qml_patch` spec extended from 17 to 22 files (21 patched on
+the real 26.08.3 executable; AudioZoomBar still has no exact-fit
+frame). Non-hex audit (canvas `Qt.rgba` literals, named colors)
+added gated swaps: monitor geometry/automask/corner/roto canvas
+outlines red to white, record-arm track tint to accent, keyframe
+wash to black and curve to accent blue, split-preview line/label
+to white, timeline playhead (palette `windowText` assignment) to
+focus blue `#5794ec`, monitor safe-margin labels `darkgreen` to
+`steelblue`, audio-view stream indicator to white. Where no
+same-length `Qt.rgba` spelling exists, replacements are hex
+literals padded with trailing spaces to the exact original byte
+length. `MonitorRuler.qml` monitor playhead skipped (only
+off-token white fits exactly). Verified on disposable copies only:
+unit tests, per-segment decompression checks on a copy of the real
+executable (21 of 22 entries, restore hash-identical), and a patched
+copy launching to the main window with a test-suite project. 301
+tests pass (3 skipped). Not a 1:1 acceptance: per-scene GUI captures
+and C++-painted timeline/monitor surfaces remain open.
+
 ## v1.30.0 - 2026-12-13 - Embedded QML patch extended to monitor/timeline chrome
 
 `native_qml_patch` spec extended from 8 to 17 files (16 patched on the

@@ -212,6 +212,31 @@ Kdenlive return and real-footage acceptance remain pending.
   end-to-end Piper TTS synthesis with a real voice in TEMP. Details
   in the Canon C-Log 3 bullet below.
 
+## Changes implemented in v1.31.0
+
+- **Embedded QML patch extended (binary patching)**: `native_qml_patch.py`
+  now covers 22 QML files (21 patched on the real 26.08.3 executable;
+  `AudioZoomBar.qml` still has no exact-fit frame and stays skipped).
+  A non-hex audit (canvas `Qt.rgba` literals and named colors) found
+  the remaining hardcoded accents: monitor geometry/automask/corner/
+  roto canvas outlines were red strokes — now white (`#ffffff` /
+  `#ffffff80`); the record-arm track tint (`TrackHead.qml`) is accent;
+  the keyframe graph wash is black and its curve is accent blue;
+  the split-preview line and its label are white; the timeline
+  playhead is focus blue (`#5794ec`, replacing the palette
+  `windowText` assignment); monitor safe-margin labels go from
+  `darkgreen` to `steelblue`; the audio-view stream indicator line
+  is white. Where no same-length `Qt.rgba` spelling of the accent
+  exists, the replacement is a hex literal padded with trailing
+  spaces to the exact original byte length (valid QML/JS).
+  `MonitorRuler.qml`'s monitor playhead was skipped: only an
+  off-token white fits its segment exactly. Kept deliberately: the
+  audio-meter/scope colors and the missing-media status reds.
+  Verified on disposable copies: per-segment decompression checks
+  (21 of 22, restore hash-identical) and a patched copy launching to
+  the main window with a test-suite project. Per-scene GUI captures
+  and the C++-painted timeline/monitor surfaces remain open.
+
 ## Changes implemented in v1.30.0
 
 - **Embedded QML patch extended (binary patching)**: `native_qml_patch.py`
