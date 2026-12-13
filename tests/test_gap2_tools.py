@@ -127,9 +127,10 @@ class ColorPresetTest(unittest.TestCase):
                        "0 0 1\n1 0 1\n0 1 1\n1 1 1\n", encoding="utf-8")
         element = color_presets.build_lut_filter_element("filter9", lut.resolve())
         props = {p.get("name"): p.text for p in element.findall("property")}
-        self.assertEqual(props["mlt_service"], "lut3d")
-        self.assertEqual(props["kdenlive_id"], "lut3d")
-        self.assertEqual(props["file"], str(lut.resolve()))
+        self.assertEqual(props["mlt_service"], "avfilter.lut3d")
+        self.assertEqual(props["kdenlive_id"], "avfilter.lut3d")
+        self.assertEqual(props["av.file"], lut.resolve().as_posix())
+        self.assertEqual(props["av.interp"], "tetrahedral")
         output, count = color_presets.apply_lut(self.project, lut, str(self.clip))
         self.assertEqual(count, 1)
         self.assertTrue(output.name.endswith("_lut.kdenlive"))
@@ -140,10 +141,10 @@ class ColorPresetTest(unittest.TestCase):
                 continue
             for filt in entry.iter("filter"):
                 service = filt.find("property[@name='mlt_service']")
-                if service is not None and service.text == "lut3d":
+                if service is not None and service.text == "avfilter.lut3d":
                     graded.append(entry.get("producer"))
-                    self.assertEqual(filt.find("property[@name='file']").text,
-                                     str(lut.resolve()))
+                    self.assertEqual(filt.find("property[@name='av.file']").text,
+                                     lut.resolve().as_posix())
         self.assertEqual(graded, ["chain0"])
 
     def test_lut_validation(self):

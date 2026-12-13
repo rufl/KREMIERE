@@ -190,7 +190,8 @@ tools above need no new installs. Still missing, smallest viable bridge first:
   the Hub Piper panel (`tts.py`): user-installed `piper` binary + voice
   `.onnx` (config auto-detected or explicit), text on stdin, spoken WAV
   + JSON report out, registered in the Job manager. Nothing bundled or
-  downloaded; real-voice listening acceptance pending.
+  downloaded by the product; real synthesis verified 2026-12-13 (TEMP-only
+  en_GB-alan-low voice: 4.15 s WAV, mean -14.6 dB); listening acceptance pending.
 - **RNNoise speech denoise** (Premiere Enhance Speech) — `afftdn` denoise
   shipped in v1.17.0; user-model `arnndn` panel shipped in v1.21.0.
   Deferred: real-speech acceptance.
@@ -206,10 +207,12 @@ tools above need no new installs. Still missing, smallest viable bridge first:
   Canon `.cube` LUT applied via `lut3d`, rendered `<stem>_709.mkv`.
   Real C-Log3 footage acceptance pending. Non-baked project-copy
   injection shipped in v1.24.0 as ``color_presets.apply_lut``:
-  MLT ``lut3d`` filter elements referencing the user ``.cube`` by
-  absolute path in a ``*_lut.kdenlive`` copy (editable in the Effect
-  Stack, source untouched); installed-app recognition of the inserted
-  effect and a melt render of the copy remain live-acceptance items.
+  native **Apply LUT** (``avfilter.lut3d`` / ``av.file``) filter elements
+  referencing the user ``.cube`` by absolute path in a ``*_lut.kdenlive``
+  copy (source untouched). Installed melt 7.43.0 (Kdenlive 26.08.3)
+  render of the copy verified 2026-12-13 (plain MLT ``lut3d`` service is
+  absent there — that was the original bug, now fixed); GUI Effect
+  Stack visual recognition remains the only live item.
 - **Parametric color grade** (DaVinci primaries, no LUT) — shipped
   in v1.22.0 as the kernel `grade` command: lift/gamma/gain curve,
   exposure/contrast/saturation, temperature and presets. Animated

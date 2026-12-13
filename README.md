@@ -142,7 +142,7 @@ back when a tool has no native round-trip format.
 | Area | Available | Boundary |
 |---|---|---|
 | Workspace positions | Generated KDDockWidgets layouts and startup setting, live-launched on Kdenlive 26.08.3 (Windows) | Native minimum sizes/DPI and multi-size behavior can still change the result |
-| Color | Native effects/scopes, Apply LUT, bundled LUT builder, original lift/gamma/gain presets and project-copy LUT injection (MLT lut3d, user .cube) into a project copy, optional Natron | No live Lumetri-style panel replica, masks, or automatic HDR/log pipeline |
+| Color | Native effects/scopes, Apply LUT, bundled LUT builder, original lift/gamma/gain presets and project-copy LUT injection (native Apply LUT effect, user .cube) into a project copy, optional Natron | No live Lumetri-style panel replica, masks, or automatic HDR/log pipeline |
 | Titles/motion | Native titles, editable SVG generator/Inkscape, Glaxnimate `.rawr` integration | No `.mogrt`, Essential Graphics or Dynamic Link compatibility |
 | Text editing | Native Speech Editor inserts selected source-transcript ranges; Hub transcribe panel (user whisper.cpp binary/model) exports SRT, previews transcript ranges and writes clip markers | Models must be configured/supplied; not sequence-wide text deletion |
 | Rough cuts | Optional Auto-Editor CLI exports a new `.kdenlive` project; built-in silence-trim render needs no extra install | Whole-source loudness/silence cuts; installed CLI/project acceptance still pending |

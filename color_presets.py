@@ -7,12 +7,15 @@ assets). Applying inserts one filter element per timeline entry for the
 chosen bin clip (or every timeline clip) in a *_graded.kdenlive copy; the
 source project is never modified. Scope-style readback uses ffmpeg's
 signalstats on a single frame.
-``apply_lut`` inserts MLT service ``lut3d`` referencing a user-supplied
-.cube file (absolute path) into a ``*_lut.kdenlive`` copy instead of
-baking pixels: the grade stays editable in Kdenlive's Effect Stack and
-the source project/media are never modified, but the .cube must travel
-with the project copy when shared. Requires MLT's lut3d filter in the
-Kdenlive/melt build.
+``apply_lut`` inserts Kdenlive's native **Apply LUT** effect (MLT service
+``avfilter.lut3d`` with ``av.file``/``av.interp`` properties, matching the
+installed effect XML) referencing a user-supplied .cube file (absolute
+path) into a ``*_lut.kdenlive`` copy instead of baking pixels: the grade
+stays editable in Kdenlive's Effect Stack and the source project/media
+are never modified, but the .cube must travel with the project copy
+when shared. Verified against Kdenlive 26.08.3's bundled melt (7.43.0):
+the plain MLT ``lut3d`` service does not exist in that build and fails
+to load, while ``avfilter.lut3d`` renders the grade.
 """
 from __future__ import annotations
 
@@ -31,7 +34,7 @@ PRESETS = {
     "Teal shadows": ((0.0, 0.020, 0.030), (1.0, 0.99, 0.97), (1.02, 1.0, 0.97)),
 }
 SERVICE = "lift_gamma_gain"
-LUT_SERVICE = "lut3d"
+LUT_SERVICE = "avfilter.lut3d"
 
 
 def _fmt(value):
@@ -97,7 +100,8 @@ def _validate_lut_path(lut_path):
 def build_lut_filter_element(filter_id, lut):
     element = ET.Element("filter", {"id": filter_id})
     props = [("mlt_service", LUT_SERVICE), ("kdenlive_id", LUT_SERVICE),
-             ("file", str(lut)), ("kdenlive:collapsed", "0")]
+             ("av.file", lut.as_posix()), ("av.interp", "tetrahedral"),
+             ("kdenlive:collapsed", "0")]
     for name, value in props:
         prop = ET.SubElement(element, "property")
         prop.set("name", name)
@@ -106,7 +110,7 @@ def build_lut_filter_element(filter_id, lut):
 
 
 def apply_lut(project_path, lut_path, media_path=None, output=None):
-    """Project copy with MLT lut3d on matching timeline entries.
+    """Project copy with the native Apply LUT effect on matching entries.
 
     Non-destructive alternative to baking a LUT into rendered pixels:
     ``media_path=None`` applies to every timeline entry, otherwise only
@@ -225,7 +229,7 @@ def show_color_presets(parent, ffmpeg=None, media=None):
             output, count = apply_lut(project, lut_var.get(),
                                       None if all_var.get() else (media_var.get() or None))
             status_var.set(f"LUT applied to {count} timeline clip(s) -> {output.name}. "
-                           "The lut3d filter appears in each clip's Effect Stack; keep the "
+                           "The Apply LUT (avfilter.lut3d) effect appears in each clip's Effect Stack; keep the "
                            ".cube file alongside the project copy.")
         except (ValueError, OSError) as exc:
             messagebox.showerror("Color presets", str(exc), parent=window)

@@ -706,3 +706,16 @@ replacement and brief retry against Windows sharing contention.
 ``media_kernel_job_status`` after a server restart replays finished
 jobs and reports ``interrupted`` for jobs that were running when the
 server died. 289 tests (Windows full suite + Linux container MCP).
+
+## Unreleased (after v1.26.0) - 2026-12-13 - LUT service fix + live acceptance evidence
+
+Live acceptance on installed Kdenlive 26.08.3 found project-copy LUT
+injection wrote MLT service ``lut3d``/``file``, which the bundled melt
+7.43.0 does not provide (filter fails to load, grade silently absent
+on render). ``apply_lut`` now writes Kdenlive's native Apply LUT
+effect (``avfilter.lut3d`` with ``av.file``/``av.interp=tetrahedral``);
+rendering the ``*_lut`` copy with the installed melt shifts
+signalstats (UAVG 147->134, VAVG 106->112 on the test frame). Piper
+TTS verified end-to-end with a real downloaded voice in TEMP
+(en_GB-alan-low: 4.15 s, 16 kHz mono, mean -14.6 dB WAV); products
+still bundle/download nothing. 289 tests.
