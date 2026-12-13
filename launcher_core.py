@@ -242,9 +242,10 @@ def managed_files(profile):
     paths += [data / "layouts" / (d["id"] + ".json") for d in patcher.LAYOUTS]
     paths += [data / "layouts" / (wid + "_kddock.json") for wid in patcher.REAL_LAYOUTS]
     paths += [data / "themes" / name for name in ("premiere.kxmltheme", "premiere_light.kxmltheme", "premiere_black.kxmltheme")]
-    from native_appearance import scheme_path, previous_scheme_path
+    from native_appearance import scheme_path, previous_scheme_path, kdeglobals_path
     paths.append(scheme_path(profile))
     paths.append(previous_scheme_path(profile))
+    paths.append(kdeglobals_path(profile))
     return list(dict.fromkeys(paths))
 
 
@@ -291,8 +292,10 @@ def checked_snapshot(dest, profile, allow_legacy=False):
     dest=Path(dest).resolve()
     manifest=read_json(dest/"snapshot.json")
     allowed={str(p) for p in managed_files(profile)}
-    from native_appearance import scheme_path, legacy_scheme_path, previous_scheme_path
+    from native_appearance import scheme_path, legacy_scheme_path, previous_scheme_path, kdeglobals_path
     scheme=str(scheme_path(profile)); legacy_scheme=str(legacy_scheme_path(profile)); previous_scheme=str(previous_scheme_path(profile))
+    kglob=str(kdeglobals_path(profile).resolve())
+    allowed={str(p) for p in managed_files(profile)}
     legacy_no_scheme=allowed-{scheme,previous_scheme}
     legacy_old_scheme=legacy_no_scheme|{legacy_scheme}
     legacy_prev_scheme=legacy_no_scheme|{previous_scheme}
@@ -301,8 +304,12 @@ def checked_snapshot(dest, profile, allow_legacy=False):
     targets={entry.get("target") for entry in entries}
     # Snapshots predating the scheme (or using a dev scheme filename) stay
     # readable on upgrade (allow_legacy, used by extend_baseline) or when
-    # pre-release; exact target-set matching applies either way.
-    valid_targets=targets==allowed or targets in (legacy_no_scheme,legacy_old_scheme,legacy_prev_scheme,legacy_prev_and_old) and (allow_legacy or "format_version" not in manifest)
+    # pre-release; exact target-set matching applies either way. Snapshots
+    # taken before kdeglobals became managed (v1.28) lack that target; both
+    # the with-kdeglobals and without-kdeglobals variants are accepted.
+    legacy_sets={frozenset(s) for s in (allowed,legacy_no_scheme,legacy_old_scheme,legacy_prev_scheme,legacy_prev_and_old)}
+    legacy_sets|={frozenset(s-{kglob}) for s in list(legacy_sets)}
+    valid_targets=targets==allowed or frozenset(targets) in legacy_sets and (allow_legacy or "format_version" not in manifest)
     if not valid_targets or len(entries)!=len(targets):
         raise RuntimeError("Backup target list does not match this profile; nothing restored.")
     for entry in entries:
@@ -351,6 +358,24 @@ def baseline_skin_values(baseline,profile):
     parser=_baseline_rc_parser(baseline,profile)
     return {(group,key):parser.get(group,key,fallback=None)
             for group,values in patcher.SKIN_DISPLAY_SETTINGS.items() for key in values}
+
+
+def _baseline_kdeglobals_parser(baseline,profile):
+    from native_appearance import kdeglobals_path
+    manifest=checked_snapshot(baseline,profile)
+    target=str(kdeglobals_path(profile).resolve())
+    parser=configparser.ConfigParser(interpolation=None,strict=False); parser.optionxform=str
+    entry=next((e for e in manifest["entries"] if e["target"]==target),None)
+    if entry is not None and entry["existed"]: parser.read(Path(baseline)/entry["file"],encoding="utf-8")
+    return parser
+
+
+def baseline_icon_theme(baseline,profile):
+    return _baseline_kdeglobals_parser(baseline,profile).get("Icons","Theme",fallback=None)
+
+
+def baseline_widget_style(baseline,profile):
+    return _baseline_kdeglobals_parser(baseline,profile).get("KDE","widgetStyle",fallback=None)
 
 
 def restore_snapshot(dest, profile):
@@ -523,6 +548,17 @@ class LauncherService:
                 from native_appearance import apply_palette
                 apply_palette(Path(profile["rc"]), profile, neutral_theme, baseline_scheme(baseline,profile))
                 patcher.patch_skin_display(Path(profile["rc"]), neutral_theme, baseline_skin_values(baseline,profile))
+                from native_appearance import apply_icon_theme, install_style_plugin, install_font
+                record["icon_theme"] = apply_icon_theme(profile, neutral_theme, baseline_icon_theme(baseline,profile))
+                style_result = install_style_plugin(profile, exe, neutral_theme, baseline_widget_style(baseline,profile))
+                record["native_style"] = style_result
+                font_was_ours = bool(active and str(active.get("native_font", "")).startswith("installed"))
+                if neutral_theme and style_result["status"] in ("applied", "applied-plugin-user-style-kept"):
+                    record["native_font"] = install_font(True)
+                elif font_was_ours:
+                    record["native_font"] = install_font(False)
+                else:
+                    record["native_font"] = "noop"
                 from workflows import configure_native
                 record["companion_bindings"] = configure_native(Path(profile["rc"]), companion_config or {}, hub_executable, active.get("companion_bindings") if active else None)
                 patcher.patch_shortcuts_xml(data)
@@ -557,8 +593,13 @@ class LauncherService:
             # Preserve later user changes before reverting the baseline.
             safety = snapshot(active["profile"], backup_root, "before-unpatch")
             restore_snapshot(active["baseline"], active["profile"])
+            try:
+                from native_appearance import cleanup_native
+                cleanup_result = cleanup_native(active["profile"], active)
+            except Exception:
+                cleanup_result = "failed"
             state.pop("active")
-            state["last_unpatch"] = {"created_utc": utc_now(), "safety_snapshot": str(safety)}
+            state["last_unpatch"] = {"created_utc": utc_now(), "safety_snapshot": str(safety), "native_cleanup": cleanup_result}
             self.save_state(state)
             return str(safety)
         finally:

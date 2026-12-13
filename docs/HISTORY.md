@@ -759,6 +759,31 @@ full parity is not achieved. Batch outputs and Hub windows do not close live
 interface gaps. Documentation only: no theme values, native Kdenlive code or
 runtime behavior changed; no new GUI acceptance or fidelity score is claimed.
 
+## v1.28.0 - 2026-12-13 - Native skin layer: Spectrum icons, Qt style plugin, UI font
+
+Patching the binary-adjacent layers configuration cannot reach, all gated
+and snapshot-covered like the palette: (1) Adobe Spectrum icons
+(Apache-2.0) bundled as the `kremiere` user icon theme (47 mapped action
+icons, `fill` rewritten to `currentColor`, unmapped names inherit
+Breeze-dark); (2) an original MinGW Qt 6.12 widget-style plugin
+(`native/kremiere_style.cpp`, built by `native/build_plugin.bat`) giving
+Premiere Darkest widget palette, Source Sans 3 9pt UI font, 20px icons,
+12px rounded scrollbars and accent check/radio/focus rendering — verified
+loading and creating under Kdenlive's real Qt runtime in a headless host,
+and installed only when the target `Qt6Core.dll` reports 6.12.0 with
+Itanium exports; (3) the bundled Source Sans 3 installed per-user.
+Selection goes through the shared `kdeglobals` (`[Icons] Theme`,
+`[KDE] widgetStyle`), now a managed snapshot file: a user's pre-existing
+theme/style is the baseline and is restored on deselect; snapshots taken
+before kdeglobals was managed still extend. 293 tests pass (3 skipped).
+Not a 1:1 acceptance: no live GUI capture this session, `force_breeze`
+interaction unverified, and timeline/monitor custom painting remains
+upstream Kdenlive work. Also assessed this session: Gosslens
+(myzonerocks/gosslens, Zig perception engine) — its autocut beat/shot
+planner and tracking overlap music_fit/roughcut/reframe, but the Windows
+C library ships no prebuilt release asset, so adoption needs a source
+build spike; see WORKFLOW_GAPS v1.28.0.
+
 ## v1.27.0 - 2026-12-13 - Monitor guide colors in skin; Editing mixer closed
 
 Skin (`patcher.SKIN_DISPLAY_SETTINGS`) now also sets the two monitor paint

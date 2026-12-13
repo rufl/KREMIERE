@@ -212,6 +212,28 @@ Kdenlive return and real-footage acceptance remain pending.
   end-to-end Piper TTS synthesis with a real voice in TEMP. Details
   in the Canon C-Log 3 bullet below.
 
+## Changes implemented in v1.28.0
+
+- **Native skin layer**: Spectrum icon theme (`kremiere`, 47 mapped
+  actions, user theme preserved as baseline), bundled MinGW Qt 6.12
+  widget-style plugin (Premiere Darkest palette/font/metrics/scrollbars/
+  check-radio-focus; install gated on Qt 6.12.0 + Itanium exports,
+  `skipped-qt-version`/`skipped-qt-abi` otherwise), per-user Source Sans 3
+  install, and `kdeglobals` as a managed snapshot file. Headless-host
+  verified under Kdenlive's real Qt runtime; live GUI capture and
+  `force_breeze` interaction still pending (machine in active use).
+  Timeline/monitor custom painting remains upstream Kdenlive work.
+- **Gosslens assessed, not onboard**: `myzonerocks/gosslens` (Zig,
+  Apache-2.0) perception engine — `goss_engine_autocut_plan` (beat/shot/
+  section-aware cut planner) overlaps `music_fit` beat-snap and
+  `roughcut` shot picking; its tracking/reframe overlaps `reframe`;
+  ONNX classification overlaps `media_index`. Blockers: no Windows
+  prebuilt C library in the v0.16.8 release (linux-x86_64/macOS only),
+  engine needs a Zig 0.17.1 source build, and KREMIERE's ffmpeg/ffprobe
+  wrappers already cover the deterministic parts. Revisit if a Windows
+  build appears or a source-build spike is scheduled; do not vendor the
+  repo wholesale.
+
 ## Changes implemented in v1.27.0
 
 - **Monitor guide colors skinned**: `[unmanaged] safeColor` now

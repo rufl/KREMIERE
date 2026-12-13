@@ -113,6 +113,9 @@ native Kdenlive/KDE mechanisms (no binary/resource edits, no Adobe assets):
 | Timeline clip bodies | `[unmanaged] videoColor` / `audioColor` / `titleColor` / `imageColor` / `slideshowColor` (alpha-0 = Kdenlive palette-derived default) | Video `#3d5a73`, audio `#2e5941`, title `#5b3d73`, image `#37626b`, slideshow `#71593a` (original dark tints approximating Premiere's per-type clip bodies) |
 | Monitor safe guides / effect handles | `[unmanaged] safeColor` / `overlayColor` in `kdenliverc` (kcfg defaults `#ffcc00` / `#00ffff`) | Safe-zone borders `#ffffff`, on-monitor effect overlay handles `#2f6bdf` (Premiere accent blue) since v1.27.0 |
 | Kremiere launcher/Hub windows | Tk `clam` styles in `theme.py` | Same tokens (panel `#1d1d1d`, field `#0e0e0e`, primary `#2f6bdf`) |
+| Icons (since v1.28.0) | User icon theme `kremiere` written to the XDG icons dir (`actions/32`, inheriting `breeze-dark` for unmapped names), selected via `[Icons] Theme` in `kdeglobals` (the shared KDE config next to `kdenliverc`, read by `KIconTheme::initTheme()`) | Adobe Spectrum glyphs (Apache-2.0, `fill` rewritten to `currentColor` so KDE recolors them on dark surfaces) mapped to Kdenlive action names; unmapped tools keep Breeze silhouettes |
+| Widget chrome/metrics (since v1.28.0) | Bundled Qt style plugin `kremiere.dll` (MinGW build, see below) copied to the install `styles` dir (falling back to the profile data `styles` dir, then the launcher passes `QT_PLUGIN_PATH`), selected via `[KDE] widgetStyle=kremiere` in `kdeglobals` (read by `KStyleManager::initStyle()`) | Premiere Darkest palette for all widget roles, Source Sans 3 9pt UI font, 20px toolbar/button icons, 12px scrollbars with rounded sliders, accent-filled checkboxes/radios, accent focus frames |
+| UI font (since v1.28.0) | Bundled Source Sans 3 installed per-user (Windows Fonts + registration, or `~/.local/share/fonts` on Linux) and set as application font by the style plugin's `polish(QApplication)` | Source Sans 3 (SIL OFL 1.1), same family the launcher uses |
 
 Greys/blues are Premiere 26 "Darkest" values measured and published by
 [FilmCraft](https://github.com/storytold/filmcraft/blob/main/crates/ui-egui/src/theme.rs)
@@ -126,19 +129,24 @@ values; unpatching restores the whole baseline snapshot. The previous
 pre-release dev scheme name (`Kremiere Neutral`) is still accepted in legacy
 backups so those baselines extend instead of failing.
 
-Current implementation gaps against the 1:1 requirement: the KDE scheme
-recolors widgets, not
-Kdenlive's custom-painted timeline tracks/ruler/playhead, monitor overlays,
-waveforms (beyond clip bodies) or effect graphs — those need upstream
-Kdenlive painting changes. `.kxmltheme` consumption by Kdenlive is still not
-verified in a live build, so the KDE scheme is the load-bearing skin.
-Icons stay native Breeze (dark) — no Spectrum/Adobe icon files. UI font
-stays the Qt platform font: auditing the installed
-`kdenlivesettings.kcfg` (356 entries in Kdenlive 26.08.3) found no
-application-font entry, and Kdenlive's `main.cpp` does not apply
-`KGlobalSettings`, so a `kdeglobals` font key would be speculative and
-is not written; the launcher's bundled Source Sans 3 remains
-launcher-only.
+Native layer (since v1.28.0): `KIconTheme::initTheme()` reads the icon
+theme from `kdeglobals` and `KStyleManager::initStyle()` reads the widget
+style the same way, so the launcher now also manages that one shared KDE
+config file (snapshot-covered like every other managed file); a
+pre-existing user icon theme or widget style is recorded as the baseline
+and restored on deselect, never overwritten blindly). Kdenlive's Windows
+Qt 6.12.0 is a MinGW (Itanium-ABI) build: the bundled style plugin is
+MinGW-built and the installer refuses installs whose `Qt6Core.dll` is not
+6.12.0 with Itanium exports (status `skipped-qt-version` /
+`skipped-qt-abi`), leaving the user's style untouched. The UI-font audit
+stands (no font entry in `kdenlivesettings.kcfg`, no `KGlobalSettings`
+application in `main.cpp`), so the font is delivered per-user to the OS
+and applied by the style plugin. Remaining gaps against 1:1: Kdenlive's
+custom-painted timeline tracks/ruler/playhead, monitor overlays,
+waveforms (beyond clip bodies) and effect graphs are QML/custom painting
+that no config or Qt style reaches — those need upstream Kdenlive
+painting changes. `.kxmltheme` consumption by Kdenlive is still not
+verified in a live build, so the KDE scheme remains load-bearing.
 
 Extensions/mods research (2026-12-11): community Kdenlive themes (e.g.
 "Dark Mood") are plain `.colors` files — the same mechanism used here, with
@@ -146,15 +154,20 @@ less complete token coverage. Kvantum could restyle Qt widgets far deeper,
 but Kdenlive's Windows install ships only the `breeze6` and
 `qmodernwindowsstyle` style plugins; the `[unmanaged] widgetstyle` rc key
 exists, yet forcing a style whose plugin is absent is unsafe, and bundling
-Kvantum (`kvantum-for-windows`, GPLv3) into the MIT release was rejected.
+Kvantum (`kvantum-for-windows`, GPLv3) into the MIT release was rejected;
+since v1.28.0 KREMIERE instead bundles its own MinGW Qt style plugin
+(original code, `native/kremiere_style.cpp`).
 Windhawk "Premiere Pro Theme" mods recolor Adobe's own binary and cannot
 apply to Kdenlive; their palette measurements were already superseded by
-FilmCraft's darker measured tokens. Icon themes (e.g. Papirus, GPLv3) would
-need a KDE-wide `kdeglobals` change and are not bundled; Kdenlive's
-`force_breeze` preference stays on. The shipped scheme now also defines the
-`[ColorEffects:Inactive]`, `[Colors:Header][Inactive]` and `[WM]` groups
-that Breeze Dark defines, so inactive-window and inactive-header surfaces
-use the same Premiere-dark greys.
+Adobe Spectrum icons (Apache-2.0, see `assets/icons/PROVENANCE.json`) are
+bundled since v1.28.0 as the `kremiere` user icon theme selected in
+`kdeglobals`; a user's own icon theme is preserved as baseline. Whether
+Kdenlive's `force_breeze` setting overrides the selected theme at runtime
+is not yet verified in a live GUI session.
+The shipped scheme also defines the `[ColorEffects:Inactive]`,
+`[Colors:Header][Inactive]` and `[WM]` groups that Breeze Dark defines,
+so inactive-window and inactive-header surfaces use the same
+Premiere-dark greys.
 
 Live verification (2026-12-11, Kdenlive 26.08.3 on Windows, real profile):
 patched via launcher baseline, launched, and captured with `PrintWindow`.

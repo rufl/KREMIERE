@@ -50,6 +50,13 @@ def main():
         if sys.platform=='win32': command.append('--windowed')
         for name in ['SourceSans3-Regular.ttf.b64','LICENSE.md','PROVENANCE.json']:
             command += ['--add-data',str(ROOT/'assets/fonts'/name)+os.pathsep+'assets/fonts']
+        for name in ['LICENSE','PROVENANCE.json']:
+            command += ['--add-data',str(ROOT/'assets/icons'/name)+os.pathsep+'assets/icons']
+        for svg in sorted((ROOT/'assets/icons').glob('*.svg')):
+            command += ['--add-data',str(svg)+os.pathsep+'assets/icons']
+        for name in ['kremiere.dll','PROVENANCE.json']:
+            candidate=ROOT/'assets/native'/name
+            if candidate.is_file(): command += ['--add-data',str(candidate)+os.pathsep+'assets/native']
         command += ['--add-data',str(runtime)+os.pathsep+'runtime-licenses']
         run(command+['launcher.py'])
     with tempfile.TemporaryDirectory(prefix='kremiere-release-smoke-') as name:

@@ -184,6 +184,78 @@ class LauncherCycleTest(unittest.TestCase):
         self.service.unpatch()
         self.assertEqual(self.rc.read_bytes(),self.original)
 
+    def test_icon_theme_applied_and_restored(self):
+        from native_appearance import kdeglobals_path, icon_theme_dir, ICON_THEME_NAME
+        self.apply(full_backup=False)
+        kg = kdeglobals_path(self.profile)
+        self.assertTrue(kg.is_file())
+        parser = configparser.ConfigParser(); parser.optionxform = str; parser.read(kg, encoding="utf-8")
+        self.assertEqual(parser.get("Icons", "Theme"), ICON_THEME_NAME)
+        theme = icon_theme_dir(self.profile)
+        self.assertTrue((theme / "index.theme").is_file())
+        self.assertTrue((theme / "actions" / "32" / "media-playback-start.svg").is_file())
+        self.assertEqual(self.service.state["active"]["icon_theme"], "applied")
+        self.assertEqual(self.service.state["active"]["native_style"]["status"], "skipped-qt-version")
+        self.apply(full_backup=False, neutral_theme=False)
+        parser = configparser.ConfigParser(); parser.optionxform = str; parser.read(kg, encoding="utf-8")
+        self.assertIsNone(parser.get("Icons", "Theme", fallback=None))
+        self.assertFalse(theme.exists())
+        self.service.unpatch()
+        self.assertFalse(kg.is_file())
+
+    def test_user_icon_theme_and_widget_style_are_never_overwritten(self):
+        from native_appearance import kdeglobals_path
+        kg = kdeglobals_path(self.profile)
+        original = "[Icons]\nTheme=MyTheme\n[KDE]\nwidgetStyle=MyStyle\n"
+        kg.write_text(original, encoding="utf-8")
+        self.apply(full_backup=False)
+        parser = configparser.ConfigParser(); parser.optionxform = str; parser.read(kg, encoding="utf-8")
+        self.assertEqual(parser.get("Icons", "Theme"), "MyTheme")
+        self.assertEqual(parser.get("KDE", "widgetStyle"), "MyStyle")
+        self.assertEqual(self.service.state["active"]["icon_theme"], "skipped-user-theme")
+        self.service.unpatch()
+        self.assertEqual(kg.read_text(encoding="utf-8"), original)
+
+    def test_pre_kdeglobals_baseline_is_accepted_extended_and_restored(self):
+        from native_appearance import kdeglobals_path
+        backups = self.root / "pre-kglob-backups"; backups.mkdir()
+        before = core.snapshot(self.profile, backups, "pre-kglob-baseline")
+        manifest = core.read_json(before / "snapshot.json")
+        manifest.pop("format_version")
+        kg = kdeglobals_path(self.profile)
+        manifest["entries"] = [e for e in manifest["entries"] if e["target"] != str(kg)]
+        core.save_json(before / "snapshot.json", manifest)
+        kg.write_text("[Icons]\nTheme=MyTheme\n", encoding="utf-8")
+        self.service.save_state({"active": {"profile": self.profile, "baseline": str(before), "patcher_version": "1.27.0"}})
+        record = self.apply(full_backup=False)
+        self.assertNotEqual(record["baseline"], str(before))
+        parser = configparser.ConfigParser(); parser.optionxform = str; parser.read(kg, encoding="utf-8")
+        self.assertEqual(parser.get("Icons", "Theme"), "MyTheme")
+        self.service.unpatch()
+        self.assertEqual(kg.read_text(encoding="utf-8"), "[Icons]\nTheme=MyTheme\n")
+
+    def test_font_install_writes_per_user_file_and_removes_only_own_bytes(self):
+        import sys
+        if sys.platform != "win32":
+            self.skipTest("Windows per-user font registration path")
+        from unittest.mock import patch as mpatch
+        import native_appearance as na
+        target = self.root / "fonts" / na.FONT_FILE
+        with mpatch.object(na, "_font_target_path", return_value=target), \
+             mpatch.object(na, "_set_user_font_registration") as register, \
+             mpatch.object(na, "_remove_user_font_registration") as unregister:
+            self.assertEqual(na.install_font(True), "installed")
+            self.assertTrue(target.is_file())
+            register.assert_called_once_with(na.FONT_FILE)
+            target.write_bytes(b"user modified bytes")
+            self.assertEqual(na.install_font(False), "noop")
+            self.assertTrue(target.is_file())
+            self.assertEqual(na.install_font(True), "installed")
+            self.assertNotEqual(target.read_bytes(), b"user modified bytes")
+            self.assertEqual(na.install_font(False), "removed")
+            self.assertFalse(target.exists())
+            unregister.assert_called_once_with(na.FONT_FILE)
+
     def test_prerelease_dev_scheme_snapshot_is_accepted_and_extended(self):
         from native_appearance import scheme_path,legacy_scheme_path
         backups=self.root/'dev-backups'; backups.mkdir()

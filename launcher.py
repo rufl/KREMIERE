@@ -348,7 +348,13 @@ class LauncherApp:
         if self.service.installation_changed(exe):
             messagebox.showwarning("Installation changed", "Kdenlive changed since this profile was patched. Unpatch or back up & patch again before launching it.", parent=self.root); return
         from processes import spawn_external
-        spawn_external([str(exe)], close_fds=True)
+        env=dict(os.environ)
+        profile=(self.service.state.get("active") or {}).get("profile") or {}
+        data_dir=profile.get("data")
+        if data_dir and (Path(data_dir)/"styles"/"kremiere.dll").is_file():
+            existing=env.get("QT_PLUGIN_PATH","")
+            env["QT_PLUGIN_PATH"]=str(Path(data_dir)/"styles")+(os.pathsep+existing if existing else "")
+        spawn_external([str(exe)], close_fds=True, env=env)
         self.status.set("Opened Kdenlive.")
 
     def updates(self):

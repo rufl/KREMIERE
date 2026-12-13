@@ -142,3 +142,311 @@ def apply_palette(rc, profile, enabled=True, original_value=None):
     stream = io.StringIO()
     parser.write(stream)
     write_text_atomic(Path(rc), stream.getvalue())
+
+# ---- Native binary-level skin: icon theme, widget style plugin, UI font ----
+# These surfaces are not reachable from kdenliverc. Kdenlive applies them via
+# KIconTheme::initTheme() (main.cpp) and KStyleManager::initStyle(), both of
+# which read the shared KDE config file ``kdeglobals`` sitting next to
+# kdenliverc. Managed exactly like the color scheme: pre-patch user values
+# (from the launcher baseline snapshot) are never overwritten, deselect
+# restores them, unpatch removes installed files.
+
+ICON_THEME_NAME = "kremiere"
+STYLE_PLUGIN_NAME = "kremiere"
+STYLE_Dll = "kremiere.dll"
+QT_REQUIRED_VERSION = "6.12.0"
+FONT_FILE = "SourceSans3-Regular.ttf"
+FONT_FAMILY = "Source Sans 3"
+_BREEZE_THEME_NAMES = (None, "breeze", "breeze-dark", ICON_THEME_NAME)
+
+
+def kdeglobals_path(profile):
+    return Path(profile["rc"]).resolve().parent / "kdeglobals"
+
+
+def icon_theme_dir(profile):
+    return Path(profile["data"]).resolve().parent / "icons" / ICON_THEME_NAME
+
+
+def _assets_dir():
+    import sys
+    return Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "assets"
+
+
+def _kdeglobals_parser(path):
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    parser.optionxform = str
+    path = Path(path)
+    if path.is_file():
+        parser.read(path, encoding="utf-8")
+    return parser
+
+
+def _write_kdeglobals(profile, section, key, value):
+    import io
+    from patcher import write_text_atomic
+    path = kdeglobals_path(profile)
+    parser = _kdeglobals_parser(path)
+    if value is None:
+        if parser.has_option(section, key):
+            parser.remove_option(section, key)
+        else:
+            return False
+    else:
+        if parser.get(section, key, fallback=None) == value:
+            return False
+        if not parser.has_section(section):
+            parser.add_section(section)
+        parser.set(section, key, value)
+    stream = io.StringIO()
+    parser.write(stream)
+    write_text_atomic(path, stream.getvalue())
+    return True
+
+
+def _is_user_theme(value):
+    return value is not None and value.lower() not in _BREEZE_THEME_NAMES
+
+
+def write_icon_theme(profile):
+    import shutil
+    from patcher import write_text_atomic
+    src = _assets_dir() / "icons"
+    dst = icon_theme_dir(profile) / "actions" / "32"
+    dst.mkdir(parents=True, exist_ok=True)
+    for svg in sorted(src.glob("*.svg")):
+        write_text_atomic(dst / svg.name, svg.read_text(encoding="utf-8"))
+    write_text_atomic(icon_theme_dir(profile) / "index.theme",
+                      "[Icon Theme]\n"
+                      "Name=Kremiere Premiere\n"
+                      "Comment=Premiere-style workflow icons (Adobe Spectrum, Apache-2.0) inheriting Breeze Dark\n"
+                      "Inherits=breeze-dark\n"
+                      "Directories=actions/32\n\n"
+                      "[actions/32]\nSize=32\nType=Scalable\nMinSize=16\nMaxSize=64\n")
+    return dst
+
+
+def apply_icon_theme(profile, enabled=True, original_value=None):
+    import shutil
+    current = _kdeglobals_parser(kdeglobals_path(profile)).get("Icons", "Theme", fallback=None)
+    if enabled:
+        if _is_user_theme(current):
+            return "skipped-user-theme"
+        write_icon_theme(profile)
+        _write_kdeglobals(profile, "Icons", "Theme", ICON_THEME_NAME)
+        return "applied"
+    if current is not None and current.lower() == ICON_THEME_NAME:
+        restore = original_value if (original_value is not None and original_value.lower() not in _BREEZE_THEME_NAMES) else None
+        _write_kdeglobals(profile, "Icons", "Theme", restore)
+        shutil.rmtree(icon_theme_dir(profile), ignore_errors=True)
+        return "restored"
+    return "noop"
+
+
+def _qt_file_version(dll):
+    import sys
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    version = ctypes.windll.version
+    size = version.GetFileVersionInfoSizeW(str(dll), None)
+    if not size:
+        return None
+    buf = ctypes.create_string_buffer(size)
+    if not version.GetFileVersionInfoW(str(dll), 0, size, buf):
+        return None
+    ver = ctypes.c_void_p()
+    length = ctypes.c_uint()
+    ok = version.VerQueryValueW(buf, "\\", ctypes.byref(ver), ctypes.byref(length))
+    if not ok or not length.value >= 12:
+        return None
+    import struct
+    fixed = struct.unpack_from("=13I", ctypes.string_at(ver.value, 52))
+    ms, ls = fixed[2], fixed[3]
+    return ".".join(map(str, (ms >> 16, ms % 65536, ls >> 16, ls % 65536)))
+
+
+def _file_sha256(path):
+    import hashlib
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def _has_itanium_exports(dll):
+    try:
+        return b"_ZN7QObject" in Path(dll).read_bytes()
+    except OSError:
+        return False
+
+
+def _plugin_candidates(profile, exe):
+    data = Path(profile["data"]).resolve()
+    candidates = [data / "styles" / STYLE_Dll]
+    if exe is not None:
+        candidates.insert(0, Path(exe).resolve().parent / "styles" / STYLE_Dll)
+    return candidates
+
+
+def install_style_plugin(profile, exe, enabled=True, original_style=None):
+    """Install the Kremiere widget-style plugin and select it in kdeglobals.
+
+    Returns a JSON-safe status dict for the launcher record. The plugin is
+    built with MinGW against Qt 6.12.0 (Kdenlive Windows Qt is a MinGW/
+    Itanium-ABI build; an MSVC-built plugin cannot load there). A target
+    install whose Qt6Core reports any other version, or lacks Itanium
+    exports, is skipped, never half-patched.
+    """
+    result = {"status": "noop", "qt_version": None, "plugin_path": None, "in_install_styles": False}
+    src = _assets_dir() / "native" / STYLE_Dll
+    if enabled:
+        qtver = _qt_file_version(Path(exe).resolve().parent / "Qt6Core.dll") if exe else None
+        result["qt_version"] = qtver
+        base = ".".join(qtver.split(".")[:3]) if qtver else None
+        if base != QT_REQUIRED_VERSION:
+            result["status"] = "skipped-qt-version"
+            return result
+        qt_dll = Path(exe).resolve().parent / "Qt6Core.dll"
+        if qt_dll.is_file() and not _has_itanium_exports(qt_dll):
+            result["status"] = "skipped-qt-abi"
+            return result
+        if not src.is_file():
+            result["status"] = "skipped-plugin-missing"
+            return result
+        payload = src.read_bytes()
+        placed = None
+        for cand in _plugin_candidates(profile, exe):
+            try:
+                cand.parent.mkdir(parents=True, exist_ok=True)
+                tmp = cand.with_suffix(".tmp-kremiere")
+                tmp.write_bytes(payload)
+                tmp.replace(cand)
+                placed = cand
+                break
+            except OSError:
+                continue
+        if placed is None:
+            result["status"] = "skipped-not-writable"
+            return result
+        result["plugin_path"] = str(placed)
+        result["in_install_styles"] = exe is not None and placed == _plugin_candidates(profile, exe)[0]
+        current = _kdeglobals_parser(kdeglobals_path(profile)).get("KDE", "widgetStyle", fallback=None)
+        if current is not None and current.lower() not in _BREEZE_THEME_NAMES:
+            result["status"] = "applied-plugin-user-style-kept"
+            return result
+        _write_kdeglobals(profile, "KDE", "widgetStyle", STYLE_PLUGIN_NAME)
+        result["status"] = "applied"
+        return result
+    current = _kdeglobals_parser(kdeglobals_path(profile)).get("KDE", "widgetStyle", fallback=None)
+    if current is not None and current.lower() == STYLE_PLUGIN_NAME:
+        restore = original_style if (original_style is not None and original_style.lower() not in _BREEZE_THEME_NAMES) else None
+        _write_kdeglobals(profile, "KDE", "widgetStyle", restore)
+        result["status"] = "restored"
+    src_hash = _file_sha256(src) if src.is_file() else None
+    for cand in _plugin_candidates(profile, exe):
+        if cand.is_file() and (src_hash is None or _file_sha256(cand) == src_hash):
+            cand.unlink(missing_ok=True)
+    return result
+
+
+def _bundled_font_bytes():
+    import base64
+    encoded = _assets_dir() / "fonts" / "SourceSans3-Regular.ttf.b64"
+    if not encoded.is_file():
+        return None
+    return base64.b64decode(encoded.read_text(encoding="ascii"), validate=True)
+
+
+def _font_target_path():
+    import os
+    import sys
+    if sys.platform == "win32":
+        root = os.environ.get("LOCALAPPDATA")
+        base = Path(root) if root else Path.home() / "AppData" / "Local"
+        return base / "Microsoft" / "Windows" / "Fonts" / FONT_FILE
+    return Path.home() / ".local" / "share" / "fonts" / FONT_FILE
+
+
+def _set_user_font_registration(filename):
+    import winreg
+    key = winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows NT\CurrentVersion\Fonts", 0, winreg.KEY_SET_VALUE)
+    try:
+        winreg.SetValueEx(key, FONT_FAMILY + " (TrueType)", 0, winreg.REG_SZ, filename)
+    finally:
+        winreg.CloseKey(key)
+
+
+def _remove_user_font_registration(filename):
+    import winreg
+    try:
+        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows NT\CurrentVersion\Fonts", 0, winreg.KEY_SET_VALUE)
+    except FileNotFoundError:
+        return
+    try:
+        try:
+            current = winreg.QueryValueEx(key, FONT_FAMILY + " (TrueType)")[0]
+        except FileNotFoundError:
+            current = None
+        if current == filename:
+            winreg.DeleteValue(key, FONT_FAMILY + " (TrueType)")
+    finally:
+        winreg.CloseKey(key)
+
+
+def install_font(enabled=True):
+    """Install/remove the bundled Source Sans 3 as a per-user font.
+
+    The style plugin sets this family as the Kdenlive application font;
+    the font must be visible to the Kdenlive process, hence a real
+    per-user install (never a system-wide one). Removal only deletes
+    the file when its bytes match the bundled font exactly.
+    """
+    import subprocess
+    import sys
+    raw = _bundled_font_bytes()
+    if raw is None:
+        return "skipped-font-missing"
+    target = _font_target_path()
+    if enabled:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.is_file() or target.read_bytes() != raw:
+            target.write_bytes(raw)
+        if sys.platform == "win32":
+            _set_user_font_registration(FONT_FILE)
+        elif sys.platform.startswith("linux"):
+            import shutil
+            if shutil.which("fc-cache"):
+                try:
+                    subprocess.run(["fc-cache", "-f", str(target.parent)], timeout=30, capture_output=True)
+                except (OSError, subprocess.SubprocessError):
+                    pass
+        return "installed"
+    if target.is_file() and _file_sha256(target) == _file_sha256_bytes(raw):
+        target.unlink(missing_ok=True)
+        if sys.platform == "win32":
+            _remove_user_font_registration(FONT_FILE)
+        return "removed"
+    return "noop"
+
+
+def _file_sha256_bytes(raw):
+    import hashlib
+    return hashlib.sha256(raw).hexdigest()
+
+
+def cleanup_native(profile, active=None):
+    """Remove files install_style_plugin/install_font/apply_icon_theme placed."""
+    import shutil
+    shutil.rmtree(icon_theme_dir(profile), ignore_errors=True)
+    active = active or {}
+    style = active.get("native_style") or {}
+    recorded = style.get("plugin_path")
+    candidates = list(_plugin_candidates(profile, None))
+    if recorded:
+        candidates.append(Path(recorded))
+    src = _assets_dir() / "native" / STYLE_Dll
+    src_hash = _file_sha256(src) if src.is_file() else None
+    for cand in dict.fromkeys(candidates):
+        if cand.is_file() and (src_hash is None or _file_sha256(cand) == src_hash):
+            cand.unlink(missing_ok=True)
+    if str(active.get("native_font", "")).startswith("installed"):
+        install_font(False)
+    return "cleaned"
