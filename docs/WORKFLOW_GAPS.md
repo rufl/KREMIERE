@@ -224,6 +224,17 @@ Kdenlive return and real-footage acceptance remain pending.
   plugin renders custom controls. Editor menubar visual capture and
   C++-painted surfaces remain open.
 
+## Changes implemented in v1.37.0
+
+- **Menu submenus + dialog widget polish round 2**: Sequence > Tracks
+  and Timeline Preview, View > Monitor Overlay (native capsule menus,
+  Premiere labels); style plugin draws dark menu frames, accent tab
+  underlines, header borders and custom arrows, grey menubar hover,
+  Link colour fixed to #4096f3. Verified: patcher tests incl. new
+  submenu test; real-binary launch 35s alive, no KXmlGui errors.
+  Editor visual capture of the opened submenus and C++-painted
+  timeline/monitor surfaces remain open.
+
 ## Changes implemented in v1.35.0
 
 - **Editor defaults + workspace activation (config-side)**: dock tabs

@@ -121,9 +121,8 @@ class CycleTest(unittest.TestCase):
         # Premiere Edit: Delete (Clear) + Duplicate selected clip.
         for a in ("delete_selected_item", "duplicate_clip"):
             self.assertIn(a, actions("edit"))
-        # Premiere Sequence: add/delete tracks + sequence settings + render zone.
-        for a in ("insert_track", "delete_track", "timeline_settings", "prerender_timeline_zone"):
-            self.assertIn(a, actions("sequence"))
+        # Premiere Sequence: settings flat; tracks/render-zone in submenus (v1.37).
+        self.assertIn("timeline_settings", actions("sequence"))
         # Premiere Markers: clip + sequence marker management, split by separator.
         marks = list(by_name["markers"])
         names = [c.get("name") for c in marks]
@@ -136,9 +135,39 @@ class CycleTest(unittest.TestCase):
         # Window: panel toggles via the dynamic dock_actions list placeholder.
         lists = [a.get("name") for a in by_name["window"].findall("ActionList")]
         self.assertIn("dock_actions", lists)
-        # View: fullscreen + monitor overlays (Premiere Viewer settings).
-        for a in ("fullscreen", "monitor_overlay_tc", "monitor_overlay_fps", "monitor_overlay_markers"):
-            self.assertIn(a, actions("view"))
+        # View: fullscreen flat; monitor overlays in submenu (v1.37 test below).
+        self.assertIn("fullscreen", actions("view"))
+        self.assertIn("monitor_fullscreen", actions("view"))
+    def test_v137_menubar_submenus(self):
+        (self.gui / "kdenliveui.rc").unlink()
+        self.assertEqual(self.run_apply(), 0)
+        mb = ET.parse(str(self.gui / "menubar.xml")).getroot().find("Menubar")
+        by_name = {m.get("name"): m for m in mb.findall("Menu")}
+        def submenu(menu, sub):
+            for m in by_name[menu].findall("Menu"):
+                if m.get("name") == sub:
+                    return m
+            return None
+        def sub_actions(menu, sub):
+            m = submenu(menu, sub)
+            self.assertIsNotNone(m, sub)
+            return m, [a.get("name") for a in m.findall("Action")]
+        # Sequence > Tracks (native timeline_tracks capsule).
+        m, acts = sub_actions("sequence", "timeline_tracks")
+        self.assertEqual(m.find("text").text, "Tracks")
+        for a in ("master_effects", "insert_track", "delete_track", "switch_track_lock", "fit_all_tracks"):
+            self.assertIn(a, acts)
+        self.assertGreaterEqual(len(m.findall("Separator")), 3)
+        # Sequence > Timeline Preview (native timeline_preview capsule).
+        m, acts = sub_actions("sequence", "timeline_preview")
+        self.assertEqual(m.find("text").text, "Timeline Preview")
+        for a in ("prerender_timeline_zone", "stop_prerender_timeline", "clear_render_timeline_zone"):
+            self.assertIn(a, acts)
+        # View > Monitor Overlay (native monitor_config_overlay capsule).
+        m, acts = sub_actions("view", "monitor_config_overlay")
+        self.assertEqual(m.find("text").text, "Monitor Overlay")
+        for a in ("monitor_overlay", "monitor_overlay_tc", "monitor_overlay_fps", "monitor_overlay_clipjobs"):
+            self.assertIn(a, acts)
     def test_shortcuts_xml_creates_missing_key_and_text_variant(self):
         root = ET.Element("gui", {"name": "kdenlive"})
         sc1 = ET.SubElement(root, "shortcut", {"name": "tool_selection"})

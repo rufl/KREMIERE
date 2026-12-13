@@ -90,7 +90,7 @@ public:
             pal.setColor(group, QPalette::Button, disabled ? kWindow : kButton);
             pal.setColor(group, QPalette::ButtonText, text);
             pal.setColor(group, QPalette::BrightText, QColor(255, 255, 255));
-            pal.setColor(group, QPalette::Link, QColor(64, 150, 63));
+            pal.setColor(group, QPalette::Link, QColor(64, 150, 243));
             pal.setColor(group, QPalette::Highlight, kAccent);
             pal.setColor(group, QPalette::HighlightedText, QColor(255, 255, 255));
             pal.setColor(group, QPalette::PlaceholderText, kTextFaint);
@@ -108,7 +108,7 @@ public:
             || qobject_cast<QTabBar *>(widget) != nullptr) {
             widget->setFont(premiereFont(9));
         }
-        if (widget->inherits("QMenu")) {
+        if (widget->inherits("QMenu") || widget->inherits("QMenuBar")) {
             // Premiere menu selection: raised dark grey, not accent blue.
             QPalette pal = widget->palette();
             pal.setColor(QPalette::Active, QPalette::Highlight, QColor(61, 61, 61));
@@ -210,6 +210,39 @@ public:
             painter->restore();
             return;
         }
+        if (element == PE_FrameMenu) {
+            painter->save();
+            painter->setPen(QPen(kBorder, 1));
+            painter->setBrush(QBrush(kWindow));
+            painter->drawRect(option->rect.adjusted(0, 0, -1, -1));
+            painter->restore();
+            return;
+        }
+        if (element == PE_IndicatorArrowDown || element == PE_IndicatorArrowUp
+            || element == PE_IndicatorArrowLeft || element == PE_IndicatorArrowRight) {
+            const bool enabled = (option->state & QStyle::State_Enabled) != 0;
+            const QRect r = option->rect;
+            const int cx = r.center().x();
+            const int cy = r.center().y();
+            const int s = qMax(3, qMin(r.width(), r.height()) / 3);
+            QPainterPath tri;
+            if (element == PE_IndicatorArrowDown) {
+                tri.moveTo(cx - s, cy - s / 2); tri.lineTo(cx + s, cy - s / 2); tri.lineTo(cx, cy + s / 2);
+            } else if (element == PE_IndicatorArrowUp) {
+                tri.moveTo(cx - s, cy + s / 2); tri.lineTo(cx + s, cy + s / 2); tri.lineTo(cx, cy - s / 2);
+            } else if (element == PE_IndicatorArrowRight) {
+                tri.moveTo(cx - s / 2, cy - s); tri.lineTo(cx - s / 2, cy + s); tri.lineTo(cx + s / 2, cy);
+            } else {
+                tri.moveTo(cx + s / 2, cy - s); tri.lineTo(cx + s / 2, cy + s); tri.lineTo(cx - s / 2, cy);
+            }
+            tri.closeSubpath();
+            painter->save();
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(QBrush(enabled ? kText : kTextFaint));
+            painter->drawPath(tri);
+            painter->restore();
+            return;
+        }
         QProxyStyle::drawPrimitive(element, option, painter, widget);
     }
 
@@ -242,6 +275,31 @@ public:
                     painter->fillRect(QRect(rect.x() + 1, rect.y() + 1, w - 2, rect.height() - 2), QBrush(kAccent));
                 }
             }
+            painter->restore();
+            return;
+        }
+        if (element == CE_TabBarTab) {
+            QProxyStyle::drawControl(element, option, painter, widget);
+            if (widget != nullptr && widget->inherits("QTabBar")
+                && (option->state & QStyle::State_Selected) != 0) {
+                const QTabBar *bar = (const QTabBar *)widget;
+                const QRect r = option->rect;
+                painter->save();
+                painter->setPen(Qt::NoPen);
+                if (bar->shape() == QTabBar::RoundedNorth || bar->shape() == QTabBar::TriangularNorth) {
+                    painter->fillRect(QRect(r.x() + 6, r.bottom() - 1, r.width() - 12, 2), QBrush(kAccent));
+                } else if (bar->shape() == QTabBar::RoundedSouth) {
+                    painter->fillRect(QRect(r.x() + 6, r.y(), r.width() - 12, 2), QBrush(kAccent));
+                }
+                painter->restore();
+            }
+            return;
+        }
+        if (element == CE_HeaderSection) {
+            QProxyStyle::drawControl(element, option, painter, widget);
+            painter->save();
+            painter->setPen(QPen(kBorder, 1));
+            painter->drawLine(option->rect.bottomLeft(), option->rect.bottomRight());
             painter->restore();
             return;
         }

@@ -759,6 +759,23 @@ full parity is not achieved. Batch outputs and Hub windows do not close live
 interface gaps. Documentation only: no theme values, native Kdenlive code or
 runtime behavior changed; no new GUI acceptance or fidelity score is claimed.
 
+## v1.37.0 - 2026-12-13 - Menu submenus; style-plugin dialog round 2
+
+Menubar spec gains nested submenus using native Kdenlive capsule names
+verified in the 26.08.3 rc: Sequence > Tracks (timeline_tracks),
+Sequence > Timeline Preview (timeline_preview) and View > Monitor
+Overlay (monitor_config_overlay), replacing the flat entries added in
+v1.36.0. Tuple spec items emit nested Menu elements in both the create
+and merge builders. Style plugin round 2: menu-bar selection joins
+menus on raised grey, PE_FrameMenu draws the dark panel frame with a
+#303030 border, indicator arrows (combo/submenu) are drawn as Premiere
+text-coloured triangles, selected QTabBar tabs gain a 2px accent
+underline, header sections gain a bottom border, and a wrong green
+Link palette colour is corrected to #4096f3. Splash untouched.
+Runtime: disposable patched profile launched on real 26.08.3 with the
+rebuilt plugin; process alive 35s, no KXmlGui errors in log, generated
+menubar.xml carries the three nested submenus.
+
 ## v1.36.0 - 2026-12-13 - Premiere menu contents; dialog/menu polish in style plugin
 
 Menubar spec expanded to Premiere contents using only action ids verified

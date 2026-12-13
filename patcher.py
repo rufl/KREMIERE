@@ -18,7 +18,7 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-PATCHER_VERSION = "1.36.0"
+PATCHER_VERSION = "1.37.0"
 MARKER_ATTR = "kremiere_premiere"
 
 # Premiere Pro defaults -> Kdenlive action ids that already exist in a user's
@@ -181,8 +181,17 @@ MENUBAR_ACTIONS = {
              "separator", "renamefile", "replace_clip", "reload_clip", "edit_clip",
              "separator", "clip_enable_all", "clip_disable_all", "duplicate_clip", "save_to_bin"],
     "sequence": ["insert_to_in_point", "overwrite_to_in_point", "remove_lift", "remove_extract",
-                 "cut_timeline_clip", "separator", "insert_track", "delete_track",
-                 "timeline_settings", "separator", "prerender_timeline_zone"],
+                 "cut_timeline_clip", "separator",
+                 ("timeline_tracks", "Tracks", ["master_effects", "insert_track", "delete_track",
+                    "switch_target_stream", "fit_all_tracks", "separator", "select_track",
+                    "select_all_tracks", "unselect_all_tracks", "separator",
+                    "switch_track_disabled", "switch_all_track_disabled",
+                    "switch_track_lock", "switch_all_track_lock", "separator",
+                    "switch_active_target", "switch_all_targets", "activate_all_targets"]),
+                 "timeline_settings", "separator",
+                 ("timeline_preview", "Timeline Preview", ["prerender_timeline_zone",
+                    "stop_prerender_timeline", "set_render_timeline_zone",
+                    "unset_render_timeline_zone", "clear_render_timeline_zone"])],
     "markers": ["add_marker_guide_quickly", "add_clip_marker", "edit_clip_marker",
                 "delete_clip_marker", "delete_all_clip_markers", "separator",
                 "add_sequence_marker", "edit_sequence_marker", "delete_sequence_marker",
@@ -191,7 +200,9 @@ MENUBAR_ACTIONS = {
                  "add_color_clip", "separator", "add_subtitle"],
     "view": ["view_zoom_in", "view_zoom_out", "zoom_fit", "separator",
              "fullscreen", "monitor_fullscreen", "separator",
-             "monitor_overlay_tc", "monitor_overlay_fps", "monitor_overlay_markers"],
+             ("monitor_config_overlay", "Monitor Overlay", ["monitor_overlay",
+                "monitor_overlay_tc", "monitor_overlay_fps", "monitor_overlay_markers",
+                "monitor_overlay_audiothumb", "monitor_overlay_clipjobs"])],
     "window": ["load_layouts", "save_layout", "manage_layout", "separator",
                "show_titlebars", "list:dock_actions"],
     "help": ["help_contents", "help_about_app"],
@@ -301,6 +312,19 @@ def _add_menu_items(menu, name):
     for item in MENUBAR_ACTIONS.get(name, []):
         if item == "separator":
             ET.SubElement(menu, "Separator")
+            continue
+        if isinstance(item, tuple):
+            # Nested submenu (native capsule name, Premiere label); children
+            # are plain action ids / "separator", all verified in 26.08.3 rc.
+            sub_name, sub_text, sub_items = item
+            submenu = ET.SubElement(menu, "Menu", {"name": sub_name})
+            st = ET.SubElement(submenu, "text"); st.text = sub_text
+            for sub in sub_items:
+                if sub == "separator":
+                    ET.SubElement(submenu, "Separator")
+                else:
+                    ET.SubElement(submenu, "Action", {"name": sub})
+            emitted += 1
             continue
         if item.startswith("list:"):
             ET.SubElement(menu, "ActionList", {"name": item[5:]})
