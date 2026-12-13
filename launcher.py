@@ -55,7 +55,7 @@ class LauncherApp:
         self.tk, self.ttk, self.root = tk, ttk, root
         self.service = service or LauncherService()
         self.events = queue.Queue(); self.busy = False
-        self.current_version = None; self.buttons = []; self.changed_installation = False
+        self.current_version = None; self.buttons = []; self.changed_installation = False; self._auto_applied = False
         self.settings = self.service.state.get("preferences", {})
         active = self.service.state.get("active", {})
         profile = active.get("profile") or native_profile()
@@ -268,7 +268,7 @@ class LauncherApp:
             if self.changed_installation:
                 warnings.append("Kdenlive changed since patching. Unpatch or reapply before launch.")
             if newer(patcher.PATCHER_VERSION, active["patcher_version"]):
-                warnings.append("A newer Kremiere patch is installed locally. Reapply to use it.")
+                warnings.append("A newer Kremiere patch is installed locally; it applies automatically on detect.")
             self.patch_status.set(f"{active['status'].capitalize()} · Kdenlive {active['kdenlive_version']} · patch {active['patcher_version']}\nOriginal settings backup: {active['baseline']}" + ("\n" + " ".join(warnings) if warnings else ""))
         else:
             self.patch_status.set("No launcher patch is active. Your current settings become the restore baseline.")
@@ -303,6 +303,13 @@ class LauncherApp:
                 self.status.set(f"Kdenlive {version or '(version unavailable)'} detected." + (" Installation changed since patching; back up & patch again before launch." if changed else ""))
             else:
                 self.status.set("Kdenlive was not found. Browse to a portable install or use Kdenlive downloads.")
+            active = self.service.state.get("active") or {}
+            if (result and active and not self._auto_applied and not changed
+                    and newer(patcher.PATCHER_VERSION, active.get("patcher_version", ""))):
+                self._auto_applied = True
+                message = f"Kremiere {patcher.PATCHER_VERSION} is newer than active patch {active.get('patcher_version')}; applying latest patch."
+                self.status.set(message); self.write_log(message)
+                self.apply_patch(); return
             if self.auto_updates.get():
                 self.root.after(200, self.updates)
         self.work("Looking for Kdenlive…", task, done)
@@ -434,6 +441,7 @@ def main(argv=None):
     parser.add_argument("--verify-ui", action="store_true", help="initialize the desktop UI without applying patches and report bundled font availability")
     parser.add_argument("--status", action="store_true", help="print detected installations and saved launcher state without opening a window")
     parser.add_argument("--check-updates", action="store_true", help="print official update information without opening a window")
+    parser.add_argument("--apply-latest", action="store_true", help="apply the bundled patch with saved launcher preferences (no window); no-op when already current")
     parser.add_argument("--output", type=Path, help="write diagnostic JSON to this file (also works in the windowed executable)")
     args=parser.parse_args(argv)
     def report(value):
@@ -456,6 +464,19 @@ def main(argv=None):
     if args.check_updates:
         found=detect_installations(); version=installed_version(found[0]) if found else None
         report(check_updates(version)); return 0
+    if args.apply_latest:
+        service=LauncherService()
+        found=detect_installations(service.state.get("preferred_exe"))
+        if not found:
+            report({"patcher_version":patcher.PATCHER_VERSION, "status":"error", "error":"Kdenlive executable not found"}); return 1
+        try:
+            result=service.apply_latest(found[0], (service.state.get("active") or {}).get("profile"))
+        except Exception as exc:
+            report({"patcher_version":patcher.PATCHER_VERSION, "status":"error", "error":str(exc)}); return 1
+        record=result["record"]
+        report({"patcher_version":patcher.PATCHER_VERSION, "status":result["status"],
+                "kdenlive_version":record.get("kdenlive_version"), "executable":record.get("executable"),
+                "baseline":record.get("baseline"), "workspace":record.get("workspace")}); return 0
     try:
         import tkinter as tk
     except ImportError:

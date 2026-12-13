@@ -126,6 +126,48 @@ class LauncherCycleTest(unittest.TestCase):
                 root.after_cancel(pending)
             root.destroy()
 
+    def test_apply_latest_fresh_then_noops_when_current(self):
+        result=self.service.apply_latest(self.exe, self.profile)
+        self.assertEqual(result["status"], "applied")
+        self.assertEqual(result["record"]["patcher_version"], patcher.PATCHER_VERSION)
+        again=self.service.apply_latest(self.exe, self.profile)
+        self.assertEqual(again["status"], "already-current")
+        self.assertEqual(again["record"]["patched_utc"], result["record"]["patched_utc"])
+        self.service.unpatch()
+        self.assertEqual(self.rc.read_bytes(), self.original)
+
+    def test_detect_auto_applies_newer_patch(self):
+        import time
+        try:
+            import tkinter as tk
+        except ImportError:
+            self.skipTest("Tcl/Tk is not installed")
+        import launcher
+        self.apply(full_backup=False)
+        stale=self.service.state; stale["active"]["patcher_version"]="0.0.1"; self.service.save_state(stale)
+        root=tk.Tk(); root.withdraw()
+        try:
+            app=launcher.LauncherApp(root, self.service, auto_start=False)
+            app.exe.set(str(self.exe)); app.rc.set(str(self.rc))
+            app.data.set(str(self.data)); app.gui.set(str(self.gui))
+            app.backups.set(str(self.root / "gui-backups")); app.full_copy.set(False)
+            def drain():
+                deadline=time.monotonic() + 15
+                while app.busy and time.monotonic() < deadline:
+                    root.update(); time.sleep(0.02)
+                self.assertFalse(app.busy)
+            with patch("tkinter.messagebox.showerror") as error:
+                app.detect(); drain()
+                self.assertEqual(self.service.state["active"]["patcher_version"], patcher.PATCHER_VERSION)
+                self.assertIn("Patch applied", app.status.get())
+                error.assert_not_called()
+            self.service.unpatch()
+            self.assertEqual(self.rc.read_bytes(), self.original)
+        finally:
+            for pending in root.tk.call("after", "info"):
+                root.after_cancel(pending)
+            root.destroy()
+
     def test_companion_paths_and_selected_workspace_are_rolled_back(self):
         companion=self.install / "bin/glaxnimate.exe"; companion.write_bytes(b"fake companion")
         hub=self.install / "bin/kremiere-launcher.exe"; hub.write_bytes(b"fake hub")

@@ -598,6 +598,27 @@ class LauncherService:
         finally:
             self._leave_operation()
 
+    def apply_latest(self, executable, profile=None):
+        """Patch with saved preferences; no-op when already current on this exe."""
+        state = self.state
+        active = state.get("active")
+        profile = profile or (active or {}).get("profile") or native_profile()
+        exe = Path(executable)
+        if active and active.get("patcher_version") == patcher.PATCHER_VERSION and not self.installation_changed(exe):
+            return {"status": "already-current", "record": active}
+        prefs = state.get("preferences", {})
+        from workflows import load_settings
+        companions = load_settings(self.state_dir)
+        hub = str(Path(sys.executable).resolve()) if getattr(sys, "frozen", False) else None
+        record = self.patch(exe, profile,
+                            screen_size=patcher.parse_screen_size(prefs.get("screen_size", "1920x1080")),
+                            full_backup=prefs.get("full_backup", sys.platform == "win32"),
+                            breeze=prefs.get("breeze", True), backups=prefs.get("backups"),
+                            workspace=prefs.get("workspace") or (active or {}).get("workspace", "premiere_editing"),
+                            companion_config=companions, hub_executable=hub,
+                            neutral_theme=prefs.get("neutral_theme", True))
+        return {"status": "applied", "record": record}
+
     def unpatch(self):
         self._enter_operation()
         try:

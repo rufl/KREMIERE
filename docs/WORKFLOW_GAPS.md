@@ -212,6 +212,16 @@ Kdenlive return and real-footage acceptance remain pending.
   end-to-end Piper TTS synthesis with a real voice in TEMP. Details
   in the Canon C-Log 3 bullet below.
 
+## Changes implemented in v1.39.0
+
+- **Launcher applies the latest patch**: `LauncherService.apply_latest()`
+  patches with saved preferences and no-ops when the active record is already
+  at the bundled version on the same executable. GUI detection auto-applies
+  once per session when bundled `PATCHER_VERSION` is newer than the active
+  patch (not when the installation changed); `kremiere-launcher
+  --apply-latest` is the headless form. Original baseline preservation and
+  failure rollback are unchanged.
+
 ## Changes implemented in v1.36.0
 
 - **Premiere menu contents + dialog polish**: menubar lists now follow

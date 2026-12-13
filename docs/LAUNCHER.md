@@ -112,7 +112,11 @@ There is no background service or scheduled task after it closes.
   results remain cached with their date.
 - The installed executable's hash is compared with the last patched identity.
   A changed installation produces a warning and blocks launcher-driven opening
-  until the user unpatches or reapplies. A newer local patcher is also reported.
+  until the user unpatches or reapplies. When the bundled patcher is newer than
+  the active patch, opening the launcher detects Kdenlive and applies the latest
+  patch automatically (once per session, original baseline preserved); when the
+  installation changed since patching it still warns instead of auto-applying.
+  Headless equivalent: `kremiere-launcher --apply-latest`.
 
 Notices do not automatically download/install Kdenlive or replace the launcher.
 Use the official links. Publish a GitHub release or update the public source
