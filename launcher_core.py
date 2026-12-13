@@ -559,6 +559,16 @@ class LauncherService:
                     record["native_font"] = install_font(False)
                 else:
                     record["native_font"] = "noop"
+                try:
+                    from native_qml_patch import apply_qml_patch
+                    binpatch = apply_qml_patch(exe, backups / "binpatch",
+                                               enabled=bool(neutral_theme))
+                except Exception:
+                    binpatch = {"status": "error"}
+                record["native_qml_patch"] = binpatch
+                if binpatch.get("status") in ("applied", "already"):
+                    identity = fingerprint(exe)
+                    record["executable"] = identity
                 from workflows import configure_native
                 record["companion_bindings"] = configure_native(Path(profile["rc"]), companion_config or {}, hub_executable, active.get("companion_bindings") if active else None)
                 patcher.patch_shortcuts_xml(data)
@@ -567,6 +577,13 @@ class LauncherService:
                 if fingerprint(exe) != identity:
                     raise RuntimeError("Kdenlive changed while patching; retry after its updater finishes.")
             except Exception:
+                try:
+                    bp = record.get("native_qml_patch") or {}
+                    if bp.get("status") == "applied" and bp.get("backup_dir"):
+                        from native_qml_patch import restore_qml_patch
+                        restore_qml_patch(exe, Path(bp["backup_dir"]))
+                except Exception:
+                    pass
                 restore_snapshot(current, profile)
                 if active:
                     state["active"] = active
@@ -598,8 +615,18 @@ class LauncherService:
                 cleanup_result = cleanup_native(active["profile"], active)
             except Exception:
                 cleanup_result = "failed"
+            try:
+                from native_qml_patch import restore_qml_patch
+                bp = active.get("native_qml_patch") or {}
+                if bp.get("backup_dir"):
+                    binpatch_result = restore_qml_patch(
+                        Path(active["executable"]["path"]), Path(bp["backup_dir"]))
+                else:
+                    binpatch_result = {"status": "noop"}
+            except Exception:
+                binpatch_result = {"status": "failed"}
             state.pop("active")
-            state["last_unpatch"] = {"created_utc": utc_now(), "safety_snapshot": str(safety), "native_cleanup": cleanup_result}
+            state["last_unpatch"] = {"created_utc": utc_now(), "safety_snapshot": str(safety), "native_cleanup": cleanup_result, "native_qml_patch": binpatch_result}
             self.save_state(state)
             return str(safety)
         finally:

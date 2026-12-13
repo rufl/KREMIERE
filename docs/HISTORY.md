@@ -759,6 +759,33 @@ full parity is not achieved. Batch outputs and Hub windows do not close live
 interface gaps. Documentation only: no theme values, native Kdenlive code or
 runtime behavior changed; no new GUI acceptance or fidelity score is claimed.
 
+## v1.29.0 - 2026-12-13 - Embedded QML accent patch inside kdenlive.exe
+
+New `native_qml_patch.py` reaches the hardcoded accent colors that
+config, the KDE scheme and the Qt style plugin cannot: they live in
+QML resources compiled into `kdenlive.exe`, loaded by direct `qrc:`
+URLs (loose-file edits and QML import-path shadowing both verified
+dead ends on the installed 26.08.3 build). Same-length literal swaps
+only, gated on the loose QML sha256 recorded for the known build plus
+exact token counts: selected clip label to Premiere accent, on-monitor
+handle borders and fade handles to white, active split-track to
+accent. Zstd entries are recompressed to the exact original slot
+length (exact frame, in-frame empty-block flush padding, or trailing
+skippable frame); zero padding crashes Qt's resource reader on project
+load (verified live) and is never emitted. AudioZoomBar.qml has no
+exact-fit frame and is skipped as too-large; the missing-media red
+stays (status indicator). Original segments are backed up beside the
+launcher backups and restore is refused on any hash mismatch.
+Launcher `patch` records `native_qml_patch` status, refreshes the
+installation identity after patching, and `unpatch` restores segments
+before the rc baseline. Verified on disposable copies only: unit
+tests, segment decompression checks against a copy of the real
+executable (7 of 8 entries, restore hash-identical), and a patched
+copy launching with a test-suite project. 300 tests pass (3 skipped).
+Not a 1:1 acceptance: monitor geometry/automask/corner scenes have no
+per-scene GUI capture, and timeline/monitor custom painting remains
+upstream Kdenlive work.
+
 ## v1.28.0 - 2026-12-13 - Native skin layer: Spectrum icons, Qt style plugin, UI font
 
 Patching the binary-adjacent layers configuration cannot reach, all gated

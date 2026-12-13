@@ -48,6 +48,7 @@ def main():
         run([sys.executable,'-m','PyInstaller','--noconfirm','--onefile','--clean','--name','kremiere','patcher.py'])
         command=[sys.executable,'-m','PyInstaller','--noconfirm','--onefile','--clean','--name','kremiere-launcher']
         if sys.platform=='win32': command.append('--windowed')
+        command += ['--hidden-import','native_qml_patch']
         for name in ['SourceSans3-Regular.ttf.b64','LICENSE.md','PROVENANCE.json']:
             command += ['--add-data',str(ROOT/'assets/fonts'/name)+os.pathsep+'assets/fonts']
         for name in ['LICENSE','PROVENANCE.json']:

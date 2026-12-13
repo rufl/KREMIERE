@@ -202,6 +202,31 @@ class LauncherCycleTest(unittest.TestCase):
         self.assertFalse(theme.exists())
         self.service.unpatch()
         self.assertFalse(kg.is_file())
+    def test_native_qml_patch_applied_and_restored(self):
+        import hashlib
+        import native_qml_patch as nqp
+        fake = b'border.color: "#ff0000"\n'
+        saved = nqp.QML_PATCHES["ResizeHandle.qml"]
+        nqp.QML_PATCHES["ResizeHandle.qml"] = {
+            "sha256": hashlib.sha256(fake).hexdigest(),
+            "swaps": [(b"#ff0000", b"#ffffff", 1)],
+        }
+        try:
+            loose_dir = self.install / "bin/org/kde/kdenlive"
+            loose_dir.mkdir(parents=True)
+            (loose_dir / "ResizeHandle.qml").write_bytes(fake)
+            original_exe = b"PKHDR" + fake + b"SUFFIX"
+            self.exe.write_bytes(original_exe)
+            record = self.apply(full_backup=False)
+            self.assertEqual(record["native_qml_patch"]["status"], "applied")
+            self.assertEqual(self.exe.read_bytes(),
+                             b"PKHDR" + fake.replace(b"#ff0000", b"#ffffff") + b"SUFFIX")
+            self.assertFalse(self.service.installation_changed(self.exe))
+            self.service.unpatch()
+            self.assertEqual(self.exe.read_bytes(), original_exe)
+            self.assertEqual(self.service.state["last_unpatch"]["native_qml_patch"]["status"], "restored")
+        finally:
+            nqp.QML_PATCHES["ResizeHandle.qml"] = saved
 
     def test_user_icon_theme_and_widget_style_are_never_overwritten(self):
         from native_appearance import kdeglobals_path

@@ -1,0 +1,497 @@
+"""In-place patch of Kdenlive's embedded QML resources.
+
+Kdenlive loads timeline/monitor QML from Qt resources compiled into
+kdenlive.exe (``qrc:/qt/qml/org/kde/kdenlive/...``); loose copies under
+``bin/org/kde/kdenlive/`` are never read for those URLs, and QML import-path
+shadowing does not apply (no addImportPath call, direct qrc: loads). The
+only route to the hardcoded accent colors below is patching the resource
+segments inside the executable itself.
+
+Safety properties:
+- Same-length byte swaps only, so plain (uncompressed) entries keep their
+  length and zstd entries keep their decompressed length.
+- zstd entries are recompressed to fit the exact slot byte length:
+  exact frame, in-frame empty-block flush padding (3 bytes each), or a
+  trailing zstd skippable frame. Zero padding crashes Qt's resource
+  reader (verified live: access violation on project load); never
+  reintroduce it. Entries with no fit are skipped, never truncated.
+- Fail-closed gates: the loose QML file next to the exe must hash to the
+  recorded original for a known Kdenlive build, every swapped literal
+  must occur the recorded number of times, and a zstd frame must
+  decompress byte-identically to the loose file before it is patched.
+- Original segments are backed up before the first write; restore
+  verifies the patched segment hash before writing anything back.
+- Never raises for expected conditions (not writable, missing zstd,
+  version mismatch): returns a JSON-safe status dict for the launcher
+  record, mirroring native_appearance.install_style_plugin.
+"""
+import ctypes
+import ctypes.util
+import hashlib
+import json
+import os
+import pathlib
+
+# filename -> {sha256 of loose original, swaps: [(old, new, count)]}
+# Premiere Pro 26 Darkest tokens: accent #2f6bdf (selected clip label),
+# darker accent shade #2456b8 (secondary selection), white #ffffff
+# (on-monitor handles, fade handles, audio-zoom playhead).
+# Deliberately NOT swapped: Clip.qml "#ff0000" placeholder border
+# (missing/waiting/deleting media -- a status indicator, red in Premiere
+# too).
+QML_PATCHES = {
+    "Clip.qml": {
+        "sha256": "554bcd6e8e6b3a0bcf5b56a994f9e5c67d5447ed89a035aea07f84e127795ba0",
+        "swaps": [(b"#FFCC0000", b"#FF2F6BDF", 1),
+                  (b"#FF800000", b"#FF2456B8", 1),
+                  (b"#FF66FFFF", b"#FFFFFFFF", 2)],
+    },
+    "MonitorGeometryScene.qml": {
+        "sha256": "720cbe35bc663a20c41b618924bd65b1f01fc5180a6e6ac326de90646d081900",
+        "swaps": [(b"#ff0000", b"#ffffff", 2)],
+    },
+    "MonitorCornerScene.qml": {
+        "sha256": "3f09de1e5315bdb3ec453092a07f4d02ff7962c5541c0f63db5b4f9616596282",
+        "swaps": [(b"#ff0000", b"#ffffff", 1)],
+    },
+    "MonitorAutomask.qml": {
+        "sha256": "bb12bcb6acd841cf17bb728021232d1485e2686ef3e203388bb48a40ef247572",
+        "swaps": [(b"#ff0000", b"#ffffff", 1)],
+    },
+    "ResizeHandle.qml": {
+        "sha256": "f21f70e8f85a43438e307f72ab0c84119241d33dec8b9648717c20b1b5f29eb8",
+        "swaps": [(b"#ff0000", b"#ffffff", 1)],
+    },
+    "RotationHandle.qml": {
+        "sha256": "3e8e646c0a62a278fb85e7810b93e9fd7bf83a2290629d2f090810d0c46380f5",
+        "swaps": [(b"#ff0000", b"#ffffff", 1)],
+    },
+    "MonitorSplitTracks.qml": {
+        "sha256": "b6eae8260f8cde98cf6e846aefb7f03df2293f156b34a92ef0ffc391be06a245",
+        "swaps": [(b"#ff0000", b"#ffffff", 1),
+                  (b"#990000", b"#2f6bdf", 1)],
+    },
+    "AudioZoomBar.qml": {
+        "sha256": "028cec0a0e3f169b79794ac875c2b55504427ded7113dfa9794db096fa3ac66c",
+        "swaps": [(b"#99FF0000", b"#99FFFFFF", 1)],
+    },
+}
+
+ZSTD_MAGIC = bytes.fromhex("28b52ffd")
+MANIFEST_NAME = "manifest.json"
+
+
+def _sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def patch_content(name, content):
+    """Return patched bytes, or None when counts/gate do not match."""
+    spec = QML_PATCHES[name]
+    for old, new, _count in spec["swaps"]:
+        assert len(old) == len(new), (name, old, new)
+    out = content
+    for old, new, count in spec["swaps"]:
+        if content.count(old) != count:
+            return None
+        out = out.replace(old, new)
+    return out
+
+
+class _Zstd:
+    """zstd provider: ctypes libzstd (bundled with Kdenlive) or stdlib."""
+
+    def __init__(self, exe_dir=None):
+        self.lib = None
+        candidates = []
+        if exe_dir is not None:
+            candidates += [pathlib.Path(exe_dir) / "libzstd.dll",
+                           pathlib.Path(exe_dir) / "libzstd.so",
+                           pathlib.Path(exe_dir) / "libzstd.dylib"]
+        found = ctypes.util.find_library("zstd")
+        if found:
+            candidates.append(found)
+        candidates += ["libzstd.so.1", "libzstd.dylib"]
+        for cand in candidates:
+            try:
+                self.lib = ctypes.CDLL(str(cand))
+                break
+            except OSError:
+                continue
+        if self.lib is not None:
+            lib = self.lib
+            lib.ZSTD_createCCtx.restype = ctypes.c_void_p
+            lib.ZSTD_freeCCtx.restype = ctypes.c_size_t
+            lib.ZSTD_CCtx_setParameter.restype = ctypes.c_size_t
+            lib.ZSTD_compressBound.restype = ctypes.c_size_t
+            lib.ZSTD_compress2.restype = ctypes.c_size_t
+            lib.ZSTD_createDStream.restype = ctypes.c_void_p
+            lib.ZSTD_freeDStream.restype = ctypes.c_size_t
+            lib.ZSTD_initDStream.restype = ctypes.c_size_t
+            lib.ZSTD_decompressStream.restype = ctypes.c_size_t
+            lib.ZSTD_isError.restype = ctypes.c_uint
+            lib.ZSTD_compressStream2.restype = ctypes.c_size_t
+            lib.ZSTD_CCtx_setPledgedSrcSize.restype = ctypes.c_size_t
+        else:
+            try:
+                from compression import zstd as _stdlib_zstd  # Python 3.14+
+                self.stdlib = _stdlib_zstd
+            except ImportError:
+                self.stdlib = None
+
+    @property
+    def available(self):
+        return self.lib is not None or getattr(self, "stdlib", None) is not None
+
+    def _apply_params(self, ctx, level, params):
+        lib = self.lib
+        lib.ZSTD_CCtx_setParameter(ctypes.c_void_p(ctx), 100, level)
+        for param_id, value in (params or {}).items():
+            lib.ZSTD_CCtx_setParameter(ctypes.c_void_p(ctx), param_id, value)
+
+    def compress(self, data, level=19, params=None):
+        if self.lib is not None:
+            lib = self.lib
+            bound = lib.ZSTD_compressBound(len(data))
+            out = (ctypes.c_char * bound)()
+            ctx = lib.ZSTD_createCCtx()
+            try:
+                self._apply_params(ctx, level, params)
+                n = lib.ZSTD_compress2(ctypes.c_void_p(ctx), out, bound,
+                                       data, len(data))
+            finally:
+                lib.ZSTD_freeCCtx(ctypes.c_void_p(ctx))
+            if lib.ZSTD_isError(ctypes.c_size_t(n)):
+                raise OSError("zstd compress failed")
+            return out.raw[:n]
+        return self.stdlib.ZstdCompressor(level=level).compress(data)
+
+    def compress_flush(self, data, level, params, flushes):
+        """Compress with ``flushes`` empty blocks before the final block.
+
+        Each empty block adds exactly 3 bytes, letting the frame be
+        padded in-frame to an exact slot length. Returns None on the
+        stdlib provider (no empty-flush API we rely on).
+        """
+        if self.lib is None:
+            return self.compress(data, level=level) if flushes == 0 else None
+        lib = self.lib
+
+        class InBuf(ctypes.Structure):
+            _fields_ = [("src", ctypes.c_void_p), ("size", ctypes.c_size_t),
+                        ("pos", ctypes.c_size_t)]
+
+        class OutBuf(ctypes.Structure):
+            _fields_ = [("dst", ctypes.c_void_p), ("size", ctypes.c_size_t),
+                        ("pos", ctypes.c_size_t)]
+
+        bound = lib.ZSTD_compressBound(len(data)) + 3 * flushes + 64
+        out = (ctypes.c_char * bound)()
+        chunk = (ctypes.c_char * 131072)()
+        ctx = lib.ZSTD_createCCtx()
+        result = bytearray()
+        try:
+            self._apply_params(ctx, level, params)
+            lib.ZSTD_CCtx_setPledgedSrcSize(ctypes.c_void_p(ctx), len(data))
+            src = (ctypes.c_char * max(len(data), 1)).from_buffer_copy(data)
+            steps = [(data, 1)] + [(b"", 1)] * flushes + [(b"", 2)]
+            for payload, mode in steps:
+                if payload:
+                    ib = InBuf(ctypes.cast(src, ctypes.c_void_p), len(payload), 0)
+                else:
+                    ib = InBuf(None, 0, 0)
+                while True:
+                    ob = OutBuf(ctypes.cast(chunk, ctypes.c_void_p), 131072, 0)
+                    ret = lib.ZSTD_compressStream2(ctypes.c_void_p(ctx),
+                                                   ctypes.byref(ob),
+                                                   ctypes.byref(ib), mode)
+                    if lib.ZSTD_isError(ctypes.c_size_t(ret)):
+                        raise OSError("zstd compress failed")
+                    result += chunk.raw[:ob.pos]
+                    if mode == 2:
+                        if ret == 0:
+                            break
+                    elif ib.pos >= ib.size:
+                        break
+            return bytes(result)
+        finally:
+            lib.ZSTD_freeCCtx(ctypes.c_void_p(ctx))
+
+    def decompress_frame(self, buf, offset, cap):
+        """Decompress one frame at ``offset``; (bytes, consumed) or None.
+
+        Returns None when output would exceed ``cap`` or the frame is
+        invalid. ``consumed`` is the exact compressed frame length.
+        """
+        if self.lib is not None:
+            return self._decompress_ctypes(buf, offset, cap)
+        return self._decompress_stdlib(buf, offset, cap)
+
+    def _decompress_ctypes(self, buf, offset, cap):
+        lib = self.lib
+
+        class InBuf(ctypes.Structure):
+            _fields_ = [("src", ctypes.c_void_p), ("size", ctypes.c_size_t),
+                        ("pos", ctypes.c_size_t)]
+
+        class OutBuf(ctypes.Structure):
+            _fields_ = [("dst", ctypes.c_void_p), ("size", ctypes.c_size_t),
+                        ("pos", ctypes.c_size_t)]
+
+        window = min(len(buf) - offset, max(cap * 2 + 65536, 1))
+        src = (ctypes.c_char * window).from_buffer_copy(buf[offset:offset + window])
+        stream = lib.ZSTD_createDStream()
+        try:
+            lib.ZSTD_initDStream(ctypes.c_void_p(stream))
+            ib = InBuf(ctypes.cast(src, ctypes.c_void_p), window, 0)
+            chunk = (ctypes.c_char * 65536)()
+            out = bytearray()
+            ret = 1
+            while ret != 0:
+                ob = OutBuf(ctypes.cast(chunk, ctypes.c_void_p), 65536, 0)
+                ret = lib.ZSTD_decompressStream(ctypes.c_void_p(stream),
+                                                ctypes.byref(ob), ctypes.byref(ib))
+                if lib.ZSTD_isError(ctypes.c_size_t(ret)):
+                    return None
+                out += chunk.raw[:ob.pos]
+                if len(out) > cap:
+                    return None
+            return bytes(out), ib.pos
+        finally:
+            lib.ZSTD_freeDStream(ctypes.c_void_p(stream))
+
+    def _decompress_stdlib(self, buf, offset, cap):
+        window = min(len(buf) - offset, max(cap * 2 + 65536, 1))
+        decomp = self.stdlib.ZstdDecompressor()
+        try:
+            out = decomp.decompress(memoryview(buf[offset:offset + window]),
+                                    max_output_size=cap + 1)
+        except Exception:
+            return None
+        if len(out) > cap or not decomp.eof:
+            return None
+        return out, window - len(decomp.unused_data)
+
+
+def _locate(exe, content, zstd):
+    """Find ``content`` in ``exe`` plain or as one zstd frame.
+
+    Returns (offset, slot_len, kind) or None.
+    """
+    at = exe.find(content)
+    if at >= 0:
+        return at, len(content), "plain"
+    if zstd is None or not zstd.available:
+        return None
+    i = exe.find(ZSTD_MAGIC)
+    while i >= 0:
+        got = zstd.decompress_frame(exe, i, len(content))
+        if got is not None and got[0] == content:
+            return i, got[1], "zstd"
+        i = exe.find(ZSTD_MAGIC, i + 1)
+    return None
+
+
+def _fit_frame(zstd, patched, slot_len, level, params):
+    frame = zstd.compress(patched, level=level, params=params)
+    pad = slot_len - len(frame)
+    if pad == 0:
+        return frame
+    if pad >= 8:
+        header = (0x184D2A5E).to_bytes(4, "little")
+        header += (pad - 8).to_bytes(4, "little")
+        return frame + header + bytes(pad - 8)
+    if pad > 0 and pad % 3 == 0 and hasattr(zstd, "compress_flush"):
+        flushed = zstd.compress_flush(patched, level, params, pad // 3)
+        if flushed is not None and len(flushed) == slot_len:
+            return flushed
+    return None
+
+
+def _segment_for(kind, patched, slot_len, zstd):
+    if kind == "plain":
+        return patched
+    candidates = [(level, None) for level in (19, 22, 20, 21)]
+    # ZSTD_c_windowLog=101, ZSTD_c_minMatch=105, ZSTD_c_strategy=107,
+    # ZSTD_c_contentSizeFlag=200. Search runs in order of preference
+    # (frames closest to Kdenlive's own rcc output first) and stops at
+    # the first exact/skippable/flush fit; FCS-less frames are last
+    # resort because Qt then cannot size its output buffer up front.
+    for level in (19, 22):
+        for strategy in (7, 8, 9, 6):
+            for window_log in (23, 21):
+                candidates.append((level, {101: window_log, 107: strategy}))
+    for level in (19, 22):
+        for strategy in (8, 9):
+            for min_match in (3, 4):
+                candidates.append((level, {105: min_match, 107: strategy}))
+    for level in (19, 22, 20, 21):
+        candidates.append((level, {200: 0}))
+    for level in (19, 22):
+        for strategy in (8, 9):
+            candidates.append((level, {107: strategy, 200: 0}))
+    for level, params in candidates:
+        fitted = _fit_frame(zstd, patched, slot_len, level, params)
+        if fitted is not None:
+            return fitted
+    return None
+
+
+def _write_exe(exe_path, data):
+    tmp = exe_path.with_suffix(".tmp-kremiere-binpatch")
+    try:
+        tmp.write_bytes(data)
+        os.replace(tmp, exe_path)
+    finally:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+
+
+def apply_qml_patch(exe, backup_dir, loose_dir=None, enabled=True, zstd=None):
+    """Patch embedded QML accent colors in ``exe`` (see module docstring).
+
+    ``loose_dir`` defaults to ``
+    ``exe``/org/kde/kdenlive (the Windows install layout). With
+    ``enabled=False`` an existing manifest is restored instead.
+    """
+    exe_path = pathlib.Path(exe).resolve()
+    backup_dir = pathlib.Path(backup_dir)
+    result = {"status": "noop", "backup_dir": str(backup_dir), "entries": []}
+    if not enabled:
+        if (backup_dir / MANIFEST_NAME).is_file():
+            return restore_qml_patch(exe_path, backup_dir)
+        return result
+    if not exe_path.is_file():
+        result["status"] = "skipped-exe-missing"
+        return result
+    loose_dir = (pathlib.Path(loose_dir) if loose_dir is not None
+                 else exe_path.parent / "org" / "kde" / "kdenlive")
+    if zstd is None:
+        zstd = _Zstd(exe_path.parent)
+    try:
+        exe_bytes = bytearray(exe_path.read_bytes())
+    except OSError:
+        result["status"] = "skipped-exe-unreadable"
+        return result
+    planned = []
+    for name, spec in QML_PATCHES.items():
+        entry = {"file": name, "status": "pending"}
+        result["entries"].append(entry)
+        loose_path = loose_dir / name
+        if not loose_path.is_file():
+            entry["status"] = "skipped-no-loose-qml"
+            continue
+        try:
+            loose = loose_path.read_bytes()
+        except OSError:
+            entry["status"] = "skipped-no-loose-qml"
+            continue
+        if _sha256(loose) != spec["sha256"]:
+            entry["status"] = "skipped-version-mismatch"
+            continue
+        patched = patch_content(name, loose)
+        if patched is None:
+            entry["status"] = "skipped-token-count"
+            continue
+        located = _locate(bytes(exe_bytes), patched, zstd)
+        if located is not None:
+            entry["status"] = "already"
+            entry["offset"], entry["slot_len"], entry["kind"] = located
+            continue
+        located = _locate(bytes(exe_bytes), loose, zstd)
+        if located is None:
+            entry["status"] = "skipped-not-found"
+            continue
+        offset, slot_len, kind = located
+        new_segment = _segment_for(kind, patched, slot_len, zstd)
+        if new_segment is None:
+            entry["status"] = "skipped-too-large" if kind == "zstd" else "skipped-not-found"
+            continue
+        orig_segment = bytes(exe_bytes[offset:offset + slot_len])
+        entry.update(status="patched", offset=offset, slot_len=slot_len,
+                     kind=kind, orig_sha256=_sha256(orig_segment),
+                     patched_sha256=_sha256(new_segment))
+        planned.append((entry, offset, slot_len, new_segment, orig_segment))
+    if not planned:
+        result["status"] = ("already" if any(e["status"] == "already"
+                                             for e in result["entries"])
+                            else "noop")
+        return result
+    try:
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        manifest_entries = []
+        for entry, offset, slot_len, new_segment, orig_segment in planned:
+            seg_name = entry["file"] + ".orig.bin"
+            (backup_dir / seg_name).write_bytes(orig_segment)
+            manifest_entries.append({**entry, "orig_file": seg_name})
+        manifest = {"exe_path": str(exe_path),
+                    "exe_sha256_before": _sha256(bytes(exe_bytes)),
+                    "entries": manifest_entries}
+        (backup_dir / MANIFEST_NAME).write_text(
+            json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    except OSError:
+        result["status"] = "blocked-backup-unwritable"
+        return result
+    for _entry, offset, slot_len, new_segment, _orig in planned:
+        exe_bytes[offset:offset + slot_len] = new_segment
+    try:
+        _write_exe(exe_path, bytes(exe_bytes))
+    except OSError:
+        result["status"] = "blocked-not-writable"
+        return result
+    result["status"] = "applied"
+    return result
+
+
+def restore_qml_patch(exe, backup_dir):
+    """Write backed-up segments back into ``exe``.
+
+    Refuses (writing nothing) when any current segment differs from the
+    recorded patched hash -- e.g. Kdenlive was updated in between.
+    """
+    exe_path = pathlib.Path(exe).resolve()
+    backup_dir = pathlib.Path(backup_dir)
+    result = {"status": "noop", "backup_dir": str(backup_dir), "entries": []}
+    manifest_path = backup_dir / MANIFEST_NAME
+    if not manifest_path.is_file() or not exe_path.is_file():
+        return result
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        exe_bytes = bytearray(exe_path.read_bytes())
+    except (OSError, ValueError):
+        result["status"] = "refused-manifest-unreadable"
+        return result
+    planned = []
+    for entry in manifest.get("entries", []):
+        item = {"file": entry.get("file"), "status": "pending"}
+        result["entries"].append(item)
+        seg_path = backup_dir / str(entry.get("orig_file", ""))
+        if not seg_path.is_file():
+            item["status"] = "refused-backup-missing"
+            continue
+        orig_segment = seg_path.read_bytes()
+        if _sha256(orig_segment) != entry.get("orig_sha256"):
+            item["status"] = "refused-backup-corrupt"
+            continue
+        offset, slot_len = entry["offset"], entry["slot_len"]
+        current = bytes(exe_bytes[offset:offset + slot_len])
+        if _sha256(current) != entry.get("patched_sha256"):
+            item["status"] = "refused-segment-changed"
+            continue
+        item["status"] = "restored"
+        planned.append((offset, slot_len, orig_segment))
+    if any(e["status"] != "restored" for e in result["entries"]):
+        result["status"] = "refused"
+        return result
+    for offset, slot_len, orig_segment in planned:
+        exe_bytes[offset:offset + slot_len] = orig_segment
+    try:
+        _write_exe(exe_path, bytes(exe_bytes))
+    except OSError:
+        result["status"] = "blocked-not-writable"
+        return result
+    manifest_path.unlink(missing_ok=True)
+    result["status"] = "restored"
+    return result

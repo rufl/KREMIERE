@@ -212,6 +212,35 @@ Kdenlive return and real-footage acceptance remain pending.
   end-to-end Piper TTS synthesis with a real voice in TEMP. Details
   in the Canon C-Log 3 bullet below.
 
+## Changes implemented in v1.29.0
+
+- **Embedded QML accent patch (binary patching)**: `native_qml_patch.py`
+  patches the hardcoded accent colors that live in QML resources compiled
+  into `kdenlive.exe`. Audit of Kdenlive 26.08.3 (Windows) proved the
+  loose QML copies under `bin/org/kde/kdenlive/` and QML import-path
+  shadowing cannot reach these surfaces: every timeline/monitor root
+  loads by direct `qrc:` URL and the engine never calls
+  `addImportPath`. Same-length swaps only (selected clip label red to
+  Premiere accent `#2f6bdf`/`#2456b8`, on-monitor handle borders and
+  fade handles to white, active split-track to accent), gated on the
+  loose file sha256 and exact token counts, with original segments
+  backed up under the launcher backups dir and hash-verified restore
+  on unpatch. Zstd entries are recompressed to the exact original slot
+  length (exact frame, in-frame empty-block flush padding, or trailing
+  skippable frame). Zero padding was verified live to crash Qt's
+  resource reader (access violation on project load) and is never used.
+  `AudioZoomBar.qml` has no exact-fit frame at any searched
+  level/strategy/window setting and is skipped (`skipped-too-large`);
+  the missing-media placeholder red in `Clip.qml` is kept deliberately.
+  Verified: unit tests on disposable fixtures, segment-by-segment
+  decompression checks on a copy of the real 26.08.3 executable
+  (7 of 8 entries patched, restore hash-identical), and a patched copy
+  launching to the main window with a test-suite project loaded.
+  Geometry/automask/corner scenes activate on tool use and have no
+  per-scene GUI capture yet. Installing into `Program Files` needs
+  write access there; without it the patcher records
+  `blocked-not-writable` and the rest of the skin still applies.
+
 ## Changes implemented in v1.28.0
 
 - **Native skin layer**: Spectrum icon theme (`kremiere`, 47 mapped

@@ -116,6 +116,7 @@ native Kdenlive/KDE mechanisms (no binary/resource edits, no Adobe assets):
 | Icons (since v1.28.0) | User icon theme `kremiere` written to the XDG icons dir (`actions/32`, inheriting `breeze-dark` for unmapped names), selected via `[Icons] Theme` in `kdeglobals` (the shared KDE config next to `kdenliverc`, read by `KIconTheme::initTheme()`) | Adobe Spectrum glyphs (Apache-2.0, `fill` rewritten to `currentColor` so KDE recolors them on dark surfaces) mapped to Kdenlive action names; unmapped tools keep Breeze silhouettes |
 | Widget chrome/metrics (since v1.28.0) | Bundled Qt style plugin `kremiere.dll` (MinGW build, see below) copied to the install `styles` dir (falling back to the profile data `styles` dir, then the launcher passes `QT_PLUGIN_PATH`), selected via `[KDE] widgetStyle=kremiere` in `kdeglobals` (read by `KStyleManager::initStyle()`) | Premiere Darkest palette for all widget roles, Source Sans 3 9pt UI font, 20px toolbar/button icons, 12px scrollbars with rounded sliders, accent-filled checkboxes/radios, accent focus frames |
 | UI font (since v1.28.0) | Bundled Source Sans 3 installed per-user (Windows Fonts + registration, or `~/.local/share/fonts` on Linux) and set as application font by the style plugin's `polish(QApplication)` | Source Sans 3 (SIL OFL 1.1), same family the launcher uses |
+| Embedded QML accents (since v1.29.0) | In-place same-length patch of plain/zstd resource segments inside `kdenlive.exe` (`native_qml_patch.py`), gated on the loose QML file's sha256 and exact token counts; original segments backed up, restore verifies patched hashes | Selected clip label `#2f6bdf` (main) / `#2456b8` (secondary), on-monitor handle borders and fade handles `#ffffff`, active split-track `#2f6bdf`; the missing/deleting-media placeholder border stays red `#ff0000` (status indicator, red in Premiere too) |
 
 Greys/blues are Premiere 26 "Darkest" values measured and published by
 [FilmCraft](https://github.com/storytold/filmcraft/blob/main/crates/ui-egui/src/theme.rs)
@@ -141,12 +142,23 @@ MinGW-built and the installer refuses installs whose `Qt6Core.dll` is not
 `skipped-qt-abi`), leaving the user's style untouched. The UI-font audit
 stands (no font entry in `kdenlivesettings.kcfg`, no `KGlobalSettings`
 application in `main.cpp`), so the font is delivered per-user to the OS
-and applied by the style plugin. Remaining gaps against 1:1: Kdenlive's
-custom-painted timeline tracks/ruler/playhead, monitor overlays,
-waveforms (beyond clip bodies) and effect graphs are QML/custom painting
-that no config or Qt style reaches — those need upstream Kdenlive
-painting changes. `.kxmltheme` consumption by Kdenlive is still not
-verified in a live build, so the KDE scheme remains load-bearing.
+and applied by the style plugin. Since v1.29.0 the remaining hardcoded
+QML accent colors (selected-clip label, on-monitor handles, fade
+handles, split-track highlight) are patched in place inside the
+executable's Qt resources: Kdenlive loads those QML files via direct
+`qrc:` URLs, so neither loose-file edits nor QML import-path shadowing
+can reach them (both verified against the installed build). Zstd
+entries are recompressed to the exact original slot length (exact
+frame, in-frame empty-block flush padding, or a trailing skippable
+frame; zero padding crashes Qt's resource reader and is never used).
+Remaining gaps against 1:1: Kdenlive's custom-painted timeline
+tracks/ruler/playhead, monitor overlays, waveforms (beyond clip
+bodies) and effect graphs still need upstream Kdenlive painting
+changes; geometry/automask/corner monitor scenes load on tool
+activation and were verified by segment decompression plus a patched
+copy launching to the main window, not by per-scene GUI captures.
+`.kxmltheme` consumption by Kdenlive is still not verified in a live
+build, so the KDE scheme remains load-bearing.
 
 Extensions/mods research (2026-12-11): community Kdenlive themes (e.g.
 "Dark Mood") are plain `.colors` files — the same mechanism used here, with
