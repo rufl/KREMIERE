@@ -204,7 +204,10 @@ QML_PATCHES = {
     "Timeline.qml": {
         "sha256": "4e7ca3d8b22be42cc397cdae17c44cb7c8b29ad76e1ae7681397f74e6c55032a",
         "swaps": [(b"playhead.color = activePalette.windowText",
-                   b'playhead.color = "#5794ec"               ', 1)],
+                   b'playhead.color = "#5794ec"               ', 1),
+                  # v1.42.0: no active-track row tint (Premiere
+                  # targeted track shows only in its header badge).
+                  (b"highlight.b, 0.2)", b"highlight.b, 0.0)", 1)],
     },
     # v1.32.0 additions: straggler literal audit -- automask point
     # colors, geometry-scene stroke-only frames, clip fade/composition
@@ -594,8 +597,18 @@ def apply_qml_patch(exe, backup_dir, loose_dir=None, enabled=True, zstd=None):
         result["status"] = "skipped-exe-unreadable"
         return result
     planned = []
+    existing = {}
+    manifest_path = backup_dir / MANIFEST_NAME
+    if manifest_path.is_file():
+        try:
+            loaded = json.loads(manifest_path.read_text(encoding="utf-8"))
+            existing = {e.get("file"): e for e in loaded.get("entries", [])
+                        if e.get("file")}
+        except (OSError, ValueError):
+            existing = {}
     for name, spec in QML_PATCHES.items():
         entry = {"file": name, "status": "pending"}
+        orig_segment = None
         result["entries"].append(entry)
         loose_path = loose_dir / name
         if not loose_path.is_file():
@@ -620,18 +633,38 @@ def apply_qml_patch(exe, backup_dir, loose_dir=None, enabled=True, zstd=None):
             continue
         located = _locate(bytes(exe_bytes), loose, zstd)
         if located is None:
-            entry["status"] = "skipped-not-found"
-            continue
+            # Incremental update: exe segment holds an older patch
+            # (neither loose nor newly patched). Reuse the previous
+            # manifest offset if the segment is still exactly our
+            # recorded patch and the stock segment backup verifies.
+            old = existing.get(name)
+            orig_segment = None
+            if old:
+                orig_file = backup_dir / str(old.get("orig_file", ""))
+                cur = bytes(exe_bytes[old["offset"]:
+                                      old["offset"] + old["slot_len"]])
+                if (orig_file.is_file()
+                        and _sha256(cur) == old.get("patched_sha256")):
+                    candidate = orig_file.read_bytes()
+                    if _sha256(candidate) == old.get("orig_sha256"):
+                        orig_segment = candidate
+                        located = (old["offset"], old["slot_len"],
+                                   old.get("kind", "zstd"))
+            if orig_segment is None:
+                entry["status"] = "skipped-not-found"
+                continue
         offset, slot_len, kind = located
         new_segment = _segment_for(kind, patched, slot_len, zstd)
         if new_segment is None:
             entry["status"] = "skipped-too-large" if kind == "zstd" else "skipped-not-found"
             continue
-        orig_segment = bytes(exe_bytes[offset:offset + slot_len])
+        if orig_segment is None:
+            orig_segment = bytes(exe_bytes[offset:offset + slot_len])
         entry.update(status="patched", offset=offset, slot_len=slot_len,
                      kind=kind, orig_sha256=_sha256(orig_segment),
                      patched_sha256=_sha256(new_segment))
         planned.append((entry, offset, slot_len, new_segment, orig_segment))
+        orig_segment = None
     if not planned:
         result["status"] = ("already" if any(e["status"] == "already"
                                              for e in result["entries"])
@@ -644,9 +677,13 @@ def apply_qml_patch(exe, backup_dir, loose_dir=None, enabled=True, zstd=None):
             seg_name = entry["file"] + ".orig.bin"
             (backup_dir / seg_name).write_bytes(orig_segment)
             manifest_entries.append({**entry, "orig_file": seg_name})
+        by_file = {e["file"]: e for e in manifest_entries}
+        merged = [by_file.get(fname, old_entry)
+                  for fname, old_entry in existing.items()]
+        merged += [e for e in manifest_entries if e["file"] not in existing]
         manifest = {"exe_path": str(exe_path),
                     "exe_sha256_before": _sha256(bytes(exe_bytes)),
-                    "entries": manifest_entries}
+                    "entries": merged}
         (backup_dir / MANIFEST_NAME).write_text(
             json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     except OSError:

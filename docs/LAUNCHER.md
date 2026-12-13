@@ -38,6 +38,15 @@ installation needs Tcl/Tk. The CLI remains available as `dist/kremiere.exe`.
    layout setting to request the selected workspace and puts its workspaces
    first in the native layout order. Layout loading and the dark skin were
    live-verified on Windows Kdenlive 26.08.3.
+   Launch through the Kremiere launcher for full QML parity: the
+   launcher sets `QT_PLUGIN_PATH` and `QML_DISABLE_DISK_CACHE=1`.
+   Starting `kdenlive.exe` directly (Start menu/shortcut) loads
+   Kdenlive's embedded compiled QML units instead of the patched
+   sources, so embedded-QML colors (monitor in/out labels, playhead,
+   track tint) stay stock while profile settings (menus, layouts,
+   clip colors, widget style) still apply. Verified A/B on
+   26.08.3: direct launch shows the stock green "In Point" label;
+   launcher launch shows the patched accent.
 6. Close Kdenlive and click **Unpatch / restore settings** to restore the baseline.
 
 An existing CLI patch is not silently adopted: use that patcher's `rollback`

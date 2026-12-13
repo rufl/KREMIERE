@@ -212,6 +212,27 @@ Kdenlive return and real-footage acceptance remain pending.
   end-to-end Piper TTS synthesis with a real voice in TEMP. Details
   in the Canon C-Log 3 bullet below.
 
+## Changes implemented in v1.42.0
+
+- **Full-screenshot review** (user capture of the live 1.39.1
+  install, 1080p30 session): (a) the blue full-width V1 row is
+  Kdenlive's active-track tint (`selectedTrackColor` = highlight
+  at 0.2 alpha in `Timeline.qml`); Premiere shows no row tint, so
+  the binpatch now swaps that alpha to 0.0 (targeted track still
+  reads from its header). (b) The green "In Point" monitor label
+  is stock `#228b22`: although the source swap to accent exists
+  since v1.29.0, direct `kdenlive.exe` launches load Kdenlive's
+  embedded compiled QML units and bypass patched sources;
+  launcher launches set `QML_DISABLE_DISK_CACHE=1` and show the
+  accent label. A/B-verified on a patched exe with an isolated
+  profile (label sampled `#234624` direct vs `#283c63` env).
+  Documented in `docs/LAUNCHER.md`; patching compiled units is
+  not attempted (fragile bytecode edits).
+- Remaining screenshot gaps, native-painted and unchanged:
+  workspace-switcher tab spacing (v1.40.0 compaction pending
+  apply), monitor transport icon density, mint per-track header
+  chips (project-level track colors), timeline toolbar strip.
+
 ## Changes implemented in v1.41.0
 
 - **Reference video review** ("Premiere Pro Tutorial For Beginners

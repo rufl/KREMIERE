@@ -68,6 +68,34 @@ class NativeQmlPatchTest(unittest.TestCase):
         self.assertEqual(restored["status"], "restored")
         self.assertEqual(self.exe.read_bytes(), original)
         self.assertFalse((self.backup / nqp.MANIFEST_NAME).exists())
+    def test_incremental_swap_applies_on_patched_exe(self):
+        content = (b"Rectangle {\n"
+                   b'    a: "#ff0000"\n    b: "#00ff00"\n}\n')
+        (self.loose_dir / FAKE_NAME).write_bytes(content)
+        nqp.QML_PATCHES[FAKE_NAME] = {
+            "sha256": hashlib.sha256(content).hexdigest(),
+            "swaps": [(b"#ff0000", b"#ffffff", 1)],
+        }
+        original = b"PKHDR" + content + b"SUFFIX"
+        self.exe.write_bytes(original)
+        first = nqp.apply_qml_patch(self.exe, self.backup,
+                                    loose_dir=self.loose_dir)
+        self.assertEqual(first["status"], "applied")
+        self.assertIn(b"#ffffff", self.exe.read_bytes())
+        # New swap arrives in a later version; exe holds the old patch.
+        nqp.QML_PATCHES[FAKE_NAME]["swaps"].append(
+            (b"#00ff00", b"#0000ff", 1))
+        second = nqp.apply_qml_patch(self.exe, self.backup,
+                                     loose_dir=self.loose_dir)
+        self.assertEqual(second["status"], "applied")
+        self.assertEqual(self._entry(second)["status"], "patched")
+        data = self.exe.read_bytes()
+        self.assertIn(b"#ffffff", data)
+        self.assertIn(b"#0000ff", data)
+        restored = nqp.restore_qml_patch(self.exe, self.backup)
+        self.assertEqual(restored["status"], "restored")
+        self.assertEqual(self.exe.read_bytes(), original)
+
 
     def test_version_gate_skips_and_leaves_exe_untouched(self):
         original = b"PKHDR" + FAKE_CONTENT + b"SUFFIX"
