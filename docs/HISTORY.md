@@ -729,6 +729,10 @@ the project's existing avfilter.eq effect (VAVG 124.2 -> 138.1,
 UAVG 125.4 -> 123.6). GUI Effect Stack visual recognition remains
 pending a free machine session.
 
+Docs refresh 2026-12-13: WORKFLOW_GAPS gained the v1.26.1 section;
+COMPANIONS MCP section corrected to the durable job store; stale
+test counts (286/188) aligned to the 289-test suite.
+
 ## v1.26.1 - 2026-12-13 - LUT service fix + live acceptance evidence
 
 Live acceptance on installed Kdenlive 26.08.3 found project-copy LUT

@@ -287,11 +287,13 @@ the repo as working directory:
 ```
 
 Renders are synchronous by default. With ``background=true`` (any render
-tool) the call returns a session ``job_id`` immediately and the render
+tool) the call returns a ``job_id`` immediately and the render
 continues in a worker thread; poll ``media_kernel_job_status`` until
 ``succeeded`` (kernel report merged into the payload) or ``failed``
-(error message, ``isError``). Jobs are session-scoped: they vanish when
-the server process exits.
+(error message, ``isError``). Since v1.26.0 the job records persist
+to a JSON job store (``KREMIERE_MCP_JOBS`` or a tempdir default), so
+status survives a server restart; a job still ``running`` when the
+server died reports as ``interrupted``.
 
 ## Transcript cleanup (v1.20.0)
 

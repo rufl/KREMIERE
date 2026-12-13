@@ -55,7 +55,7 @@ it with a generic process launch.
 
 Kdenlive's [Speech Editor guide](https://docs.kdenlive.org/en/effects_and_filters/speech_to_text.html)
 documents source selection, transcript-driven sequence/playlist creation and
-Vosk non-speech removal. This corrects the older blanket ?no text-based editing?
+Vosk non-speech removal. This corrects the older blanket "no text-based editing"
 roadmap entry. Recognition engines/models need user setup.
 
 Native [OTIO import/export](https://docs.kdenlive.org/en/user_interface/menu/file_menu.html)
@@ -161,7 +161,7 @@ apps, nothing downloaded or bundled):
   a new music-only WAV from separate dialogue and music stems aligned at
   time zero. Threshold, ratio, attack and release are adjustable in the Hub.
   It does not create live track-volume keyframes or follow timeline edits.
-  Generated-media tests cover both tools (286 tests); live
+  Generated-media tests cover both tools (174 tests then); live
 Kdenlive return and real-footage acceptance remain pending.
 
 ## Changes implemented in v1.26.0
@@ -175,6 +175,18 @@ Kdenlive return and real-footage acceptance remain pending.
   default), so `media_kernel_job_status` survives a server restart; a job
   still `running` when the server died reports as `interrupted`. Saves
   retry briefly against Windows file-sharing contention.
+
+## Changes implemented in v1.26.1
+
+- **LUT service fix (live acceptance)**: project-copy LUT injection
+  wrote plain MLT ``lut3d``, absent from the melt 7.43.0 bundled with
+  installed Kdenlive 26.08.3 (grade silently missing on render).
+  ``apply_lut`` now writes the native Apply LUT effect
+  (``avfilter.lut3d``, ``av.file``/``av.interp=tetrahedral``).
+  Verified 2026-12-13 by installed-melt renders of (a) the synthetic
+  fixture copy and (b) a genuine gen-5 KDE test-suite project, plus
+  end-to-end Piper TTS synthesis with a real voice in TEMP. Details
+  in the Canon C-Log 3 bullet below.
 
 ## Candidate small CLIs — assessed, not yet onboard
 
