@@ -211,8 +211,14 @@ tools above need no new installs. Still missing, smallest viable bridge first:
   referencing the user ``.cube`` by absolute path in a ``*_lut.kdenlive``
   copy (source untouched). Installed melt 7.43.0 (Kdenlive 26.08.3)
   render of the copy verified 2026-12-13 (plain MLT ``lut3d`` service is
-  absent there — that was the original bug, now fixed); GUI Effect
-  Stack visual recognition remains the only live item.
+  absent there — that was the original bug, now fixed). GUI load
+  attempted 2026-12-13 on installed Kdenlive 26.08.3: the loader
+  rejects the synthetic unit-test fixture (no gen-5 bin linkage:
+  "Clip chain0 not found in project bin"; a hand-built gen-5
+  scaffold was rejected as corrupted) — a fixture limitation, since
+  ``apply_lut`` only appends filter elements to existing timeline
+  entries of real projects. Effect Stack visual recognition on a
+  real project remains the only live item.
 - **Parametric color grade** (DaVinci primaries, no LUT) — shipped
   in v1.22.0 as the kernel `grade` command: lift/gamma/gain curve,
   exposure/contrast/saturation, temperature and presets. Animated

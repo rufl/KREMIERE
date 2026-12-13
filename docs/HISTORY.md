@@ -707,6 +707,19 @@ replacement and brief retry against Windows sharing contention.
 jobs and reports ``interrupted`` for jobs that were running when the
 server died. 289 tests (Windows full suite + Linux container MCP).
 
+## Unreleased (after v1.26.1) - 2026-12-13 - GUI acceptance attempt (docs only)
+
+Installed Kdenlive 26.08.3 GUI load of the LUT project copy was
+attempted: the argv path is accepted and the loader reaches
+validation, but the synthetic unit-test fixture lacks gen-5 bin
+linkage ("Clip chain0 not found in project bin", clip removed) and
+a hand-built gen-5 scaffold was rejected ("Could not recover
+corrupted file"). Fixture limitation only — ``apply_lut`` appends
+filter elements to existing timeline entries in real projects
+(unit-tested; installed-melt render verified). Effect Stack visual
+recognition on a real project remains pending; GUI mouse automation
+was stopped while the machine session was in active use.
+
 ## v1.26.1 - 2026-12-13 - LUT service fix + live acceptance evidence
 
 Live acceptance on installed Kdenlive 26.08.3 found project-copy LUT
