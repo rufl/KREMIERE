@@ -269,6 +269,8 @@ class LauncherApp:
                 warnings.append("Kdenlive changed since patching. Unpatch or reapply before launch.")
             if newer(patcher.PATCHER_VERSION, active["patcher_version"]):
                 warnings.append("A newer Kremiere patch is installed locally; it applies automatically on detect.")
+            if str((active.get("native_qml_patch") or {}).get("status", "")).startswith("blocked"):
+                warnings.append("Embedded QML patch was not writable; run the launcher as administrator so it can retry.")
             self.patch_status.set(f"{active['status'].capitalize()} · Kdenlive {active['kdenlive_version']} · patch {active['patcher_version']}\nOriginal settings backup: {active['baseline']}" + ("\n" + " ".join(warnings) if warnings else ""))
         else:
             self.patch_status.set("No launcher patch is active. Your current settings become the restore baseline.")
@@ -304,10 +306,11 @@ class LauncherApp:
             else:
                 self.status.set("Kdenlive was not found. Browse to a portable install or use Kdenlive downloads.")
             active = self.service.state.get("active") or {}
+            qml_blocked = str((active.get("native_qml_patch") or {}).get("status", "")).startswith("blocked")
             if (result and active and not self._auto_applied and not changed
-                    and newer(patcher.PATCHER_VERSION, active.get("patcher_version", ""))):
+                    and (qml_blocked or newer(patcher.PATCHER_VERSION, active.get("patcher_version", "")))):
                 self._auto_applied = True
-                message = f"Kremiere {patcher.PATCHER_VERSION} is newer than active patch {active.get('patcher_version')}; applying latest patch."
+                message = f"Kremiere {patcher.PATCHER_VERSION} patch needs applying (active patch {active.get('patcher_version')}); applying latest patch."
                 self.status.set(message); self.write_log(message)
                 self.apply_patch(); return
             if self.auto_updates.get():

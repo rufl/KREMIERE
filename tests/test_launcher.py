@@ -136,6 +136,17 @@ class LauncherCycleTest(unittest.TestCase):
         self.service.unpatch()
         self.assertEqual(self.rc.read_bytes(), self.original)
 
+    def test_apply_latest_retries_when_qml_patch_blocked(self):
+        first=self.service.apply_latest(self.exe, self.profile)
+        self.assertEqual(first["status"], "applied")
+        blocked=self.service.state; blocked["active"]["native_qml_patch"]={"status":"blocked-not-writable"}; self.service.save_state(blocked)
+        retry=self.service.apply_latest(self.exe, self.profile)
+        self.assertEqual(retry["status"], "applied")
+        self.assertGreater(retry["record"]["patched_utc"], first["record"]["patched_utc"])
+        self.assertEqual(self.service.apply_latest(self.exe, self.profile)["status"], "already-current")
+        self.service.unpatch()
+        self.assertEqual(self.rc.read_bytes(), self.original)
+
     def test_detect_auto_applies_newer_patch(self):
         import time
         try:

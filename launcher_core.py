@@ -604,7 +604,10 @@ class LauncherService:
         active = state.get("active")
         profile = profile or (active or {}).get("profile") or native_profile()
         exe = Path(executable)
-        if active and active.get("patcher_version") == patcher.PATCHER_VERSION and not self.installation_changed(exe):
+        qml_status = str((active or {}).get("native_qml_patch", {}).get("status", "")) if active else ""
+        if (active and active.get("patcher_version") == patcher.PATCHER_VERSION
+                and not qml_status.startswith("blocked")
+                and not self.installation_changed(exe)):
             return {"status": "already-current", "record": active}
         prefs = state.get("preferences", {})
         from workflows import load_settings
