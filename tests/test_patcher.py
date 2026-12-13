@@ -324,7 +324,8 @@ class CycleTest(unittest.TestCase):
         by_widget = {widget: frame["geometry"] for frame in frames.values() for widget in frame["dockWidgets"]}
         self.assertGreater(by_widget["project_bin"]["y"], by_widget["clipmonitor"]["y"])
         self.assertLess(by_widget["project_bin"]["x"], by_widget["timeline"]["x"])
-        self.assertGreater(by_widget["mixer"]["x"], by_widget["timeline"]["x"])
+        self.assertNotIn("mixer", by_widget)
+        self.assertEqual(by_widget["timeline"]["x"] + by_widget["timeline"]["width"], 1914)
         for wid in patcher.REAL_LAYOUTS:
             layout = patcher.build_kddock_layout(wid)
             self.assertTrue(patcher.valid_kddock_layout(layout), wid)
@@ -388,7 +389,8 @@ class CycleTest(unittest.TestCase):
         self.assertEqual(source["dockWidgets"][source["currentTabIndex"]], "clipmonitor")
         self.assertLessEqual(abs(source["geometry"]["width"] - program["geometry"]["width"]), 1)
         self.assertEqual(len([f for f in frames.values() if f["geometry"]["y"] == 0]), 2)
-        self.assertLess(by_widget["mixer"]["geometry"]["width"], 0.1 * 1914)
+        self.assertNotIn("mixer", by_widget)
+        self.assertEqual(by_widget["timeline"]["geometry"]["x"] + by_widget["timeline"]["geometry"]["width"], 1914)
 
     def test_color_rail_top_zone_and_full_width_strip(self):
         d = patcher.build_kddock_layout("premiere_color")

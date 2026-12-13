@@ -155,7 +155,7 @@ class LauncherCycleTest(unittest.TestCase):
         self.assertEqual(palette.read_bytes(),b"my existing scheme file")
 
     def test_skin_keeps_user_clip_colors_and_restores_on_deselect(self):
-        self.original+=b"[unmanaged]\nvideoColor=#ff0000\ntitleColor=#123456\nthumbColor1=#ff00ff\n[sdl]\nwindow_background=#535353\nmonitor_background=#aabbcc\n"
+        self.original+=b"[unmanaged]\nvideoColor=#ff0000\ntitleColor=#123456\nthumbColor1=#ff00ff\nsafeColor=#123123\n[sdl]\nwindow_background=#535353\nmonitor_background=#aabbcc\n"
         self.rc.write_bytes(self.original)
         self.apply(full_backup=False)
         parser=configparser.ConfigParser(); parser.optionxform=str; parser.read(self.rc,encoding="utf-8")
@@ -168,12 +168,16 @@ class LauncherCycleTest(unittest.TestCase):
         self.assertEqual(parser.get("unmanaged","slideshowColor"),"#71593a")
         self.assertEqual(parser.get("sdl","window_background"),"#1d1d1d")
         self.assertEqual(parser.get("sdl","monitor_background"),"#aabbcc")
+        self.assertEqual(parser.get("unmanaged","safeColor"),"#123123")
+        self.assertEqual(parser.get("unmanaged","overlayColor"),"#2f6bdf")
         self.apply(full_backup=False,neutral_theme=False)
         parser=configparser.ConfigParser(); parser.optionxform=str; parser.read(self.rc,encoding="utf-8")
         self.assertEqual(parser.get("unmanaged","videoColor"),"#ff0000")
         self.assertEqual(parser.get("unmanaged","titleColor"),"#123456")
         self.assertIsNone(parser.get("unmanaged","imageColor",fallback=None))
         self.assertIsNone(parser.get("unmanaged","slideshowColor",fallback=None))
+        self.assertEqual(parser.get("unmanaged","safeColor"),"#123123")
+        self.assertIsNone(parser.get("unmanaged","overlayColor",fallback=None))
         self.assertIsNone(parser.get("unmanaged","audioColor",fallback=None))
         self.assertEqual(parser.get("sdl","window_background"),"#535353")
         self.assertEqual(parser.get("sdl","monitor_background"),"#aabbcc")

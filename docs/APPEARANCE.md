@@ -111,6 +111,7 @@ native Kdenlive/KDE mechanisms (no binary/resource edits, no Adobe assets):
 | Qt palette overlays | `premiere(_light/_black).kxmltheme` (updated in place on palette change) | Same tokens mapped to Qt roles; light variant uses FilmCraft's measured light greys |
 | Monitor surround | `[sdl] window_background` (kcfg default `#535353`) + `monitor_background` (kcfg default `black`, transparent-clip backdrop) in `kdenliverc` | both `#1d1d1d` |
 | Timeline clip bodies | `[unmanaged] videoColor` / `audioColor` / `titleColor` / `imageColor` / `slideshowColor` (alpha-0 = Kdenlive palette-derived default) | Video `#3d5a73`, audio `#2e5941`, title `#5b3d73`, image `#37626b`, slideshow `#71593a` (original dark tints approximating Premiere's per-type clip bodies) |
+| Monitor safe guides / effect handles | `[unmanaged] safeColor` / `overlayColor` in `kdenliverc` (kcfg defaults `#ffcc00` / `#00ffff`) | Safe-zone borders `#ffffff`, on-monitor effect overlay handles `#2f6bdf` (Premiere accent blue) since v1.27.0 |
 | Kremiere launcher/Hub windows | Tk `clam` styles in `theme.py` | Same tokens (panel `#1d1d1d`, field `#0e0e0e`, primary `#2f6bdf`) |
 
 Greys/blues are Premiere 26 "Darkest" values measured and published by
@@ -131,9 +132,13 @@ Kdenlive's custom-painted timeline tracks/ruler/playhead, monitor overlays,
 waveforms (beyond clip bodies) or effect graphs — those need upstream
 Kdenlive painting changes. `.kxmltheme` consumption by Kdenlive is still not
 verified in a live build, so the KDE scheme is the load-bearing skin.
-Icons stay native Breeze (dark) — no Spectrum/Adobe icon files — and no
-per-app UI font key is written, so Kdenlive keeps the system font while the
-launcher uses bundled Source Sans 3.
+Icons stay native Breeze (dark) — no Spectrum/Adobe icon files. UI font
+stays the Qt platform font: auditing the installed
+`kdenlivesettings.kcfg` (356 entries in Kdenlive 26.08.3) found no
+application-font entry, and Kdenlive's `main.cpp` does not apply
+`KGlobalSettings`, so a `kdeglobals` font key would be speculative and
+is not written; the launcher's bundled Source Sans 3 remains
+launcher-only.
 
 Extensions/mods research (2026-12-11): community Kdenlive themes (e.g.
 "Dark Mood") are plain `.colors` files — the same mechanism used here, with

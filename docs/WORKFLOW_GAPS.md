@@ -1,6 +1,6 @@
 # Bridging the remaining editing gaps
 
-Reviewed 2026-12-13. Kremiere v1.26.1 (v1.19.0 was the first GitHub release
+Reviewed 2026-12-13. Kremiere v1.27.0 (v1.19.0 was the first GitHub release
 since v1.14.1; v1.15.0–v1.18.0 were on `main` but unreleased).
 Companion applications remain optional and separately installed. This is a practical capability
 map, not a claim of Premiere compatibility or a measured fidelity percentage.
@@ -211,6 +211,19 @@ Kdenlive return and real-footage acceptance remain pending.
   fixture copy and (b) a genuine gen-5 KDE test-suite project, plus
   end-to-end Piper TTS synthesis with a real voice in TEMP. Details
   in the Canon C-Log 3 bullet below.
+
+## Changes implemented in v1.27.0
+
+- **Monitor guide colors skinned**: `[unmanaged] safeColor` now
+  `#ffffff` (Premiere-white safe-zone borders; Kdenlive kcfg default is
+  amber `#ffcc00`) and `overlayColor` now `#2f6bdf` (Premiere accent blue
+  on-monitor handles; default cyan `#00ffff`), with the same
+  never-overwrite-user-custom gating and deselect restore as clip colors.
+- **Editing layout**: native mixer leaf removed from the bottom row
+  (Premiere Editing has no mixer panel; meters live in the timeline
+  panel). Timeline spans 80% full-bleed; mixer remains accessible as a
+  closed dock. No live GUI capture this session (machine in active use);
+  geometry and skin keys are unit-tested, visual acceptance pending.
 
 ## Candidate small CLIs — assessed, not yet onboard
 

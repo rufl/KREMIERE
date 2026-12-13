@@ -18,7 +18,7 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-PATCHER_VERSION = "1.26.1"
+PATCHER_VERSION = "1.27.0"
 MARKER_ATTR = "kremiere_premiere"
 
 # Premiere Pro defaults -> Kdenlive action ids that already exist in a user's
@@ -521,11 +521,11 @@ LAYOUTS = [
         "top_right": ["program_monitor"],
         "bottom_left": ["project_bin", "effects", "transitions", "markers"],
         "bottom": ["timeline"],
-        "bottom_right": ["audio_mixer"]},
+        },
         unmapped=("lumetri_color", "essential_graphics"),
         splitter={"top_row_height_pct": 55, "left_column_width_pct": 50,
                   "right_column_width_pct": 0},
-        reference="Source/Effect Controls/Scopes tab group upper-left (recent default capture); Program upper-right; Project bin bottom-left; timeline bottom-center; native mixer bottom-right"),
+        reference="Source/Effect Controls/Scopes tab group upper-left (recent default capture); Program upper-right; Project bin bottom-left; timeline bottom-center/right full-bleed (no mixer panel in Premiere Editing; native mixer stays a closed dock)"),
     premiere_layout("premiere_assembly", "Assembly", {
         "top_left": ["project_bin"],
         "top_center": ["source_monitor"],
@@ -586,8 +586,8 @@ REAL_LAYOUTS = {
     # Effect Controls and Lumetri scopes share its tab group (no History tab).
     "premiere_editing": {"top": [(["clipmonitor", "effect_stack", "clip_properties", "waveform", "vectorscope", "rgb_parade", "histogram"], .50),
                                  (["projectmonitor"], .50)],
-                        "bottom": [(["project_bin", "media_browser", "effect_list", "transition_list", "markers"], .20),
-                                   (["timeline"], .72), (["mixer"], .08)]},
+                       "bottom": [(["project_bin", "media_browser", "effect_list", "transition_list", "markers"], .20),
+                                  (["timeline"], .80)]},
     "premiere_assembly": {"top": [(["project_bin", "media_browser"], .40),
                                   (["clipmonitor"], .30), (["projectmonitor"], .30)],
                           "bottom": [(["timeline"], 1.0)]},
@@ -839,7 +839,10 @@ THEME_PALETTES = {
 # colors are original dark tints approximating Premiere's default per-type
 # clip bodies (video steel blue, audio green, title purple, image teal,
 # slideshow warm brown); unset (alpha 0) keeps Kdenlive's palette-derived
-# default, so only non-default values count as user choices.
+# default, so only non-default values count as user choices. Monitor guide
+# colors approximate Premiere's white safe-margin borders (safeColor) and
+# blue on-monitor effect handles (overlayColor, the Premiere accent token)
+# instead of Kdenlive's amber/cyan defaults.
 SKIN_DISPLAY_SETTINGS = {
     "sdl": {"window_background": "#1d1d1d", "monitor_background": "#1d1d1d"},
     "unmanaged": {"videoColor": "#3d5a73", "audioColor": "#2e5941",
@@ -847,7 +850,8 @@ SKIN_DISPLAY_SETTINGS = {
                   "slideshowColor": "#71593a",
                   # Waveform channel colors: render-green #2d9d78 lightened
                   # toward white so they read on the dark audio clip body.
-                  "thumbColor1": "#96cdbc", "thumbColor2": "#7fbca6"},
+                  "thumbColor1": "#96cdbc", "thumbColor2": "#7fbca6",
+                  "safeColor": "#ffffff", "overlayColor": "#2f6bdf"},
 }
 SKIN_DEFAULTS = {("sdl", "window_background"): "#535353",
                  ("sdl", "monitor_background"): "black",
@@ -857,7 +861,9 @@ SKIN_DEFAULTS = {("sdl", "window_background"): "#535353",
                  ("unmanaged", "imageColor"): "#00000000",
                  ("unmanaged", "slideshowColor"): "#00000000",
                  ("unmanaged", "thumbColor1"): "#2ac1a0",
-                 ("unmanaged", "thumbColor2"): "#2ed172"}
+                 ("unmanaged", "thumbColor2"): "#2ed172",
+                 ("unmanaged", "safeColor"): "#ffcc00",
+                 ("unmanaged", "overlayColor"): "#00ffff"}
 
 
 def patch_skin_display(rc, enabled=True, baseline=None):

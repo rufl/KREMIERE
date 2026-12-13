@@ -758,3 +758,24 @@ in VISUAL_REVIEW and historical done rows in PARITY retain their narrower scope;
 full parity is not achieved. Batch outputs and Hub windows do not close live
 interface gaps. Documentation only: no theme values, native Kdenlive code or
 runtime behavior changed; no new GUI acceptance or fidelity score is claimed.
+
+## v1.27.0 - 2026-12-13 - Monitor guide colors in skin; Editing mixer closed
+
+Skin (`patcher.SKIN_DISPLAY_SETTINGS`) now also sets the two monitor paint
+colors Kdenlive reads from config: ``safeColor=#ffffff`` (white safe-zone
+borders, as in Premiere, replacing the amber kcfg default ``#ffcc00``,
+verified against installed `kdenlivesettings.kcfg` and Kdenlive QML
+`Safe169.qml`) and ``overlayColor=#2f6bdf`` (Premiere accent blue for
+on-monitor effect handles, replacing cyan ``#00ffff``). Same
+gating as clip colors: a pre-patch non-default value is a user choice and
+is never overwritten; deselect restores baseline or removes the key.
+
+Generated Editing workspace: the native mixer no longer gets its own
+bottom-right leaf (Premiere Editing has meters inside the timeline panel,
+not a mixer panel); timeline spans 80% of the bottom row full-bleed to the
+right edge and the mixer stays a closed dock. Geometry tests updated;
+289 tests pass. Font audit (no UI-font entry in the installed kcfg, no
+`KGlobalSettings` application in Kdenlive `main.cpp`) recorded in
+APPEARANCE.md — no speculative font key is written. Not a 1:1 acceptance:
+no new GUI capture (machine session in active use) and native timeline /
+monitor painting remains upstream Kdenlive work.

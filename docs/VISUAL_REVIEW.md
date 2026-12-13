@@ -158,3 +158,20 @@ five screen sizes in unit tests): Kdenlive's workspace tabs are
 custom-drawn (no UIA names) and the Alt+Shift workspace shortcuts are not
 bound to layout switching, so automated per-mode capture was not reliable
 this session. Unit tests: 92.
+
+## Addendum 3 — 2026-12-13: Editing mixer closed, monitor guide colors skinned
+
+Premiere's Editing workspace has no mixer panel (audio meters are a narrow
+strip inside the timeline panel), so the generated Editing layout no longer
+gives Kdenlive's native mixer its own bottom-right leaf: the timeline now
+spans the full bottom-right (80%), and the mixer remains available as a
+closed dock via the Window menu, matching the Color layout precedent. The
+skin also now covers the two monitor paint colors Kdenlive actually reads
+from config — `safeColor` (QML safe-zone borders, verified in
+`Safe169.qml`/`Safe916.qml`) and `overlayColor` (monitor effect overlays) —
+using Premiere's white safe guides and accent-blue handles instead of
+Kdenlive's amber/cyan defaults. Both are user-customizable with the same
+never-overwrite-user-custom rule as clip colors. GUI is busy this session
+(foreground application active), so no new live capture was taken; the
+layout change is covered by geometry tests and the color keys by
+apply/deselect unit tests.

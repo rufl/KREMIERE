@@ -5,7 +5,7 @@ arriving from Adobe Premiere Pro. **The requirement is 1:1 Premiere Pro GUI,
 UI and UX:** appearance, layout, controls and editing interactions. The
 user-confirmed reference is **Premiere Pro 26, Darkest, Editing workspace**.
 
-The current v1.26.1 configuration patcher implements part of that requirement;
+The current v1.27.0 configuration patcher implements part of that requirement;
 full 1:1 parity is **not achieved**. Native Kdenlive UI changes are in scope
 where configuration cannot produce the required result. See the
 [visual and interaction acceptance contract](docs/APPEARANCE.md#11-gui-ui-and-ux-requirement).
@@ -158,7 +158,7 @@ back when a tool has no native round-trip format.
 | Source media QC / search | Hub media review: black/frozen/silence scans, loudness, searchable SRT ranges with preview, JSON report; folder-wide media index with cross-file search | Source-media times; folder index is a snapshot (rebuild after changes); no timeline inspection |
 | Source / Program | Kdenlive Clip / Project Monitor | Independent native widgets and behavior |
 | Menu/theme overlays | Original configuration/reference files; KDE color scheme verified live in Kdenlive 26.08.3 | Custom-painted surfaces (timeline ruler/playhead, monitor overlays) are not recolorable via config |
-Release validation | 289 unit tests; native CI release builds on both OSes (v1.26.1 green) | Not a side-by-side Premiere test or a certification of native Kdenlive integration
+Release validation | 289 unit tests; native CI release builds on both OSes (v1.27.0) | Not a side-by-side Premiere test or a certification of native Kdenlive integration
 
 See the [capability map and prioritized integration work](docs/WORKFLOW_GAPS.md) for
 color, graphics, transcript editing, audio, stabilization and interchange.

@@ -1,4 +1,4 @@
-> Current v1.26.1 capability review: [WORKFLOW_GAPS.md](WORKFLOW_GAPS.md).
+> Current v1.27.0 capability review: [WORKFLOW_GAPS.md](WORKFLOW_GAPS.md).
 > Requirement set 2026-12-13: **1:1 Premiere Pro 26 / Darkest / Editing GUI/UI/UX**,
 > including native Kdenlive UI changes where needed. See the
 > [acceptance contract](APPEARANCE.md#11-gui-ui-and-ux-requirement).
