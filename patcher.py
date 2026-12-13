@@ -18,7 +18,7 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-PATCHER_VERSION = "1.37.0"
+PATCHER_VERSION = "1.38.0"
 MARKER_ATTR = "kremiere_premiere"
 
 # Premiere Pro defaults -> Kdenlive action ids that already exist in a user's
@@ -145,8 +145,9 @@ PREMIERE_SHORTCUTS.update(NATIVE_WORKFLOW_SHORTCUTS)
 # actions load_layout1..N and the toolbar switcher shows the first five
 # entries of layoutsOrder, so Premiere workspaces must lead that order
 # (Assembly/Editing/Effects/Color/Audio/Captions, per docs/PARITY.md).
-PREMIERE_LAYOUT_ORDER = ["premiere_assembly", "premiere_editing", "premiere_effects",
-                         "premiere_color", "premiere_audio", "premiere_text"]
+PREMIERE_LAYOUT_ORDER = ["premiere_assembly_kddock", "premiere_editing_kddock",
+                         "premiere_effects_kddock", "premiere_color_kddock",
+                         "premiere_audio_kddock", "premiere_text_kddock"]
 LOAD_LAYOUT_SHORTCUTS = {f"load_layout{i + 1}": f"Alt+Shift+{i + 1}" for i in range(6)}
 PREMIERE_SHORTCUTS.update(LOAD_LAYOUT_SHORTCUTS)
 
@@ -173,7 +174,7 @@ MENUBAR_ACTIONS = {
     "file": ["file_new", "file_open", "file_open_recent", "separator",
              "file_save", "file_save_as", "file_save_copy", "file_revert", "separator",
              "add_clip", "project_settings", "archive_project", "separator",
-             "project_render", "file_quit"],
+             ("premiere_export", "Export", ["project_render", "export_project"]), "file_quit"],
     "edit": ["edit_undo", "edit_redo", "separator",
              "edit_cut", "edit_copy", "edit_paste", "paste_effects", "separator",
              "delete_selected_item", "duplicate_clip", "separator", "project_find"],
@@ -188,7 +189,8 @@ MENUBAR_ACTIONS = {
                     "switch_track_disabled", "switch_all_track_disabled",
                     "switch_track_lock", "switch_all_track_lock", "separator",
                     "switch_active_target", "switch_all_targets", "activate_all_targets"]),
-                 "timeline_settings", "separator",
+                 ("premiere_edit_modes", "Editing Mode", ["normal_mode", "overwrite_mode", "insert_mode"]),
+                 "separator",
                  ("timeline_preview", "Timeline Preview", ["prerender_timeline_zone",
                     "stop_prerender_timeline", "set_render_timeline_zone",
                     "unset_render_timeline_zone", "clear_render_timeline_zone"])],
@@ -203,7 +205,8 @@ MENUBAR_ACTIONS = {
              ("monitor_config_overlay", "Monitor Overlay", ["monitor_overlay",
                 "monitor_overlay_tc", "monitor_overlay_fps", "monitor_overlay_markers",
                 "monitor_overlay_audiothumb", "monitor_overlay_clipjobs"])],
-    "window": ["load_layouts", "save_layout", "manage_layout", "separator",
+    "window": [("premiere_workspaces", "Workspaces", [*LOAD_LAYOUT_SHORTCUTS, "separator",
+                    "load_layouts", "save_layout", "manage_layout"]), "separator",
                "show_titlebars", "list:dock_actions"],
     "help": ["help_contents", "help_about_app"],
 }
@@ -392,9 +395,131 @@ def write_xml(tree, path):
     os.replace(tmp, path)
 
 
-def patch_menubar(gui, force):
+def native_menu_source(executable):
+    """Read the selected installation's XML, including Qt's Windows resource."""
+    if not executable:
+        return None
+    exe = pathlib.Path(executable)
+    share = exe.parent.parent / "share"
+    for folder in ("kxmlgui5", "kxmlgui6"):
+        source = share / folder / "kdenlive/kdenliveui.rc"
+        if source.is_file():
+            return ET.parse(source)
+    if exe.suffix.lower() != ".exe" or not exe.is_file():
+        return None
+
+    from native_qml_patch import ZSTD_MAGIC, _Zstd
+    data = exe.read_bytes()
+    codec = _Zstd(exe.parent)
+    if not codec.available:
+        return None
+    offset = data.find(ZSTD_MAGIC, 4)
+    while offset >= 0:
+        size = int.from_bytes(data[offset - 4:offset], "big")
+        if 0 < size <= 131072 and offset + size <= len(data):
+            frame = codec.decompress_frame(data[offset:offset + size], 0, 131072)
+            if frame and frame[1] == size and b'<kpartgui name="kdenlive"' in frame[0]:
+                root = ET.fromstring(frame[0])
+                if root.tag == "kpartgui" and root.find("MenuBar") is not None:
+                    return ET.ElementTree(root)
+        offset = data.find(ZSTD_MAGIC, offset + 4)
+    return None
+
+
+def default_menu_executable():
+    on_path = shutil.which("kdenlive")
+    if on_path or sys.platform != "win32":
+        return on_path
+    return pathlib.Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Kdenlive/bin/kdenlive.exe"
+
+
+def refine_native_menus(tree):
+    root = tree.getroot()
+    bar = root.find("MenuBar")
+    # Keep the installed version, toolbars and containers to which Kdenlive
+    # connects signals. In particular there must be just one monitor overlay.
+    templates = build_menubar_tree().getroot().find("Menubar")
+    for template in templates:
+        name = template.get("name")
+        menu = bar.find(f"Menu[@name='{name}']")
+        if menu is None:
+            menu = ET.SubElement(bar, "Menu", {"name": name})
+        is_empty = not any(node.tag in ("Menu", "Action", "ActionList") for node in menu)
+        for item in template:
+            key = item.get("name")
+            if not key:
+                if item.tag == "Text" and menu.find("text") is None:
+                    ET.SubElement(menu, "text").text = item.text
+                elif is_empty and item.tag == "Separator":
+                    menu.append(item)
+                continue
+            if item.tag == "Menu":
+                sub = menu.find(f"Menu[@name='{key}']")
+                if sub is None:
+                    # Move the actual native capsule, with all its children.
+                    for parent in bar.iter("Menu"):
+                        sub = parent.find(f"Menu[@name='{key}']")
+                        if sub is not None:
+                            parent.remove(sub)
+                            break
+                    if sub is None:
+                        sub = item
+                    menu.append(sub)
+                label = sub.find("text")
+                if label is None:
+                    label = ET.SubElement(sub, "text")
+                label.text = item.findtext("text")
+            elif menu.find(f"{item.tag}[@name='{key}']") is None:
+                menu.append(item)
+    # The window menu owns workspace commands and the dynamic dock list.
+    # A second dock_actions placeholder would confuse plugActionList().
+    for parent_name, action_names in (
+        ("view", {"load_layouts", "save_layout", "manage_layout", "show_titlebars", "dock_actions"}),
+        ("window", {"load_layouts", "save_layout", "manage_layout"}),
+        ("file", {"project_render", "export_project"}),
+    ):
+        menu = bar.find(f"Menu[@name='{parent_name}']")
+        for item in list(menu):
+            if item.tag in ("Action", "ActionList") and item.get("name") in action_names:
+                menu.remove(item)
+        while len(menu) and menu[-1].tag == "Separator":
+            menu.remove(menu[-1])
+    # Put Premiere menus first. Retain the remaining native and custom menus.
+    ordered = [bar.find(f"Menu[@name='{name}']") for name in PREMIERE_ORDER]
+    bar[:] = ordered[:-1] + [item for item in bar if item not in ordered] + ordered[-1:]
+    properties = next((node for node in root.findall("ActionProperties")
+                       if node.get("scheme", "Default") == "Default"), None)
+    if properties is None:
+        properties = ET.SubElement(root, "ActionProperties")
+    for name, label in (("load_layouts", "All Workspaces"), ("save_layout", "Save as New Workspace..."),
+                        ("manage_layout", "Edit Workspaces..."), ("project_render", "Media..."),
+                        ("add_clip", "Import...")):
+        action = properties.find(f"Action[@name='{name}']")
+        if action is None:
+            action = ET.SubElement(properties, "Action", {"name": name})
+        action.attrib.setdefault("text", label)
+    root.set(MARKER_ATTR, "1")
+
+
+def patch_menubar(gui, force, executable=None):
     """Returns (path, changed, detail). Prefers existing kdenliveui.rc."""
     gui.mkdir(parents=True, exist_ok=True)
+    native = gui / "kdenliveui.rc"
+    tree = None
+    if native.is_file():
+        try:
+            tree = ET.parse(native)
+        except ET.ParseError as exc:
+            return native, False, f"unparseable ({exc}); left untouched"
+    else:
+        tree = native_menu_source(executable or default_menu_executable())
+    if tree is not None and tree.getroot().find("MenuBar") is not None:
+        before = ET.tostring(tree.getroot())
+        refine_native_menus(tree)
+        if not native.exists() or before != ET.tostring(tree.getroot()):
+            write_xml(tree, native)
+            return native, True, "updated native editor menus"
+        return native, False, "native editor menus up to date"
     for cand in ("kdenliveui.rc", "menubar.xml"):
         p = gui / cand
         if p.is_file():
@@ -904,7 +1029,8 @@ def patch_layouts_order(cfg):
     if not cp.has_section("unmanaged"):
         cp.add_section("unmanaged")
     current = [i.strip() for i in cp.get("unmanaged", "layoutsOrder", fallback="").split(",") if i.strip()]
-    ordered = PREMIERE_LAYOUT_ORDER + [i for i in current if i not in PREMIERE_LAYOUT_ORDER]
+    legacy_ids = {wid.removesuffix("_kddock") for wid in PREMIERE_LAYOUT_ORDER}
+    ordered = PREMIERE_LAYOUT_ORDER + [i for i in current if i not in PREMIERE_LAYOUT_ORDER and i not in legacy_ids]
     value = ",".join(ordered)
     if cp.get("unmanaged", "layoutsOrder", fallback=None) == value:
         return 0
@@ -1079,9 +1205,9 @@ def apply(cfg_override=None, kxmlgui_override=None, force=False, dry_run=False,
     results = []
 
     gui.mkdir(parents=True, exist_ok=True)
-    before = {p for p in gui.glob("*.xml")}
+    before = set(gui.iterdir())
     mpath, mchanged, mdetail = patch_menubar(gui, force)
-    if mpath not in before and not (gui / "kdenliveui.rc").exists():
+    if mchanged and mpath not in before:
         created.append(mpath)
     results.append(f"menubar: {mdetail}")
 
@@ -1225,12 +1351,12 @@ def rollback(cfg_override=None, kxmlgui_override=None):
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(item, dst)
     # Orphan guard: our created menubar.xml may outlive a lost/deleted manifest.
-    orphan = gui / "menubar.xml"
-    if (orphan.is_file() and not (dest / "kxmlgui" / "menubar.xml").exists()
-            and not (dest / "kxmlgui" / "kdenliveui.rc").exists()):
-        r = _parse_ok_xml(orphan)
-        if r is not None and r.get(MARKER_ATTR) == "1":
-            orphan.unlink()
+    for name in ("menubar.xml", "kdenliveui.rc"):
+        orphan = gui / name
+        if orphan.is_file() and not (dest / "kxmlgui" / name).exists():
+            r = _parse_ok_xml(orphan)
+            if r is not None and r.get(MARKER_ATTR) == "1":
+                orphan.unlink()
     if manifest.is_file() and not (dest / "kdenlive_cfg" / "kremiere.json").exists():
         manifest.unlink()
     for d in (cfg / "layouts", cfg / "themes"):

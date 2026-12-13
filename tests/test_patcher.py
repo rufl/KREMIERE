@@ -5,6 +5,7 @@ import pathlib
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
@@ -13,6 +14,9 @@ import patcher  # noqa: E402
 
 class CycleTest(unittest.TestCase):
     def setUp(self):
+        default_exe = patch("patcher.default_menu_executable", return_value=None)
+        default_exe.start()
+        self.addCleanup(default_exe.stop)
         self.tmp = pathlib.Path(tempfile.mkdtemp())
         self.cfg = self.tmp / "kdenlive"; self.cfg.mkdir()
         self.gui = self.tmp / "kxmlgui5" / "kdenlive"; self.gui.mkdir(parents=True)
@@ -71,6 +75,36 @@ class CycleTest(unittest.TestCase):
         self.assertTrue((self.gui / "menubar.xml").is_file())
         self.assertEqual(patcher.verify(str(self.cfg), str(self.gui)), 0)
 
+    def test_native_editor_upgrade_reapply_and_rollback(self):
+        (self.gui / "kdenliveui.rc").unlink()
+        self.run_apply()  # Legacy profile containing only menubar.xml.
+        stock = self.tmp / "app/share/kxmlgui5/kdenlive/kdenliveui.rc"
+        stock.parent.mkdir(parents=True)
+        stock.write_text('<kpartgui name="kdenlive" version="250"><MenuBar>'
+                         '<Menu name="view"><ActionList name="dock_actions"/></Menu>'
+                         '<Menu name="monitor"><Menu name="monitor_config_overlay"><text>Overlay</text>'
+                         '<Action name="custom_overlay"/></Menu></Menu></MenuBar>'
+                         '<ToolBar name="timelineToolBar"/></kpartgui>', encoding="utf-8")
+        with patch("patcher.default_menu_executable", return_value=self.tmp / "app/bin/kdenlive"):
+            self.run_apply()
+            path = self.gui / "kdenliveui.rc"
+            contents = path.read_bytes()
+            root = ET.fromstring(contents)
+            self.assertEqual(root.get("version"), "250")
+            self.assertIsNotNone(root.find("ToolBar[@name='timelineToolBar']"))
+            window = root.find("MenuBar/Menu[@name='window']")
+            self.assertEqual(len(root.findall(".//ActionList[@name='dock_actions']")), 1)
+            self.assertIsNotNone(window.find("ActionList[@name='dock_actions']"))
+            spaces = window.find("Menu[@name='premiere_workspaces']")
+            self.assertIsNotNone(spaces.find("Action[@name='load_layout6']"))
+            self.assertIsNotNone(spaces.find("Action[@name='manage_layout']"))
+            self.assertIsNotNone(root.find(".//Menu[@name='premiere_export']/Action[@name='project_render']"))
+            self.assertIsNotNone(root.find(".//Menu[@name='view']/Menu[@name='monitor_config_overlay']/Action[@name='custom_overlay']"))
+            self.run_apply()
+            self.assertEqual(path.read_bytes(), contents)
+            patcher.rollback(str(self.cfg), str(self.gui))
+            self.assertFalse(path.exists())
+
     def test_verify_fails_before_apply(self):
         self.assertEqual(patcher.verify(str(self.cfg), str(self.gui)), 1)
 
@@ -122,7 +156,7 @@ class CycleTest(unittest.TestCase):
         for a in ("delete_selected_item", "duplicate_clip"):
             self.assertIn(a, actions("edit"))
         # Premiere Sequence: settings flat; tracks/render-zone in submenus (v1.37).
-        self.assertIn("timeline_settings", actions("sequence"))
+        self.assertIsNotNone(by_name["sequence"].find("Menu[@name='premiere_edit_modes']/Action[@name='insert_mode']"))
         # Premiere Markers: clip + sequence marker management, split by separator.
         marks = list(by_name["markers"])
         names = [c.get("name") for c in marks]
@@ -394,6 +428,7 @@ class CycleTest(unittest.TestCase):
         self.assertFalse(cp.getboolean("unmanaged", "showdescriptioncolumn"))
         # Premiere workspaces lead layoutsOrder; user ids keep relative order.
         order = [i.strip() for i in cp.get("unmanaged", "layoutsOrder").split(",")]
+        self.assertTrue(all(i.endswith("_kddock") for i in order[:6]))
         self.assertEqual(order, patcher.PREMIERE_LAYOUT_ORDER + ["logging", "editing", "my_layout"])
         # Workspace keys land on the real dynamic actions; a taken key wins.
         self.assertFalse(cp.has_option("Shortcuts", "load_layout1"))

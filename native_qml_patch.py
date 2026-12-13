@@ -408,7 +408,7 @@ class _Zstd:
                 ob = OutBuf(ctypes.cast(chunk, ctypes.c_void_p), 65536, 0)
                 ret = lib.ZSTD_decompressStream(ctypes.c_void_p(stream),
                                                 ctypes.byref(ob), ctypes.byref(ib))
-                if lib.ZSTD_isError(ctypes.c_size_t(ret)):
+                if lib.ZSTD_isError(ctypes.c_size_t(ret)) or (ret and ib.pos == ib.size and not ob.pos):
                     return None
                 out += chunk.raw[:ob.pos]
                 if len(out) > cap:

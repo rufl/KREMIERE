@@ -543,7 +543,7 @@ class LauncherService:
                 settings=configparser.ConfigParser(interpolation=None,strict=False); settings.optionxform=str
                 settings.read(profile["rc"],encoding="utf-8")
                 record["shortcut_review"]=patcher.shortcut_plan(dict(settings.items("Shortcuts")) if settings.has_section("Shortcuts") else {})
-                patcher.patch_menubar(gui, force=False)
+                patcher.patch_menubar(gui, force=False, executable=exe)
                 patch_preferences(Path(profile["rc"]), breeze, patcher.build_kddock_layout(workspace, screen_size=screen_size))
                 from native_appearance import apply_palette
                 apply_palette(Path(profile["rc"]), profile, neutral_theme, baseline_scheme(baseline,profile))

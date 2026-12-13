@@ -11,8 +11,14 @@
 #include "QtWidgets/QApplication"
 #include "QtWidgets/QLineEdit"
 #include "QtWidgets/QAbstractButton"
+#include "QtWidgets/QDialogButtonBox"
+#include "QtWidgets/QInputDialog"
+#include "QtWidgets/QLabel"
+#include "QtCore/QVariant"
 #include "QtWidgets/QComboBox"
 #include "QtWidgets/QTabBar"
+#include "QtWidgets/QTabWidget"
+#include "QtWidgets/QPushButton"
 #include "QtWidgets/QStyleOption"
 #include "QtGui/QPalette"
 #include "QtGui/QPainter"
@@ -102,6 +108,30 @@ public:
     void polish(QWidget *widget) override
     {
         QProxyStyle::polish(widget);
+        if (widget->inherits("RenderWidget") && widget->windowTitle() == QStringLiteral("Rendering")) {
+            widget->setWindowTitle(QStringLiteral("Export Media"));
+            auto *tabs = widget->findChild<QTabWidget *>(QStringLiteral("tabWidget"));
+            if (tabs && tabs->tabText(0) == QStringLiteral("Render Project"))
+                tabs->setTabText(0, QStringLiteral("Export Settings"));
+            auto *exportButton = widget->findChild<QPushButton *>(QStringLiteral("buttonRender"));
+            if (exportButton && exportButton->text() == QStringLiteral("Render to File")) {
+                exportButton->setText(QStringLiteral("Export"));
+                exportButton->setProperty("kremiereExport", true);
+            }
+        }
+        if (widget->inherits("LayoutManagerDialog") && widget->windowTitle() == QStringLiteral("Manage Layouts")) {
+            widget->setWindowTitle(QStringLiteral("Edit Workspaces"));
+            for (QLabel *label : widget->findChildren<QLabel *>()) {
+                if (label->text() == QStringLiteral("Current Layouts"))
+                    label->setText(QStringLiteral("Workspaces"));
+            }
+        }
+        if (auto *input = qobject_cast<QInputDialog *>(widget)) {
+            if (input->windowTitle() == QStringLiteral("Save Layout") && input->labelText() == QStringLiteral("Layout name:")) {
+                input->setWindowTitle(QStringLiteral("Save as New Workspace"));
+                input->setLabelText(QStringLiteral("Workspace name:"));
+            }
+        }
         if (qobject_cast<QAbstractButton *>(widget) != nullptr
             || qobject_cast<QLineEdit *>(widget) != nullptr
             || qobject_cast<QComboBox *>(widget) != nullptr
@@ -249,6 +279,57 @@ public:
     void drawControl(ControlElement element, const QStyleOption *option, QPainter *painter,
                      const QWidget *widget) const override
     {
+        if (element == CE_MenuItem && widget && widget->objectName() == QStringLiteral("premiere_workspaces")) {
+            const auto *item = qstyleoption_cast<const QStyleOptionMenuItem *>(option);
+            if (item && item->text.startsWith(QStringLiteral("Layout "))) {
+                const auto separator = item->text.indexOf(QStringLiteral(": "));
+                bool numbered = false;
+                if (separator > 7)
+                    item->text.mid(7, separator - 7).toInt(&numbered);
+                if (numbered) {
+                    QStyleOptionMenuItem label(*item);
+                    label.text = item->text.mid(separator + 2);
+                    QProxyStyle::drawControl(element, &label, painter, widget);
+                    return;
+                }
+            }
+        }
+        if (element == CE_PushButton && widget) {
+            const auto *button = qstyleoption_cast<const QStyleOptionButton *>(option);
+            const bool workspace = widget->property("layoutid").isValid();
+            const bool dialogAction = qobject_cast<const QDialogButtonBox *>(widget->parentWidget())
+                                      && widget->window()->windowType() == Qt::Dialog;
+            const bool exportAction = widget->property("kremiereExport").toBool();
+            if (button && (workspace || dialogAction || exportAction) && !button->features.testFlag(QStyleOptionButton::HasMenu)) {
+                const bool enabled = button->state.testFlag(State_Enabled);
+                const bool hover = enabled && button->state.testFlag(State_MouseOver);
+                const bool selected = button->state.testFlag(State_On);
+                const bool primary = enabled && (exportAction || (dialogAction && button->features.testFlag(QStyleOptionButton::DefaultButton)));
+                const QRect rect = button->rect.adjusted(1, 1, -1, -1);
+                painter->save();
+                if (workspace) {
+                    painter->fillRect(button->rect, hover ? kButton : kWindow);
+                    if (selected)
+                        painter->fillRect(QRect(rect.left() + 4, rect.bottom() - 1, rect.width() - 8, 2), kAccent);
+                } else {
+                    painter->setRenderHint(QPainter::Antialiasing);
+                    painter->setPen(QPen(button->state.testFlag(State_HasFocus) ? kText : kBorder, 1));
+                    QColor fill = primary ? kAccent : kButton;
+                    if (button->state.testFlag(State_Sunken))
+                        fill = fill.darker(125);
+                    else if (hover)
+                        fill = fill.lighter(125);
+                    painter->setBrush(fill);
+                    painter->drawRoundedRect(rect, rect.height() / 2.0, rect.height() / 2.0);
+                }
+                painter->restore();
+                QStyleOptionButton label(*button);
+                label.palette.setColor(QPalette::ButtonText, !enabled ? kTextFaint :
+                                       (primary || selected ? QColor(Qt::white) : kText));
+                QProxyStyle::drawControl(CE_PushButtonLabel, &label, painter, widget);
+                return;
+            }
+        }
         if (element == CE_ScrollBarSlider) {
             const bool hover = (option->state & QStyle::State_MouseOver) != 0;
             painter->save();

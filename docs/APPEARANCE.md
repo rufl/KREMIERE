@@ -237,3 +237,11 @@ Credits: Adobe/Source Sans authors for the OFL font; KDE/Breeze contributors for
 native icons; Adobe Spectrum contributors, Lucide/Feather contributors and Google
 for the distinct icon candidates. Only the Source Sans font is redistributed in
 this version. The launcher and patcher remain MIT; the font remains OFL.
+
+### Editor menus and workspace dialogs in v1.38.0
+
+On Windows with Kdenlive 26.08.3, the patcher reads the installed editor's embedded menu definition and writes a user override named `kdenliveui.rc`. The launcher uses its selected installation. Installations with a loose native menu definition can supply it from their share directory. The patch also works on existing native overrides. Toolbars, context menus and custom actions remain available.
+
+Window > Workspaces exposes the six leading layouts, the complete layout list and commands to save or edit workspaces. Sequence > Editing Mode selects the native Normal, Overwrite and Insert tools. File > Export > Media opens the Export Media dialog with an Export Settings tab and an Export button backed by Kdenlive's render command. The Windows style draws the selected workspace tab with an underline and styles buttons in editor dialog button boxes. Export settings and panel contents still follow Kdenlive's workflow.
+
+Captured on Windows with a loaded Kdenlive 26.08.3 project. [Editing workspace](screenshots/v1.38-editor/editor.png), [Workspaces menu](screenshots/v1.38-editor/workspaces.png), [Edit Workspaces dialog](screenshots/v1.38-editor/dialog.png), [Export Media dialog](screenshots/v1.38-editor/export.png).
