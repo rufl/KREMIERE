@@ -139,6 +139,28 @@ class NativeQmlPatchTest(unittest.TestCase):
         self.assertEqual(self.exe.read_bytes(), original)
 
 
+    def test_fcs_grown_variants_keep_content_size(self):
+        provider = _kdenlive_zstd()
+        if provider is None:
+            self.skipTest("no libzstd provider available")
+        frame = provider.compress(FAKE_CONTENT, level=19)
+        self.assertTrue(nqp._frame_has_content_size(frame))
+        variants = nqp._fcs_grown_variants(frame, len(FAKE_CONTENT))
+        self.assertEqual(variants[0][0], 0)
+        self.assertGreater(len(variants), 1)
+        for growth, grown in variants:
+            self.assertEqual(len(grown), len(frame) + growth)
+            self.assertTrue(nqp._frame_has_content_size(grown))
+            got = provider.decompress_frame(grown + bytes(16), 0,
+                                            len(FAKE_CONTENT))
+            self.assertIsNotNone(got)
+            self.assertEqual(got[0], FAKE_CONTENT)
+        fcsless = provider.compress(FAKE_CONTENT, level=19,
+                                     params={200: 0})
+        if not nqp._frame_has_content_size(fcsless):
+            self.assertIsNone(nqp._fit_frame(provider, FAKE_PATCHED,
+                                             len(fcsless), 19, {200: 0}))
+
     def test_real_spec_matches_installed_loose_files(self):
         loose = pathlib.Path("C:/Program Files/Kdenlive/bin/org/kde/kdenlive")
         if not loose.is_dir():

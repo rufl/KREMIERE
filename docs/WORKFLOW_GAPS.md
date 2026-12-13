@@ -212,6 +212,35 @@ Kdenlive return and real-footage acceptance remain pending.
   end-to-end Piper TTS synthesis with a real voice in TEMP. Details
   in the Canon C-Log 3 bullet below.
 
+## Changes implemented in v1.34.0
+
+- **Embedded QML frames are now FCS-safe (binary patching fix)**:
+  `native_qml_patch.py` previously could fall through its fit search
+  to zstd frames without a content-size field (contentSizeFlag=0)
+  for 6 files. Qt's resource loader cannot size its output buffer
+  for such frames and rejects them at runtime: with the QML disk
+  cache disabled the splash QML failed to load (empty root object,
+  launch crash); with it enabled a stale compiled-QML cache masked
+  the defect and the patched resources silently did not load.
+  Fixes: the fit search now rejects FCS-less frames outright
+  (`_frame_has_content_size`), gains a deep parameter sweep
+  (hashLog/chainLog/targetLength/windowLog/strategy) and FCS-field
+  widening (+2/+6-byte fits, `_fcs_grown_variants`), and
+  `SubTitle.qml` gets four inert comment flips so its patched
+  frame fits the 3907-byte slot. The launcher also sets
+  `QML_DISABLE_DISK_CACHE=1` while the embedded patch is active so
+  patched resources are what actually load. Verified 2026-12-13 on
+  the real 26.08.3 executable: offline fit check 25 of 25 segments
+  FCS-valid and decompressing byte-identical to the patched loose
+  content; a patched disposable copy launches through splash to
+  the main window with a test-suite project and zero QML errors;
+  restore is byte-identical. 302 tests pass (3 skipped). Splash
+  branding swaps (Kdenlive to Kremiere in `Splash.qml` /
+  `Simplesplash.qml`) are present in the patched frames (offline
+  byte check); the window title still comes from C++, so it still
+  reads "Kdenlive". Per-scene GUI captures and the C++-painted
+  timeline/monitor surfaces remain open.
+
 ## Changes implemented in v1.33.0
 
 - **Embedded QML patch completed (binary patching)**: `native_qml_patch.py`

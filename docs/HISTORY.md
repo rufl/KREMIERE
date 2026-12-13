@@ -759,6 +759,32 @@ full parity is not achieved. Batch outputs and Hub windows do not close live
 interface gaps. Documentation only: no theme values, native Kdenlive code or
 runtime behavior changed; no new GUI acceptance or fidelity score is claimed.
 
+## v1.34.0 - 2026-12-13 - Embedded QML frames made FCS-safe; disk-cache bypass
+
+Live runtime testing of the v1.33.0 binary patch found a latent defect:
+the zstd fit search could fall through to frames without a content-size
+field (contentSizeFlag=0) for 6 files. Qt's resource loader cannot size
+its output buffer for FCS-less frames and rejects them at runtime.
+With the QML disk cache disabled, the splash QML failed to load (empty
+root object, launch crash); with it enabled, a stale compiled-QML cache
+(keyed on resource timestamp/size, unchanged by same-length edits)
+masked the defect and the patched resources silently never loaded.
+Fixes in `native_qml_patch.py`: `_fit_frame` rejects FCS-less frames; a
+deep parameter sweep (hashLog/chainLog/targetLength/windowLog) plus
+FCS-field widening (+2/+6-byte exact fits, `_fcs_grown_variants`) fits
+every file with an FCS-valid frame; `SubTitle.qml` gains four inert
+comment flips so its patched frame fits the 3907-byte slot. The
+launcher sets `QML_DISABLE_DISK_CACHE=1` while the embedded patch is
+active. Verified on the real 26.08.3 executable: offline fit check
+25 of 25 segments FCS-valid and decompressing byte-identical to the
+patched loose content (a 2-byte-FCS stores-size-minus-256 bug in the
+widening helper was caught by a new unit test and fixed); a patched
+disposable copy launches through splash to the main window with a
+test-suite project, zero QML errors, restore byte-identical. 302 tests
+pass (3 skipped). Not a 1:1 acceptance: per-scene GUI captures and
+C++-painted timeline/monitor surfaces remain open, and the window
+title still comes from C++ ("Kdenlive").
+
 ## v1.33.0 - 2026-12-13 - Embedded QML patch completed via size tuning
 
 `native_qml_patch` spec extended from 23 to 25 files and all 25 now

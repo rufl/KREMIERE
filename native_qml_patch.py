@@ -111,7 +111,19 @@ QML_PATCHES = {
         "swaps": [(b'"#ff6666"', b'"#2456b8"', 1),
                   (b"'#ccccff'", b"'#202020'", 1),
                   (b'"#fff"', b'"#222"', 1),
-                  (b"'black'", b"'white'", 1)],
+                  (b"'black'", b"'white'", 1),
+                  # v1.34.0 inert comment flips: tuned so the
+                  # patched frame fits the 3907-byte slot with a
+                  # content-size header (Qt rejects FCS-less
+                  # frames; see _frame_has_content_size).
+                  (b"2020-2021 Jean-Baptiste Mardelle",
+                   b"2020 2021 Jean-Baptiste Mardelle", 1),
+                  (b"Jean-Baptiste Mardelle",
+                   b"xean-Baptiste Mardelle", 1),
+                  (b"2020 Sashmita Raghav",
+                   b"2020  ashmita Raghav", 1),
+                  (b"// Used for continuous scrolling",
+                   b"//  sed for continuous scrolling", 1)],
     },
     "ClipMonitor.qml": {
         "sha256": "72074573adbe2bce79a13cc17b6976a9e0368febc4b38da5de31de8a603fea00",
@@ -139,13 +151,18 @@ QML_PATCHES = {
         "sha256": "a4f24904e3f414b1ef0b5b14c269271d6b61f48d439bcc3e9f6a444075bd63a9",
         "swaps": [(b"#d7566e", b"#2f6bdf", 1),
                   (b"#22FF0000", b"#222456B8", 2),
-                  (b"#2200FF00", b"#22202020", 1)],
+                  (b"#2200FF00", b"#22202020", 1),
+                  # v1.34.0: display branding (window title, logo line,
+                  # crash/upgrade sentences). Same length; i18n lookup
+                  # falls back to the patched source string.
+                  (b"Kdenlive", b"Kremiere", 7)],
     },
     "Simplesplash.qml": {
         "sha256": "5f4ce5362fd7c6ccdad008f2bcd9d5460cfd457e1a14eb01e62f08337b0fc771",
         "swaps": [(b"#d7566e", b"#2f6bdf", 1),
                   (b"#11FF0000", b"#112F6BDF", 1),
-                  (b"#2200FF00", b"#22FFFFFF", 1)],
+                  (b"#2200FF00", b"#22FFFFFF", 1),
+                  (b"Kdenlive", b"Kremiere", 3)],
     },
     "AudioView.qml": {
         "sha256": "2191b5c6696292841de960407051a79de138d6e4936ece056e81c7d61b638c09",
@@ -432,44 +449,105 @@ def _locate(exe, content, zstd):
     return None
 
 
+def _frame_has_content_size(frame):
+    # Zstd frame header descriptor (byte 4): FCS flag in bits 7-6,
+    # single-segment flag in bit 5. Single-segment frames always carry
+    # a 1-byte content size; otherwise FCS flag 0 means no content
+    # size field. Qt's resource loader sizes its output buffer from
+    # the frame content size and rejects FCS-less frames at runtime.
+    if 5 > len(frame):
+        return False
+    desc = frame[4]
+    return (desc >> 6) != 0 or ((desc >> 5) % 2) == 1
+
+
+def _fcs_grown_variants(frame, content_size):
+    # Yield (growth, frame) with the Frame_Content_Size field widened
+    # to 2/4/8 bytes (growths of 0/2/6 bytes from a 2-byte field, or
+    # 1/3/7 from a 1-byte single-segment field). Block data is
+    # untouched; only the header descriptor + FCS field change, so
+    # decompression output is identical. Lets exact slot fits land
+    # on pad=1/pad=2 frame sizes that skippable/flush padding cannot.
+    if 5 > len(frame):
+        return []
+    desc = frame[4]
+    fcs_flag = desc >> 6
+    single = (desc >> 5) % 2
+    dict_size = (0, 1, 2, 4)[desc % 4]
+    if fcs_flag == 0:
+        cur_size = 1 if single else 0
+    else:
+        cur_size = (2, 4, 8)[fcs_flag - 1]
+    fcs_off = 5 + (0 if single else 1) + dict_size
+    if fcs_off + cur_size > len(frame):
+        return []
+    out = []
+    for target_size, target_flag in ((2, 1), (4, 2), (8, 3)):
+        if target_size > cur_size:
+            # 2-byte FCS stores size-256; skip when unrepresentable.
+            if target_size == 2 and 256 > content_size:
+                continue
+            stored = content_size - 256 if target_size == 2 else content_size
+            new_desc = (target_flag * 64) + (32 if single else 0) + (desc % 32)
+            grown = (frame[:4] + bytes((new_desc,)) + frame[5:fcs_off]
+                     + stored.to_bytes(target_size, "little")
+                     + frame[fcs_off + cur_size:])
+            out.append((target_size - cur_size, grown))
+    return [(0, frame)] + out
+
+
 def _fit_frame(zstd, patched, slot_len, level, params):
     frame = zstd.compress(patched, level=level, params=params)
-    pad = slot_len - len(frame)
-    if pad == 0:
-        return frame
-    if pad >= 8:
-        header = (0x184D2A5E).to_bytes(4, "little")
-        header += (pad - 8).to_bytes(4, "little")
-        return frame + header + bytes(pad - 8)
-    if pad > 0 and pad % 3 == 0 and hasattr(zstd, "compress_flush"):
-        flushed = zstd.compress_flush(patched, level, params, pad // 3)
-        if flushed is not None and len(flushed) == slot_len:
-            return flushed
+    if not _frame_has_content_size(frame):
+        return None
+    for growth, near in _fcs_grown_variants(frame, len(patched)):
+        pad = slot_len - len(near)
+        if pad == 0:
+            return near
+        if pad >= 8:
+            header = (0x184D2A5E).to_bytes(4, "little")
+            header += (pad - 8).to_bytes(4, "little")
+            return near + header + bytes(pad - 8)
+        if pad > 0 and pad % 3 == 0 and hasattr(zstd, "compress_flush"):
+            flushed = zstd.compress_flush(patched, level, params, pad // 3)
+            if flushed is not None and _frame_has_content_size(flushed):
+                for _g, full in _fcs_grown_variants(flushed, len(patched)):
+                    if len(full) == slot_len:
+                        return full
     return None
-
 
 def _segment_for(kind, patched, slot_len, zstd):
     if kind == "plain":
         return patched
     candidates = [(level, None) for level in (19, 22, 20, 21)]
-    # ZSTD_c_windowLog=101, ZSTD_c_minMatch=105, ZSTD_c_strategy=107,
-    # ZSTD_c_contentSizeFlag=200. Search runs in order of preference
-    # (frames closest to Kdenlive's own rcc output first) and stops at
-    # the first exact/skippable/flush fit; FCS-less frames are last
-    # resort because Qt then cannot size its output buffer up front.
+    # ZSTD_c_windowLog=101, ZSTD_c_minMatch=105, ZSTD_c_strategy=107.
+    # Search runs in order of preference (frames closest to
+    # Kdenlive's own rcc output first) and stops at the first
+    # exact/skippable/flush fit. FCS-less frames (contentSizeFlag=0)
+    # are never emitted: Qt cannot size its output buffer for them
+    # and rejects them at runtime (see _frame_has_content_size).
     for level in (19, 22):
         for strategy in (7, 8, 9, 6):
-            for window_log in (23, 21):
+            for window_log in (23, 21, 19, 17, 15):
                 candidates.append((level, {101: window_log, 107: strategy}))
     for level in (19, 22):
         for strategy in (8, 9):
             for min_match in (3, 4):
                 candidates.append((level, {105: min_match, 107: strategy}))
-    for level in (19, 22, 20, 21):
-        candidates.append((level, {200: 0}))
+    # Deep sweep: ZSTD_c_hashLog=102, ZSTD_c_chainLog=103,
+    # ZSTD_c_targetLength=106. Needed when patched content
+    # compresses a few bytes over the slot under default tables
+    # (e.g. EffectToolBar.qml fits exactly only here).
     for level in (19, 22):
-        for strategy in (8, 9):
-            candidates.append((level, {107: strategy, 200: 0}))
+        for strategy in (9, 8):
+            for chain_log in (22, 24):
+                for hash_log in (19, 21):
+                    for target_length in (64, 1024):
+                        for window_log in (23, 15):
+                            candidates.append((level, {
+                                101: window_log, 102: hash_log,
+                                103: chain_log, 106: target_length,
+                                107: strategy}))
     for level, params in candidates:
         fitted = _fit_frame(zstd, patched, slot_len, level, params)
         if fitted is not None:

@@ -354,6 +354,12 @@ class LauncherApp:
         if data_dir and (Path(data_dir)/"styles"/"kremiere.dll").is_file():
             existing=env.get("QT_PLUGIN_PATH","")
             env["QT_PLUGIN_PATH"]=str(Path(data_dir)/"styles")+(os.pathsep+existing if existing else "")
+        qmlpatch=(self.service.state.get("active") or {}).get("native_qml_patch") or {}
+        if qmlpatch.get("status") in ("applied", "already"):
+            # Embedded QML patches are same-length edits: Qt's disk cache
+            # (keyed on resource timestamp/size) keeps serving the stale
+            # compiled QML. Bypass it so the patched resources load.
+            env["QML_DISABLE_DISK_CACHE"]="1"
         spawn_external([str(exe)], close_fds=True, env=env)
         self.status.set("Opened Kdenlive.")
 
