@@ -707,7 +707,7 @@ replacement and brief retry against Windows sharing contention.
 jobs and reports ``interrupted`` for jobs that were running when the
 server died. 289 tests (Windows full suite + Linux container MCP).
 
-## Unreleased (after v1.26.0) - 2026-12-13 - LUT service fix + live acceptance evidence
+## v1.26.1 - 2026-12-13 - LUT service fix + live acceptance evidence
 
 Live acceptance on installed Kdenlive 26.08.3 found project-copy LUT
 injection wrote MLT service ``lut3d``/``file``, which the bundled melt
