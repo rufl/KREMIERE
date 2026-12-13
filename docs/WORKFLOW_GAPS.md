@@ -5,6 +5,30 @@ since v1.14.1; v1.15.0–v1.18.0 were on `main` but unreleased).
 Companion applications remain optional and separately installed. This is a practical capability
 map, not a claim of Premiere compatibility or a measured fidelity percentage.
 
+## Priority: 1:1 Premiere Pro GUI, UI and UX
+
+The requirement set on 2026-12-13 is a **1:1 interface and interaction match**.
+The user confirmed **Premiere Pro 26, Darkest, Editing workspace** as the
+reference. This takes priority over adding more companion/media features.
+The current patcher has not met it. The
+[acceptance contract](APPEARANCE.md#11-gui-ui-and-ux-requirement) defines
+reference pinning, surface coverage, paired tasks and display checks.
+
+| Gap to close | Required engineering | Acceptance evidence still needed |
+|---|---|---|
+| One authoritative reference | Pin exact Premiere 26 build, contrast, locale, reset Editing workspace, screen size and DPI | Same-state captures; existing mixed-version research is not a baseline |
+| Chrome, typography, icons and controls | Extend configuration where supported; implement native Qt style/chrome and per-action asset integration where needed | Aligned screenshot comparisons for geometry, text, icons and control states |
+| Timeline and monitor drawing | Change Kdenlive native/custom UI rendering for ruler, playhead, headers, clips, waveforms, overlays and transport controls | Populated timeline/monitor comparisons; rc clip colors do not cover these surfaces |
+| Editing and panel behavior | Native action, focus, trim, selection, drag/drop, parameter and undo integration | Paired editing tasks with matching feedback and timeline results |
+| Workspace and dialog coverage | Match Editing and its flows first; expand other workspaces against the same pinned version | Visual/task acceptance, resize/restart and platform/DPI checks |
+
+Kdenlive remains the editor and render engine. Its UI source changes are now
+in scope where configuration cannot deliver 1:1. This repository currently has
+no native Kdenlive patch set/build pipeline; that is work to add, rather than a
+shipped capability. Keep rollback/version compatibility in the native plan.
+External tools can produce media, but do not close an unmatched live panel or
+editing interaction.
+
 ## What the main UI can actually call
 
 Kdenlive's native image/audio **Edit Clip** commands can open Inkscape/Audacity;

@@ -745,3 +745,16 @@ signalstats (UAVG 147->134, VAVG 106->112 on the test frame). Piper
 TTS verified end-to-end with a real downloaded voice in TEMP
 (en_GB-alan-low: 4.15 s, 16 kHz mono, mean -14.6 dB WAV); products
 still bundle/download nothing. 289 tests.
+
+## Unreleased (after v1.26.1) - 2026-12-13 - 1:1 interface requirement
+
+The user requires the Kdenlive skin/theme to match Premiere Pro GUI, UI and UX
+1:1 and confirmed Premiere Pro 26, Darkest, Editing workspace as the reference.
+README, APPEARANCE, WORKFLOW_GAPS and ROADMAP now make that the primary interface
+workstream, including native Kdenlive UI changes where configuration cannot
+achieve it. APPEARANCE defines reference pinning, surface/state coverage, paired
+tasks, screenshot comparisons and display acceptance. Mixed-version research
+in VISUAL_REVIEW and historical done rows in PARITY retain their narrower scope;
+full parity is not achieved. Batch outputs and Hub windows do not close live
+interface gaps. Documentation only: no theme values, native Kdenlive code or
+runtime behavior changed; no new GUI acceptance or fidelity score is claimed.

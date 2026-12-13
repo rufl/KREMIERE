@@ -1,4 +1,9 @@
-> Current v1.19 capability review: [WORKFLOW_GAPS.md](WORKFLOW_GAPS.md).
+> Current v1.26.1 capability review: [WORKFLOW_GAPS.md](WORKFLOW_GAPS.md).
+> Requirement set 2026-12-13: **1:1 Premiere Pro 26 / Darkest / Editing GUI/UI/UX**,
+> including native Kdenlive UI changes where needed. See the
+> [acceptance contract](APPEARANCE.md#11-gui-ui-and-ux-requirement).
+> No done row below certifies that requirement; it records an artifact or
+> narrower milestone. Full visual and behavioral parity is open.
 > The FilmCraft table below records historical targets, not measured runtime parity.
 > Native Speech Editor, Glaxnimate and OTIO cover substantial parts of older gaps.
 
@@ -11,8 +16,9 @@
 FilmCraft (storytold/filmcraft) is a clean-room Premiere Pro reimplementation
 in pure Rust. Its published parity docs (ui-parity.md, keyboard.md,
 monitors.md, target-app-parity.md) measure menus ~92%, keyboard ~90%,
-UI/UX ~60% ready. KREMIERE cannot reimplement an engine — Kdenlive *is* the
-engine — so each aim is translated to what Kdenlive's config layer allows.
+UI/UX ~60% ready. Kdenlive supplies KREMIERE's editing/render engine. This
+historical table translates aims to the current config layer; the 1:1 UI
+workstream also includes native Kdenlive UI changes beyond that layer.
 Status: **done** = implemented here, **partial** = documented approximation,
 **native** = Kdenlive already does it (not patcher-controlled), **n/a** =
 engine/codec/plugin work outside a config patcher.

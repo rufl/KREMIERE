@@ -4,7 +4,36 @@ Updated 2026-12-13 for v1.26.1. Completion here describes delivered work, not a
 percentage of Premiere fidelity. Historical config-file counts are not a measure
 of working UI features.
 
-## Target user profile (drives prioritization)
+## First priority: 1:1 Premiere Pro GUI, UI and UX
+
+Requirement set 2026-12-13: reproduce **Premiere Pro 26, Darkest, Editing
+workspace** and its interactions 1:1 (user-confirmed reference). Full parity
+remains open. Native Kdenlive UI changes are in scope where configuration cannot
+deliver it. The [acceptance contract](APPEARANCE.md#11-gui-ui-and-ux-requirement)
+governs completion; config artifacts and companion features are not substitutes.
+
+1. **Pin one reference.** Record the exact Premiere 26 build, contrast, locale,
+   reset Editing workspace and DPI with same-state captures. Replace mixed-version
+   references for acceptance.
+2. **Establish native UI delivery.** Pin Kdenlive source/dependencies, introduce
+   a reviewable patch set and reproducible Windows build, then Linux; preserve
+   installation/settings backup, version checks and rollback. Existing Python
+   release builds do not supply a native editor build pipeline.
+3. **Match the Editing interface.** Implement chrome, typography, icons,
+   controls, docking, Project/Source/Program, tools and the populated timeline.
+   Use configuration for supported values and native changes for custom drawing.
+4. **Match editing behavior.** Verify focus, selection, drag/drop, transport,
+   trim modes, snapping, linked audio, keyframes and undo through paired tasks.
+5. **Validate and expand.** Complete Editing and its dialogs with resize/restart,
+   multi-monitor and resolution/DPI acceptance, then other workspaces in the same
+   reference version. Approximate docks and external Hub results leave the
+   corresponding 1:1 gaps open.
+
+UI parity is the next delivery workstream. Preserve existing media tools and
+pending quality checks; further feature breadth does not replace this interface
+requirement. See the [priority gaps](WORKFLOW_GAPS.md#priority-11-premiere-pro-gui-ui-and-ux).
+
+## Target user editing profile
 
 The primary user edits cuts first: hard cuts and transcript/silence
 cleanup, time remapping with optical-flow sync — preserving the
@@ -45,19 +74,16 @@ render engines, and external single-purpose CLIs are absorbed as
 kernel commands behind one JSON contract (`doctor` probes,
 post-render verification, immutable source revision, atomic reports).
 
-Where live parity is unreachable from outside — synchronized panels,
-Dynamic Link, `.mogrt`, live mask UI — the kernel fills the gap with
-batch brute force instead: long renders as durable, cancellable jobs,
-whole-file QC, chunked passes, retry-with-verification, and explicit
-import-back of finished files. No live link is needed: every result
-returns as a new file plus JSON report that the editor imports
-explicitly, and the timeline is never modified behind its back.
+The kernel supplies background media processing: durable cancellable renders,
+whole-file QC, chunked passes, retry-with-verification and explicit import-back.
+Results return as new files plus JSON reports. These tools supplement the live
+editor; they do not satisfy matching panel layout, synchronized state or editing
+behavior. Native UI engineering closes those gaps under the requirement above.
 
-Landing order stays target-profile first (cuts/transcript, optical
-retime with bitrate modes, parametric grade, `clog3`), then
-transitions, animated lower thirds, proxies and doctor-approved
-hardware encoding (all shipped), then the MCP wrapper (shipped);
-next is real-footage quality acceptance of the kernel renders.
+Cuts/transcript, optical retime, parametric grade, `clog3`, transitions,
+animated lower thirds, proxies, hardware-encoding probes and the MCP wrapper
+have shipped. Real-footage quality acceptance remains pending alongside the
+higher-priority interface workstream.
 
 ```mermaid
 flowchart TB
@@ -67,15 +93,17 @@ flowchart TB
     D --> E[Task recipes, SVG titles and editable rough-cut export]
     E --> F[Installed acceptance: Windows live launch done, companions pending]
     F --> G[Durable jobs, output return and native workflow refinements]
-    G --> H[Native API work for synchronized color and sequence text editing]
+    E --> H[1:1 native UI and editing behavior]
+    H --> I[Paired visual and task acceptance]
     classDef done fill:#1f6f43,color:#fff,stroke:none
     classDef pending fill:#9c6c11,color:#fff,stroke:none
     class A,B,C,D,E done
-    class F,G,H pending
+    class F,G,H,I pending
 ```
 
 | Work | State | Evidence / remaining work |
 |---|---|---|
+| 1:1 Premiere GUI/UI/UX | Required; not achieved | Premiere 26 / Darkest / Editing confirmed; exact capture set, native UI patch/build work and paired visual/task acceptance remain open; see APPEARANCE.md |
 | Reversible settings patching and installation detection | Delivered | Unit/transaction recovery tests; real upgrade/install acceptance remains useful |
 | Workspace geometry and native action remaps | Delivered; Windows live acceptance done | Source-grounded KDDockWidgets geometry, live-launched on Kdenlive 26.08.3; DPI/populated-timeline acceptance pending |
 | Launcher font and native Breeze preference | Delivered | Licensed Source Sans 3; optional independent icon pack still pending |
@@ -95,15 +123,18 @@ flowchart TB
 | MCP server over the kernel (typed tools for MCP hosts) | Shipped in v1.22.0 | 289 tests | Stdlib stdio server (`mcp_server.py`, launcher `--mcp`); one tool per kernel command spawns the kernel and returns its JSON report; `background=true` jobs + `media_kernel_job_status` polling shipped in v1.24.0; records persist in a JSON job store (`KREMIERE_MCP_JOBS`, default tempdir) in v1.26.0, with `running` at server death reported as `interrupted` |
 | Project-copy LUT injection (non-baked native Apply LUT) | Shipped in v1.24.0, service fixed in v1.26.1 | 289 tests | `color_presets.apply_lut` writes Kdenlive's native `avfilter.lut3d` effect (`av.file`/`av.interp`, matching installed effect XML) referencing the user `.cube` by absolute path in a `*_lut.kdenlive` copy; melt render of the copy verified 2026-12-13 on installed Kdenlive 26.08.3 (melt 7.43.0 fail-to-loads plain `lut3d`, the original bug) and on a genuine gen-5 KDE test-suite project (exactly one `playlist0` entry graded, source unchanged, installed-melt render VAVG 124->138); GUI Effect Stack visual recognition remains |
 | Dark skin: original KDE scheme, clip colors, monitor surround | Delivered in v1.15, live-verified | Windows live launch on Kdenlive 26.08.3, measured panel/header tokens; custom-painted timeline/monitor surfaces are outside config reach |
-| Screenshot-verified workspace geometry | Delivered in v1.15 | Layouts checked against recent Adobe workspace, Color Mode and Audio screenshots; Text workspace renamed Captions and Graphics |
-| Installed Kdenlive validation | Partially delivered (Windows) | Done: live launch, skin + plain workspace tabs, clean-exit settings persistence. Remaining first priority: populated-timeline clip-color capture, 1366x768/4K-DPI layouts, Linux live run, and companion dispatch (Video Edit Clip, SVG reload, .rawr background, rough-cut project loading) |
+| Reference-informed workspace geometry | Delivered in v1.15; 1:1 acceptance open | Layouts checked against public Adobe captures from different versions; paired captures against one pinned version are still needed |
+| Installed Kdenlive validation | Partially delivered (Windows) | Done: live launch, skin + plain workspace tabs, clean-exit settings persistence. Remaining installed acceptance: populated-timeline clip-color capture, 1366x768/4K-DPI layouts, Linux live run, and companion dispatch (Video Edit Clip, SVG reload, .rawr background, rough-cut project loading) |
 | Durable job/output return | Partially delivered | Offset/report files exist (multicam CSV/JSON, rough-cut job.json, melt render logs, media-review JSON report); Hub melt renders, media review, ducking, media index, media tools, transcribe and multicam sync now persist in the Job manager (status/progress/cancel/log; leftovers marked interrupted on restart); Job manager reveals the recorded output in the file manager and copies its path, and `(Path, report)` panel results now record their output; explicit import still manual |
 | Unified color controls | Native engineering needed | Presets now write native filters into a project copy; a live dock still needs parameter/keyframe API access |
 | Sequence-wide transcript editing | Native engineering needed | Word/source/sequence timing, ripple edits, linked audio and undo; source-transcript editing already exists |
 | Reusable parameterized graphics | Planned | Original native title/graphics templates; no promise of .mogrt compatibility |
 | Panel context menus and wider shortcut coverage | Pending native evidence | Add only real actions verified against installed config; retain custom choices |
 
-## Immediate next work, in order
+## Existing workflow backlog (after the UI priority above)
+
+These items retain their recorded implementation and acceptance status. They
+do not supersede the 1:1 interface delivery order.
 
 1. **Live Kdenlive handoff acceptance** — verify video Edit Clip opening the Hub and finished outputs returning to the Project Bin; check Kdenlive custom media jobs as an entry point. The installed app decides this, not the docs.
 2. **Durable job manager** — persistent FFmpeg/melt status, progress, cancellation and logs, with explicit open-output / import-result actions. (All Hub tools routed in v1.20.0: melt renders, media review, ducking, media index, media tools, transcribe, multicam sync.)

@@ -1,9 +1,16 @@
 ﻿# Kremiere
 
 A reversible workspace and workflow pack for **Kdenlive**, built for editors
-arriving from Adobe Premiere Pro. Familiar panel positions and keyboard habits,
-with native tools and optional open-source companions. Independent project;
-no Adobe branding or proprietary application resources are included.
+arriving from Adobe Premiere Pro. **The requirement is 1:1 Premiere Pro GUI,
+UI and UX:** appearance, layout, controls and editing interactions. The
+user-confirmed reference is **Premiere Pro 26, Darkest, Editing workspace**.
+
+The current v1.26.1 configuration patcher implements part of that requirement;
+full 1:1 parity is **not achieved**. Native Kdenlive UI changes are in scope
+where configuration cannot produce the required result. See the
+[visual and interaction acceptance contract](docs/APPEARANCE.md#11-gui-ui-and-ux-requirement).
+Independent project; no Adobe branding or proprietary application resources
+are included.
 
 **[Download Windows and Linux releases](https://github.com/rufl/KREMIERE/releases)** ·
 [Launcher guide](docs/LAUNCHER.md) · [Companion workflows](docs/COMPANIONS.md) ·
@@ -165,14 +172,17 @@ flowchart LR
     C --> D[Windows and Linux packages]
     D --> G[FFmpeg media tools, transcribe panel, project markers, multicam sync, color presets, render queue, media review, dialogue ducking, text to speech]
     G --> E[Real-media/live acceptance]
-    E --> F[Optional licensed icon theme]
+    G --> F[1:1 native UI and interaction work]
+    F --> H[Paired visual and task acceptance]
     classDef done fill:#1f6f43,color:#fff,stroke:none
     classDef next fill:#9c6c11,color:#fff,stroke:none
     class A,B,C,D,G done
-    class E,F next
+    class E,F,H next
 ```
 
-This tracks shipped work, not a visual-fidelity percentage. See
+The current priority is the 1:1 Editing interface workstream; the diagram also
+records previously shipped workflow tools. Config coverage and successful media
+renders do not establish visual or interaction parity. See
 [roadmap](docs/ROADMAP.md), [image evidence](docs/VISUAL_REVIEW.md),
 [creative-pack review](docs/CREATIVE_PACK_REVIEW.md) and
 [font/icon assessment](docs/APPEARANCE.md).

@@ -1,4 +1,77 @@
-﻿# Fonts and icons — license-aware options
+﻿# Appearance and Premiere Pro interface fidelity
+
+## 1:1 GUI, UI and UX requirement
+
+Requirement set 2026-12-13: reproduce the selected Premiere Pro interface
+**1:1**, including appearance and interaction. **User-confirmed reference:
+Premiere Pro 26, Darkest, Editing workspace.** Full parity is not achieved.
+Matching colors, approximate panel positions and shortcut strings alone do not
+satisfy this requirement.
+
+The current implementation is a configuration patcher. Reaching the target
+also requires a native Kdenlive UI workstream: Qt widgets, docking chrome,
+custom-painted/QML surfaces and action behavior as needed. Configuration limits
+are engineering gaps to close, not permission to lower the target. Companion
+windows and rendered outputs do not substitute for matching live editor UX.
+
+### Reference to pin before measuring
+
+Start with the confirmed Premiere Pro 26 / Darkest / Editing reference. Record
+the exact build, contrast mode, locale, reset workspace, operating system,
+window dimensions and display scaling with the accepted captures. Adobe documents
+[Darkest, Dark and Light plus contrast settings](https://helpx.adobe.com/premiere/desktop/get-started/preferences-and-settings/appearance-preferences.html);
+these settings are part of the reference. The exact build and capture set
+remain pending.
+
+Existing research mixes classic Editing, Premiere 26 palette measurements and
+Premiere 27 Color Mode captures. Preserve it as research; it is not one coherent
+1:1 baseline. Editing is the first acceptance slice; other workspaces follow
+the same pinned version when expanded. The six shipped layouts do not establish
+full interface coverage.
+
+### Required surface and behavior coverage
+
+| Area | Required result | Current implementation / gap |
+|---|---|---|
+| Window and workspace chrome | Matching menus, tabs, active indicators, toolbars, docking borders, spacing and panel proportions | KXMLGUI and generated layouts are a base; native chrome and runtime geometry need comparison and changes |
+| Typography and icons | Matching metrics, weights, baselines, truncation, icon silhouettes, strokes and state colors | Source Sans 3 is launcher-only; Kdenlive uses its system font and Breeze icons; visual equivalence is unverified |
+| Common controls | Matching fields, sliders, buttons, popups, scrollbars, focus, hover, pressed, disabled and selection states | KDE palette changes colors; widget style and per-control geometry remain native |
+| Project and media panels | Matching tabs, list/icon views, metadata columns, selection, double-click and drag/drop | Project Bin/configuration are partial; Premiere panel behavior is not established |
+| Source and Program monitors | Matching timecodes, transport order, button geometry, overlays, zoom, focus and in/out behavior | Native Clip/Project Monitor are the foundation; controls and overlays need native work and task tests |
+| Timeline and editing tools | Matching ruler, playhead, track headers, clips, labels, waveforms, keyframes, tool strip, cursors and selection feedback | Clip-body colors and some shortcuts exist; custom drawing and editing behavior remain native Kdenlive |
+| Trim and keyboard interaction | Matching action semantics, focus routing, modifiers, snapping, ripple/rolling/slip/slide, linked selection and undo/redo | Equal shortcut strings do not prove equal operations |
+| Effects, color, audio, text and graphics | Matching panel structure, parameter controls, keyframes, meters and selection-synchronized state wherever exposed by the reference | Native docks and Hub capabilities do not constitute matching Premiere panels |
+| Menus, dialogs and workspaces | Matching context menus, preferences, import/export flows, workspace switching/reset, resizing and restart persistence | Menu overlays and saved layouts exist; full flow/state coverage is pending |
+
+### Acceptance contract
+
+1. Pin the Premiere reference and Kdenlive build/source revision. Use the same
+   media, sequence settings, panel state, window size and scaling.
+2. Capture both applications in empty, populated and selected states, including
+   focused, hovered, pressed, disabled, menu-open and dialog-open controls where
+   applicable. Save settings and revisions with each capture pair.
+3. Compare aligned screenshots using overlays/diffs. Measure geometry,
+   typography, icons and colors. Any exclusion for changing media or platform
+   rendering must be explicit and must not hide a mismatched control or layout.
+4. Run paired tasks: import, source playback, I/O marking, insert/overwrite,
+   select/move/trim, ripple/rolling/slip/slide, snapping, linked audio,
+   undo/redo, effect/keyframe editing, workspace reset and export. Verify focus,
+   modifiers, visible feedback and resulting timeline state, not just commands.
+5. Repeat at 1366x768 and 1920x1080 at 100%, then 4K at 150% and 200% scaling.
+   Record logical/physical sizes separately; verify resize, restart and
+   multi-monitor docking. Windows is the initial target; Linux needs its own
+   validated platform reference before claiming the same fidelity.
+6. Mark a slice complete only when its visual and task checks pass and all
+   discrepancies are resolved. An explicit user-approved deviation must remain
+   documented and prevents calling the affected surface exact 1:1. Config
+   coverage scores, layout JSON checks, unit tests and media renders cannot
+   certify GUI/UI/UX parity.
+
+**Current status: not accepted as 1:1.** Exact reference captures, native UI
+implementation and paired visual/task acceptance remain open. The earlier live
+palette/layout evidence below keeps its original, narrower meaning.
+
+## Fonts and icons - license-aware options
 
 Reviewed 2026-12-11. This is an implementation and license review, not legal
 clearance. Independent assets and license compliance reduce identifiable risks;
@@ -52,7 +125,8 @@ values; unpatching restores the whole baseline snapshot. The previous
 pre-release dev scheme name (`Kremiere Neutral`) is still accepted in legacy
 backups so those baselines extend instead of failing.
 
-Limits (honest 1:1 boundary): the KDE scheme recolors widgets, not
+Current implementation gaps against the 1:1 requirement: the KDE scheme
+recolors widgets, not
 Kdenlive's custom-painted timeline tracks/ruler/playhead, monitor overlays,
 waveforms (beyond clip bodies) or effect graphs — those need upstream
 Kdenlive painting changes. `.kxmltheme` consumption by Kdenlive is still not
@@ -101,7 +175,7 @@ remains pending: driving the start page/Project Bin add-menu by UIA and
 synthetic mouse/keyboard input proved unreliable under DPI scaling this
 session, so clip colors are verified in rc/code path and unit tests only.
 
-## What we can do next without extracting Premiere resources
+## Asset implementation work for the 1:1 target
 
 1. Select the needed *publicly licensed* Spectrum workflow SVGs from the actual
    published package, pin a release and record the per-file license/provenance.

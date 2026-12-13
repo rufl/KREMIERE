@@ -1,5 +1,14 @@
 # Image-grounded workspace review — v1.12.0
 
+> Requirement update 2026-12-13: **1:1 Premiere Pro 26 / Darkest / Editing
+> GUI/UI/UX** is the user-confirmed target; it has not been accepted. This file
+> records historical image research, generated geometry and limited live
+> palette/layout evidence. It mixes reference versions and does not provide
+> same-state application comparisons or paired editing-task results. Use the
+> [acceptance contract](APPEARANCE.md#11-gui-ui-and-ux-requirement) for the next
+> implementation and validation pass. No new GUI capture was performed for
+> this documentation update.
+
 Reviewed 2026-12-11. Scope: classic Premiere Editing and classic Lumetri Color
 workspaces, translated to existing Kdenlive docks. This is a public-image study
 and generated-geometry check, not a live application audit or measured 1:1 score.
