@@ -1,4 +1,5 @@
 import hashlib
+import json
 import pathlib
 import shutil
 import tempfile
@@ -83,6 +84,13 @@ class NativeQmlPatchTest(unittest.TestCase):
         self.assertEqual(first["status"], "applied")
         self.assertIn(b"#ffffff", self.exe.read_bytes())
         # New swap arrives in a later version; exe holds the old patch.
+        # Simulate a prior apply whose exe write was blocked: the
+        # manifest records a segment hash the exe does not hold.
+        manifest = json.loads(
+            (self.backup / nqp.MANIFEST_NAME).read_text(encoding="utf-8"))
+        manifest["entries"][0]["patched_sha256"] = "0" * 64
+        (self.backup / nqp.MANIFEST_NAME).write_text(
+            json.dumps(manifest), encoding="utf-8")
         nqp.QML_PATCHES[FAKE_NAME]["swaps"].append(
             (b"#00ff00", b"#0000ff", 1))
         second = nqp.apply_qml_patch(self.exe, self.backup,

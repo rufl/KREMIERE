@@ -570,6 +570,23 @@ def _write_exe(exe_path, data):
             pass
 
 
+def _is_patched_variant(segment, kind, loose, spec, zstd):
+    """True when ``segment`` decompresses to ``loose`` with any
+    subset of the spec swaps applied (inverse-swap equals loose)."""
+    if kind == "plain":
+        content = segment
+    else:
+        got = zstd.decompress_frame(segment + bytes(64), 0, len(loose))
+        if not got:
+            return False
+        content = got[0]
+    if len(content) != len(loose):
+        return False
+    restored = content
+    for old, new, _count in spec["swaps"]:
+        restored = restored.replace(new, old)
+    return restored == loose
+
 def apply_qml_patch(exe, backup_dir, loose_dir=None, enabled=True, zstd=None):
     """Patch embedded QML accent colors in ``exe`` (see module docstring).
 
@@ -643,13 +660,21 @@ def apply_qml_patch(exe, backup_dir, loose_dir=None, enabled=True, zstd=None):
                 orig_file = backup_dir / str(old.get("orig_file", ""))
                 cur = bytes(exe_bytes[old["offset"]:
                                       old["offset"] + old["slot_len"]])
-                if (orig_file.is_file()
-                        and _sha256(cur) == old.get("patched_sha256")):
+                if orig_file.is_file():
                     candidate = orig_file.read_bytes()
                     if _sha256(candidate) == old.get("orig_sha256"):
-                        orig_segment = candidate
-                        located = (old["offset"], old["slot_len"],
-                                   old.get("kind", "zstd"))
+                        if _sha256(cur) == old.get("patched_sha256"):
+                            orig_segment = candidate
+                        elif _is_patched_variant(cur, old.get("kind"),
+                                                 loose, spec, zstd):
+                            # A prior apply recorded its new segment
+                            # in the manifest but the exe write was
+                            # then blocked; segment still holds some
+                            # earlier patch of the same loose content.
+                            orig_segment = candidate
+                        if orig_segment is not None:
+                            located = (old["offset"], old["slot_len"],
+                                       old.get("kind", "zstd"))
             if orig_segment is None:
                 entry["status"] = "skipped-not-found"
                 continue
