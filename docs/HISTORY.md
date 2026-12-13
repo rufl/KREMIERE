@@ -759,6 +759,24 @@ full parity is not achieved. Batch outputs and Hub windows do not close live
 interface gaps. Documentation only: no theme values, native Kdenlive code or
 runtime behavior changed; no new GUI acceptance or fidelity score is claimed.
 
+## v1.35.0 - 2026-12-13 - Editor defaults and workspace activation
+
+Patcher-side editor UI batch (source-audited against KDE/kdenlive
+`kdenlivesettings.kcfg`, `mainwindow.cpp`, `layouts/layoutmanagement.cpp`):
+dock tabs move to the top (`[misc] tabposition=0`; Kdenlive default is
+bottom, Premiere tabs sit on top); autosave 15 min; default transition
+and fade duration 1s; bin description column off. `[unmanaged]
+layoutsOrder` now leads with the six Premiere workspaces - the toolbar
+switcher shows only the first five entries, so the Premiere layouts
+previously never surfaced there. `Alt+Shift+1..6` are bound to the real
+dynamic `load_layout1..6` actions (inserted only when the key is free;
+the old `workspace_*` ids name no Kdenlive action). All keys revert via
+the existing whole-config rollback snapshot. 303 tests pass (3
+skipped). Runtime: disposable profile patched and launched on the real
+26.08.3 binary; the process stayed up and the written keys survived the
+launch cycle untouched. Not a 1:1 acceptance: switcher/keybinding
+visual confirmation and C++-painted surfaces remain open.
+
 ## v1.34.0 - 2026-12-13 - Embedded QML frames made FCS-safe; disk-cache bypass
 
 Live runtime testing of the v1.33.0 binary patch found a latent defect:

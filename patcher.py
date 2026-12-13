@@ -18,7 +18,7 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-PATCHER_VERSION = "1.34.0"
+PATCHER_VERSION = "1.35.0"
 MARKER_ATTR = "kremiere_premiere"
 
 # Premiere Pro defaults -> Kdenlive action ids that already exist in a user's
@@ -140,6 +140,15 @@ NATIVE_WORKFLOW_SHORTCUTS = {
     "add_clip": "Ctrl+I",
 }
 PREMIERE_SHORTCUTS.update(NATIVE_WORKFLOW_SHORTCUTS)
+
+# v1.35.0: real workspace activation. LayoutManagement creates dynamic
+# actions load_layout1..N and the toolbar switcher shows the first five
+# entries of layoutsOrder, so Premiere workspaces must lead that order
+# (Assembly/Editing/Effects/Color/Audio/Captions, per docs/PARITY.md).
+PREMIERE_LAYOUT_ORDER = ["premiere_assembly", "premiere_editing", "premiere_effects",
+                         "premiere_color", "premiere_audio", "premiere_text"]
+LOAD_LAYOUT_SHORTCUTS = {f"load_layout{i + 1}": f"Alt+Shift+{i + 1}" for i in range(6)}
+PREMIERE_SHORTCUTS.update(LOAD_LAYOUT_SHORTCUTS)
 
 
 # Premiere Pro menu order. Existing Kdenlive menus keep their actions;
@@ -396,6 +405,13 @@ def remap_kdenliverc(cfg):
     plan=shortcut_plan(dict(cp.items("Shortcuts")))
     for action,seq in plan["changes"].items():
         cp.set("Shortcuts", action, seq); changed += 1
+    # Dynamic load_layoutN actions are absent from stored bindings until
+    # customized; insert missing ones unless the key is already taken.
+    used = {k.strip().casefold() for _, v in cp.items("Shortcuts")
+            for k in v.split("; ") if k.strip() and k.strip().lower() != "none"}
+    for action, seq in LOAD_LAYOUT_SHORTCUTS.items():
+        if not cp.has_option("Shortcuts", action) and seq.casefold() not in used:
+            cp.set("Shortcuts", action, seq); used.add(seq.casefold()); changed += 1
     if changed:
         # ConfigParser rewrites lose comments/formatting: acceptable only
         # because make_backup() already snapshotted kdenliverc first.
@@ -781,7 +797,11 @@ def valid_kddock_layout(d):
 NATIVE_DISPLAY_SETTINGS = {
     "bin": {"hoverPreview": "true"},
     "timeline": {"videothumbnails": "true", "audiothumbnails": "true", "autoscroll": "true"},
-    "unmanaged": {"snaptopoints": "true"},
+    "unmanaged": {"snaptopoints": "true", "showdescriptioncolumn": "false"},
+    # Premiere defaults: dock tabs on top (Kdenlive default is bottom),
+    # 15-minute autosave, 1-second default transition/fade duration.
+    "misc": {"tabposition": "0", "autosave_time": "15",
+             "transition_duration": "00:00:01:00", "fade_duration": "00:00:01:00"},
 }
 
 
@@ -809,6 +829,38 @@ def patch_native_display(cfg):
         cp.write(out)
         write_text_atomic(rc, out.getvalue())
     return changed
+
+
+def patch_layouts_order(cfg):
+    """Put Premiere workspaces first in [unmanaged] layoutsOrder.
+
+    Kdenlive appends unknown layout ids to this list on load and the
+    switcher shows only the first five, so without this the Premiere
+    layouts never surface in the toolbar switcher. Other ids keep their
+    relative order after the Premiere six. Returns 1 if rewritten.
+    """
+    rc = cfg / "kdenliverc"
+    if not rc.is_file():
+        return 0
+    cp = configparser.ConfigParser(interpolation=None, strict=False)
+    cp.optionxform = str
+    try:
+        cp.read(str(rc), encoding="utf-8")
+    except (configparser.Error, UnicodeDecodeError, OSError):
+        return 0
+    if not cp.has_section("unmanaged"):
+        cp.add_section("unmanaged")
+    current = [i.strip() for i in cp.get("unmanaged", "layoutsOrder", fallback="").split(",") if i.strip()]
+    ordered = PREMIERE_LAYOUT_ORDER + [i for i in current if i not in PREMIERE_LAYOUT_ORDER]
+    value = ",".join(ordered)
+    if cp.get("unmanaged", "layoutsOrder", fallback=None) == value:
+        return 0
+    cp.set("unmanaged", "layoutsOrder", value)
+    import io
+    out = io.StringIO()
+    cp.write(out)
+    write_text_atomic(rc, out.getvalue())
+    return 1
 
 
 THEME_PALETTES = {
@@ -990,6 +1042,7 @@ def apply(cfg_override=None, kxmlgui_override=None, force=False, dry_run=False,
     results.append(f"dark skin settings changed: {patch_skin_display(cfg / 'kdenliverc')}")
     n3 = patch_layouts_and_theme(cfg, created, screen_size=screen_size)
     results.append(f"layout/theme files written: {n3}")
+    results.append(f"layouts order updated: {patch_layouts_order(cfg)}")
 
     manifest = cfg / "kremiere.json"
     prev_created, prev_backup = [], None

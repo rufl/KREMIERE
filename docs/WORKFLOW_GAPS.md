@@ -212,6 +212,18 @@ Kdenlive return and real-footage acceptance remain pending.
   end-to-end Piper TTS synthesis with a real voice in TEMP. Details
   in the Canon C-Log 3 bullet below.
 
+## Changes implemented in v1.35.0
+
+- **Editor defaults + workspace activation (config-side)**: dock tabs
+  on top (`tabposition=0`), 15-min autosave, 1s default transition/fade,
+  bin description column off; `[unmanaged] layoutsOrder` leads with the
+  six Premiere workspaces so they surface in the toolbar switcher,
+  and `Alt+Shift+1..6` bind to the real dynamic `load_layout1..6`
+  actions. Verified: 303 tests pass (3 skipped); disposable profile
+  launched on the real 26.08.3 binary with keys surviving intact.
+  Visual switcher/keybinding confirmation and C++-painted
+  timeline/monitor surfaces remain open; splash branding unchanged.
+
 ## Changes implemented in v1.34.0
 
 - **Embedded QML frames are now FCS-safe (binary patching fix)**:

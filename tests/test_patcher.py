@@ -317,6 +317,30 @@ class CycleTest(unittest.TestCase):
         self.assertEqual(patcher.rollback(str(self.cfg), str(self.gui)), 0)
         self.assertEqual(rc.read_text(encoding="utf-8"), original)
 
+    def test_v135_editor_defaults_layouts_order_and_workspace_keys(self):
+        rc = self.cfg / "kdenliverc"
+        original = ("[Shortcuts]\nfile_save=Ctrl+S\nmy_plugin=Alt+Shift+1\n\n"
+                    "[unmanaged]\nlayoutsOrder=logging,editing,my_layout\n")
+        rc.write_text(original, encoding="utf-8")
+        self.assertEqual(self.run_apply(), 0)
+        cp = configparser.ConfigParser(); cp.optionxform = str
+        cp.read(rc, encoding="utf-8")
+        # Premiere defaults: dock tabs on top, 15-min autosave, 1s transition/fade.
+        self.assertEqual(cp.get("misc", "tabposition"), "0")
+        self.assertEqual(cp.get("misc", "autosave_time"), "15")
+        self.assertEqual(cp.get("misc", "transition_duration"), "00:00:01:00")
+        self.assertEqual(cp.get("misc", "fade_duration"), "00:00:01:00")
+        self.assertFalse(cp.getboolean("unmanaged", "showdescriptioncolumn"))
+        # Premiere workspaces lead layoutsOrder; user ids keep relative order.
+        order = [i.strip() for i in cp.get("unmanaged", "layoutsOrder").split(",")]
+        self.assertEqual(order, patcher.PREMIERE_LAYOUT_ORDER + ["logging", "editing", "my_layout"])
+        # Workspace keys land on the real dynamic actions; a taken key wins.
+        self.assertFalse(cp.has_option("Shortcuts", "load_layout1"))
+        for n in range(2, 7):
+            self.assertEqual(cp.get("Shortcuts", f"load_layout{n}"), f"Alt+Shift+{n}")
+        self.assertEqual(patcher.rollback(str(self.cfg), str(self.gui)), 0)
+        self.assertEqual(rc.read_text(encoding="utf-8"), original)
+
     def test_editing_panel_positions_and_row_coverage(self):
         d = patcher.build_kddock_layout("premiere_editing")
         self.assertTrue(patcher.valid_kddock_layout(d))
