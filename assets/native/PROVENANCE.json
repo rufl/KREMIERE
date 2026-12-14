@@ -2,13 +2,13 @@
   "artifact": "kremiere.dll",
   "kind": "Qt widget style plugin (QStyleFactory key: kremiere)",
   "source": "native/kremiere_style.cpp (+ native/kremiere.json metadata, moc output included, build via native/build_plugin.bat)",
-  "built_utc": "2026-12-13",
+  "built_utc": "2026-12-14",
   "compiler": "MinGW g++ 16.2.0 (x86_64-posix-seh), -static-libgcc -static-libstdc++",
   "qt_headers": "6.12.0 (qtbase, msvc2022_64 tree used for headers/moc only)",
   "qt_runtime_linked": "Kdenlive 26.08 bundled Qt 6.12.0.0, MinGW/Itanium ABI (Qt6Core.dll exports _ZN7QObject..., ships libstdc++-6.dll)",
   "why_mingw": "Kdenlive Windows Qt is a MinGW build. An MSVC-built plugin against stock Qt 6.12.0 fails to load in Kdenlive (STATUS_ENTRYPOINT_NOT_FOUND; 94 MSVC-mangled Qt imports absent). MinGW build verified: ctypes LoadLibrary under Kdenlive runtime succeeds, and a MinGW host on the Kdenlive runtime lists factory key 'kremiere', creates the style, PM_ScrollBarExtent=12, window palette #1d1d1d.",
-  "sha256": "bbcaac3794d5a17ce0ddb64e103727b8673fdf42dd7dddc6c6ac6e1e58dbf3e9",
-  "bytes": 251760,
+  "sha256": "cec5d4d77a83b037fff4ee141d6ce2479389efb8bcd42caaae0c0727298766ee",
+  "bytes": 272296,
   "license": "MIT (this repository); Qt headers under LGPL-3.0/GPL by their terms - headers only, no Qt code linked beyond the target Kdenlive process's own Qt dlls",
   "installer_gate": "launcher installs only when the target Qt6Core reports version 6.12.0 and carries Itanium-mangled exports; otherwise status skipped-qt-version / skipped-qt-abi and widgetStyle is left untouched"
 }

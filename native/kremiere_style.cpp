@@ -33,6 +33,9 @@
 #include "QtWidgets/QMenu"
 #include "QtWidgets/QSlider"
 #include "QtCore/QSize"
+#include "QtWidgets/QToolBar"
+#include "QtWidgets/QMainWindow"
+#include "QtCore/QTimer"
 
 namespace {
 
@@ -55,6 +58,75 @@ QFont premiereFont(int pointSize)
     }
     QFont fallback(QStringLiteral("Segoe UI"), pointSize);
     return fallback;
+}
+
+// Premiere has no file-toolbar row (its top area holds the Home/Import/
+// Edit/Export layout buttons, which Kdenlive lacks as pages) and no
+// timeline editing-mode combo (modes live in Sequence > Editing Mode).
+// Both are created by the XMLGUI builder after polish(), and the builder
+// calls show() on toolbars, so hiding must be deferred to a sweep after
+// the main window construction stack unwinds.
+void sweepPremiereChrome(QWidget *root)
+{
+    if (!root)
+        return;
+    for (QToolBar *tb : root->findChildren<QToolBar *>()) {
+        if (tb->objectName() == QStringLiteral("mainToolBar")
+            || tb->objectName() == QStringLiteral("extraToolBar")) {
+            tb->hide();
+        }
+    }
+    const auto isModeButton = [](QToolButton *b) {
+        if (auto *action = b->defaultAction();
+            action && action->objectName() == QStringLiteral("timeline_mode")) {
+            return true;
+        }
+        // KSelectAction's toolbar button fronts the current sub-action
+        // (Normal Mode), not the "timeline_mode" action itself.
+        if (b->text() == QStringLiteral("Normal Mode"))
+            return true;
+        if (auto *menu = b->menu()) {
+            bool normal = false;
+            bool overwrite = false;
+            bool insert = false;
+            for (QAction *a : menu->actions()) {
+                normal |= a->text() == QStringLiteral("Normal Mode");
+                overwrite |= a->text() == QStringLiteral("Overwrite Mode");
+                insert |= a->text() == QStringLiteral("Insert Mode");
+            }
+            return normal && overwrite && insert;
+        }
+        return false;
+    };
+    for (QToolButton *b : root->findChildren<QToolButton *>()) {
+        if (isModeButton(b))
+            b->hide();
+    }
+    for (QComboBox *c : root->findChildren<QComboBox *>()) {
+        bool normal = false;
+        bool overwrite = false;
+        bool insert = false;
+        for (int i = 0; i < c->count(); ++i) {
+            normal |= c->itemText(i) == QStringLiteral("Normal Mode");
+            overwrite |= c->itemText(i) == QStringLiteral("Overwrite Mode");
+            insert |= c->itemText(i) == QStringLiteral("Insert Mode");
+        }
+        if (normal && c->count() == 3) {
+            c->hide();
+            c->setVisible(false);
+        }
+    }
+    // KToolBar re-shows action widgets when it is shown, undoing hide();
+    // removing the action from toolbars is permanent (menu bar keeps its
+    // own instance via Sequence > Editing Mode).
+    for (QToolBar *tb : root->findChildren<QToolBar *>()) {
+        for (QAction *a : tb->actions()) {
+            if (a->objectName() == QStringLiteral("timeline_mode")
+                || a->text() == QStringLiteral("Timeline Edit Mode")) {
+                tb->removeAction(a);
+            }
+        }
+    }
 }
 
 } // namespace
@@ -153,6 +225,21 @@ public:
                 action && action->objectName() == QStringLiteral("timeline_mode")) {
                 button->hide();
             }
+        }
+        // Deferred sweep: builder creates toolbars after polish() and
+        // show()s them; re-hide after main-window construction unwinds.
+        if (auto *tb = qobject_cast<QToolBar *>(widget);
+            tb && tb->objectName() == QStringLiteral("mainToolBar")) {
+            tb->hide();
+            if (QWidget *win = tb->window(); win && win != tb)
+                QTimer::singleShot(0, win, [win] { sweepPremiereChrome(win); });
+        }
+        if (qobject_cast<QMainWindow *>(widget)
+            && !widget->property("kremiereChromeSweep").toBool()) {
+            widget->setProperty("kremiereChromeSweep", true);
+            QTimer::singleShot(0, widget, [widget] { sweepPremiereChrome(widget); });
+            QTimer::singleShot(500, widget, [widget] { sweepPremiereChrome(widget); });
+            QTimer::singleShot(2000, widget, [widget] { sweepPremiereChrome(widget); });
         }
         if (qobject_cast<QAbstractButton *>(widget) != nullptr
             || qobject_cast<QLineEdit *>(widget) != nullptr
