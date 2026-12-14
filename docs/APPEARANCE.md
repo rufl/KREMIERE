@@ -398,3 +398,13 @@ monitor tool buttons) are palette-driven, and `AudioLevels.qml`
 already renders the green/yellow/red meter gradient, so this
 round needed no QML change. Not a claim of 1:1 parity.
 
+### House icon for the rail Home entry in v1.52.0
+
+The Home entry of the left mode rail carries the active icon
+theme's home glyph (`go-home`, then `home`, then `user-home`)
+instead of the word "Home", matching Premiere's icon-led layout
+buttons. The tooltip ("Open the Assembly workspace") and the
+exclusive workspace behavior are unchanged; when the theme has
+no home glyph the text label stays as fallback. Import, Edit and
+Export keep their text labels.
+

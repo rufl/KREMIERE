@@ -759,6 +759,14 @@ full parity is not achieved. Batch outputs and Hub windows do not close live
 interface gaps. Documentation only: no theme values, native Kdenlive code or
 runtime behavior changed; no new GUI acceptance or fidelity score is claimed.
 
+## v1.52.0 - 2026-12-14 - Home rail entry uses the house icon
+
+The mode rail's Home entry now shows the theme home glyph
+(`go-home`, falling back to `home`/`user-home`) in place of the
+word "Home"; the Assembly workspace tooltip stays, and the text
+label remains when no home icon exists in the active theme.
+No other rail entries change.
+
 ## v1.51.0 - 2026-12-14 - PDF-guided Tool Bar, dock titles, tool shortcuts
 
 Guided by the Premiere Pro CC 2026 Help Guide (helpbook): the

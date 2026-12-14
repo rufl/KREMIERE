@@ -237,7 +237,7 @@ void ensurePremiereModeBar(QMainWindow *window)
         bar->setMovable(false);
         bar->setFloatable(false);
         bar->setAllowedAreas(Qt::LeftToolBarArea);
-        bar->setToolButtonStyle(Qt::ToolButtonTextOnly);
+        bar->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
         bar->setStyleSheet(QStringLiteral(
             "QToolButton { color: #d1d1d1; background: transparent; border: 0; "
             "border-left: 2px solid transparent; padding: 8px 10px; margin: 0; }"
@@ -297,6 +297,20 @@ void ensurePremiereModeBar(QMainWindow *window)
     // navigation equivalent, so Home loads that native workspace.
     addProxy(QStringLiteral("Home"), QStringLiteral("load_layout1"),
              QStringLiteral("Open the Assembly workspace"), true);
+    // Home carries the house icon in place of its label, like
+    // Premiere's icon-led layout buttons. Fallback chain ends at
+    // the text label when the theme has no home glyph.
+    if (auto *home = bar->findChild<QAction *>(QStringLiteral("premiereMode_load_layout1"))) {
+        QIcon homeIcon = QIcon::fromTheme(QStringLiteral("go-home"));
+        if (homeIcon.isNull())
+            homeIcon = QIcon::fromTheme(QStringLiteral("home"));
+        if (homeIcon.isNull())
+            homeIcon = QIcon::fromTheme(QStringLiteral("user-home"));
+        if (!homeIcon.isNull()) {
+            home->setIcon(homeIcon);
+            home->setText(QString());
+        }
+    }
     addProxy(QStringLiteral("Import"), QStringLiteral("add_clip"),
              QStringLiteral("Import media (opens the import dialog)"));
     addProxy(QStringLiteral("Edit"), QStringLiteral("load_layout2"),
