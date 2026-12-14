@@ -408,3 +408,18 @@ exclusive workspace behavior are unchanged; when the theme has
 no home glyph the text label stays as fallback. Import, Edit and
 Export keep their text labels.
 
+### Rail on top, Tool Bar anchored left of the tracks in v1.53.0
+
+Per user correction, the Home/Import/Edit/Export rail sits on
+the top row again; only the Home entry differs, carrying the
+house icon in place of the word (v1.52.0 glyph chain). A sweep
+guard re-docks the rail to TopToolBarArea if saved window state
+parked it on the left. The vertical tools strip belongs to the
+timeline panel: it wraps the track surface inside the timeline
+widget (strip at the surface's left edge) and never docks at
+the window's absolute left; while unanchored it stays hidden
+and retries on the next sweep. This round also fixes the wrap
+order that could swallow the track surface out of the layout,
+and strip buttons show their labels under their icons so a
+tool whose native action has no icon remains visible.
+

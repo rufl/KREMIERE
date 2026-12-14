@@ -108,14 +108,13 @@ bool premiereModeBarEnabled()
 // layout sibling is the track surface. Wrap that surface in a
 // horizontal holder with our vertical strip at its left edge.
 // Guards are strict (vertical box layout, a surface sibling, no
-// double wrap); when the shape is unrecognised the strip falls
-// back to a window LeftToolBarArea dock and migrates here on a
-// later sweep once the timeline widget exists.
+// double wrap); when the shape is unrecognised the strip stays
+// hidden and retries on the next sweep. It never docks at the
+// window's absolute left: Premiere's Tool Bar belongs to the
+// timeline panel, left of its tracks.
 bool placePremiereToolStrip(QMainWindow *window, QToolBar *bar)
 {
-    if (bar->parentWidget()
-        && bar->parentWidget()->objectName() == QStringLiteral("premiereToolsHolder"))
-        return true;
+    QWidget *holder = window->findChild<QWidget *>(QStringLiteral("premiereToolsHolder"));
     auto *anchor = window->findChild<QToolBar *>(QStringLiteral("timelineToolBar"));
     if (!anchor || anchor == bar)
         return false;
@@ -123,6 +122,15 @@ bool placePremiereToolStrip(QMainWindow *window, QToolBar *bar)
     auto *box = qobject_cast<QBoxLayout *>(host ? host->layout() : nullptr);
     if (!box || box->direction() != QBoxLayout::TopToBottom)
         return false;
+    if (holder && holder->parentWidget() == host) {
+        if (box->indexOf(holder) >= 0)
+            return true;
+        // Repair a previous failed wrap: the track surface is
+        // already inside the holder, so put the holder back.
+        const int anchorIndex = box->indexOf(anchor);
+        box->insertWidget(anchorIndex >= 0 ? anchorIndex : box->count(), holder);
+        return box->indexOf(holder) >= 0;
+    }
     QWidget *surface = nullptr;
     int surfaceArea = 0;
     for (int i = 0; box->count() > i; ++i) {
@@ -137,18 +145,21 @@ bool placePremiereToolStrip(QMainWindow *window, QToolBar *bar)
     }
     if (!surface)
         return false;
-    auto *holder = new QWidget(host);
+    const int surfaceIndex = box->indexOf(surface);
+    if (0 > surfaceIndex)
+        return false;
+    if (bar->parentWidget() == window)
+        window->removeToolBar(bar);
+    holder = new QWidget(host);
     holder->setObjectName(QStringLiteral("premiereToolsHolder"));
     auto *row = new QHBoxLayout(holder);
     row->setContentsMargins(0, 0, 0, 0);
     row->setSpacing(0);
     row->addWidget(bar);
     row->addWidget(surface, 1);
-    if (bar->parentWidget() == window)
-        window->removeToolBar(bar);
-    bar->setParent(holder);
     bar->setOrientation(Qt::Vertical);
-    return box->replaceWidget(surface, holder) != nullptr;
+    box->insertWidget(surfaceIndex, holder);
+    return box->indexOf(holder) >= 0;
 }
 
 void ensurePremiereToolStrip(QMainWindow *window)
@@ -159,8 +170,8 @@ void ensurePremiereToolStrip(QMainWindow *window)
         bar->setObjectName(QStringLiteral("premiereTools"));
         bar->setMovable(false);
         bar->setFloatable(false);
-        bar->setAllowedAreas(Qt::LeftToolBarArea);
-        bar->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        bar->setAllowedAreas(Qt::NoToolBarArea);
+        bar->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
         bar->setOrientation(Qt::Vertical);
         bar->setStyleSheet(QStringLiteral(
             "QToolBar { background: #232323; border: 0; }"
@@ -168,11 +179,15 @@ void ensurePremiereToolStrip(QMainWindow *window)
             "QToolButton:hover { background: #3c3c3c; }"
             "QToolButton:checked { background: #2f6fbd; }"));
         if (!placePremiereToolStrip(window, bar))
-            window->addToolBar(Qt::LeftToolBarArea, bar);
+            bar->hide();
+    } else if (bar->parentWidget() == window) {
+        // Not anchored yet: stay hidden and retry on the next
+        // sweep. The strip must never dock at the window's
+        // absolute left; Premiere's Tool Bar belongs to the
+        // timeline panel, left of its tracks.
+        bar->setVisible(placePremiereToolStrip(window, bar));
     } else {
         bar->show();
-        if (bar->parentWidget() == window)
-            placePremiereToolStrip(window, bar);
     }
     const QStringList alternatives[8] = {
         {QStringLiteral("select_tool"), QStringLiteral("tool_selection")},
@@ -236,16 +251,20 @@ void ensurePremiereModeBar(QMainWindow *window)
         bar->setObjectName(QStringLiteral("premiereModeBar"));
         bar->setMovable(false);
         bar->setFloatable(false);
-        bar->setAllowedAreas(Qt::LeftToolBarArea);
-        bar->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+        bar->setAllowedAreas(Qt::TopToolBarArea);
+        bar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         bar->setStyleSheet(QStringLiteral(
             "QToolButton { color: #d1d1d1; background: transparent; border: 0; "
-            "border-left: 2px solid transparent; padding: 8px 10px; margin: 0; }"
+            "border-bottom: 2px solid transparent; padding: 6px 10px; margin: 0; }"
             "QToolButton:hover { background: #3c3c3c; color: #ffffff; }"
             "QToolButton:checked { color: #ffffff; background: #2a2a2a; "
-            "border-left: 2px solid #2f6fbd; font-weight: 600; }"));
-        window->addToolBar(Qt::LeftToolBarArea, bar);
+            "border-bottom: 2px solid #2f6fbd; font-weight: 600; }"));
+        window->addToolBar(Qt::TopToolBarArea, bar);
     } else {
+        // Saved window state may have parked the rail on the left;
+        // Premiere's layout buttons live on the top row.
+        if (window->toolBarArea(bar) != Qt::TopToolBarArea)
+            window->addToolBar(Qt::TopToolBarArea, bar);
         bar->show();
     }
     auto *group = bar->findChild<QActionGroup *>(QStringLiteral("premiereWorkspaceGroup"));

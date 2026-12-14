@@ -130,7 +130,7 @@ class LauncherApp:
         ttk.Checkbutton(outer, text="Keep a full installation copy as well as a settings backup", variable=self.full_copy).pack(anchor="w", pady=(10, 4))
         ttk.Checkbutton(outer, text="Use Kdenlive’s native Breeze icons with dark-theme colors", variable=self.breeze).pack(anchor="w")
         ttk.Checkbutton(outer, text="Dark skin: native color scheme, monitor surround and timeline clip colors (your own colors are kept)", variable=self.neutral_theme).pack(anchor="w", pady=(4, 0))
-        ttk.Checkbutton(outer, text="Optional Premiere left rail: Home / Import / Edit / Export (reuses native Kdenlive actions; the vertical Tool Bar left of the timeline is always shown)", variable=self.mode_bar).pack(anchor="w", pady=(4, 0))
+        ttk.Checkbutton(outer, text="Optional Premiere top rail: Home (house icon) / Import / Edit / Export (reuses native Kdenlive actions; the vertical Tool Bar left of the timeline tracks is always shown)", variable=self.mode_bar).pack(anchor="w", pady=(4, 0))
         ttk.Checkbutton(outer, text="Check for Kdenlive and Kremiere updates when this launcher opens", variable=self.auto_updates).pack(anchor="w", pady=(4, 8))
         ttk.Checkbutton(outer, text="Show configuration and backup paths", variable=self.advanced, command=self.toggle_advanced).pack(anchor="w")
         self.path_frame=ttk.Frame(outer)

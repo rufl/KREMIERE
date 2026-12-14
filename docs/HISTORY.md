@@ -759,6 +759,21 @@ full parity is not achieved. Batch outputs and Hub windows do not close live
 interface gaps. Documentation only: no theme values, native Kdenlive code or
 runtime behavior changed; no new GUI acceptance or fidelity score is claimed.
 
+## v1.53.0 - 2026-12-14 - Rail back on top; Tool Bar anchored to the timeline
+
+User correction: the Home/Import/Edit/Export rail belongs on the
+top row (only the Home word becomes the house icon), and the
+vertical tools menu belongs immediately left of the timeline
+tracks, never at the window's absolute left. The rail docks to
+TopToolBarArea again (with a sweep guard that re-docks it if
+saved window state parked it left). The Tool Bar strip wrap is
+fixed: the holder is inserted at the track surface's former
+layout index (the old replace-after-reparent order swallowed
+the surface out of the window layout), a failed wrap repairs
+itself, and an unanchored strip stays hidden instead of docking
+left. Strip buttons now render labels under their icons so
+tools stay visible even when a native action has no icon.
+
 ## v1.52.0 - 2026-12-14 - Home rail entry uses the house icon
 
 The mode rail's Home entry now shows the theme home glyph
