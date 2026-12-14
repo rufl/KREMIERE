@@ -780,6 +780,23 @@ controls (`go-down`, `go-next`, `unlock`, `tools-wizard`, and video show/hide).
 The icon theme remains per-user and snapshot-backed; Kdenlive button behavior
 is unchanged.
 
+## v1.47.5–v1.49.0 - 2026-12-14 - Timeline and workspace polish
+
+The optional Home / Import / Edit / Export mode bar now creates proxies for
+existing Kdenlive actions and orders Home first. The native Kremiere style
+plugin was rebuilt, and launcher executable fingerprinting now accounts for
+the native patches. The timeline header exposes distinct source/active-track
+and target badges alongside the existing track name and controls; v1.48.0
+widens the safe header area, and v1.49.0 gives the target badge a brighter blue
+(`#5794ec`) than the active-track badge (`#2f6fbd`). Existing QML handlers for
+targeting, rename, mute, lock, expand/collapse, resize, and effects remain in
+place. The target-first visual order is retained because reparenting caused the
+target cell to disappear in live verification.
+
+This release also includes the v1.46.0 dock-label and dark-icon work below.
+Project metadata columns remain open. The mode bar maps to existing Kdenlive
+workspaces/actions rather than adding Premiere's separate Home or Import pages.
+These changes are not a claim of 1:1 visual or behavioral parity.
 ## v1.37.0 - 2026-12-13 - Menu submenus; style-plugin dialog round 2
 
 Menubar spec gains nested submenus using native Kdenlive capsule names
