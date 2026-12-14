@@ -595,6 +595,7 @@ class LauncherService:
                 record["toolbar_handler_menu"] = toolbar_patch
                 if toolbar_patch.get("status") in ("applied", "already"):
                     identity = fingerprint(exe)
+                    record["executable"] = identity
                 try:
                     dock_title_patch = patcher.patch_dock_titles(
                         exe, backups / "binpatch", enabled=bool(neutral_theme))
@@ -603,6 +604,7 @@ class LauncherService:
                 record["dock_titles"] = dock_title_patch
                 if dock_title_patch.get("status") in ("applied", "already"):
                     identity = fingerprint(exe)
+                    record["executable"] = identity
                 from workflows import configure_native
                 record["companion_bindings"] = configure_native(Path(profile["rc"]), companion_config or {}, hub_executable, active.get("companion_bindings") if active else None)
                 patcher.patch_shortcuts_xml(data)
