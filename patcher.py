@@ -22,7 +22,7 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-PATCHER_VERSION = "1.50.0"
+PATCHER_VERSION = "1.51.0"
 MARKER_ATTR = "kremiere_premiere"
 
 # Premiere Pro defaults -> Kdenlive action ids that already exist in a user's
@@ -111,12 +111,17 @@ PREMIERE_SHORTCUTS = {
     "increase_clip_volume_many": "Shift+]",
     "decrease_clip_volume_many": "Shift+[",
     "toggle_scrub_audio": "Shift+S",
-    # Tools: Premiere single keys. Kdenlive action names vary by version;
-    # applied only where the action id already exists in the user's config.
+    # Tools: Premiere single keys (PDF helpbook Tool Bar: V/A/B/C/Y/H/Z).
+    # Kdenlive action names vary by version; applied only where the
+    # action id already exists in the user's config. ripple_tool,
+    # slip_tool and select_track verified in 26.08.3 kdenliveui.rc.
     "tool_selection": "V",
     "tool_razor": "C",
     "tool_hand": "H",
     "tool_zoom": "Z",
+    "ripple_tool": "B",
+    "slip_tool": "Y",
+    "select_track": "A",
 }
 
 # Native IDs verified against KDE/kdenlive data/shortcuts/Premiere.
@@ -1106,6 +1111,10 @@ _DOCK_TITLE_SPECS = (
     ("source_monitor", "clipmonitor", b"Clip Monitor", b"Source" + b"\x00" * 6),
     ("program_monitor", "projectmonitor", b"Project Monitor", b"Program" + b"\x00" * 8),
     ("project_bin", "project_bin", b"Project Bin", b"Project" + b"\x00" * 4),
+    ("effect_stack", "effect_stack", b"Effect/Composition Stack", b"Effect Controls" + b"\x00" * 9),
+    ("undo_history", "undo_history", b"Undo History", b"History" + b"\x00" * 5),
+    ("subtitles", "subtitles", b"Subtitles", b"Captions" + b"\x00" * 1),
+    ("mixer", "mixer", b"Audio Mixer", b"Track Mixer"),
 )
 
 
@@ -1127,11 +1136,14 @@ def _load_dock_title_manifest(backup_dir):
 
 
 def patch_dock_titles(executable, backup_dir, enabled=True):
-    """Rename native dock action strings to Source/Program/Project.
+    """Rename native dock action strings to Premiere panel names.
 
-    Only the three action-id/title pairs above are accepted. A mixed or
-    ambiguous state is refused without writing, which protects installations
-    whose executable was replaced or whose translation table changed.
+    Per-entry incremental since v1.51: specs already patched by an
+    earlier release stay patched and are recorded in the manifest
+    alongside newly patched ones (offsets locatable via the new
+    anchors, original bytes known from the spec table), so the
+    manifest-driven restore reverts every rename from any release.
+    Any spec in neither state refuses the whole pass unwritten.
     """
     exe = pathlib.Path(executable).resolve()
     backup_dir = pathlib.Path(backup_dir)
@@ -1149,7 +1161,7 @@ def patch_dock_titles(executable, backup_dir, enabled=True):
         return result
 
     planned = []
-    already = 0
+    recorded = []
     ambiguous = False
     for name, action_id, old, new in _DOCK_TITLE_SPECS:
         item = {"title": name, "status": "pending"}
@@ -1158,34 +1170,38 @@ def patch_dock_titles(executable, backup_dir, enabled=True):
         new_needle = _dock_title_anchor(action_id, new)
         old_count = data.count(old_needle)
         new_count = data.count(new_needle)
+        prefix_len = len(action_id.encode("utf-16le")) + 2
+        hashes = {"length": len(old),
+                  "old_sha256": hashlib.sha256(old).hexdigest(),
+                  "patched_sha256": hashlib.sha256(new).hexdigest(),
+                  "old_hex": old.hex(), "new_hex": new.hex()}
         if old_count == 1 and new_count == 0:
-            prefix_len = len(action_id.encode("utf-16le")) + 2
             offset = data.find(old_needle) + prefix_len
-            item.update(status="patched", offset=offset, length=len(old),
-                        old_sha256=hashlib.sha256(old).hexdigest(),
-                        patched_sha256=hashlib.sha256(new).hexdigest(),
-                        old_hex=old.hex(), new_hex=new.hex())
+            item.update(status="patched", offset=offset, **hashes)
             planned.append((item, offset, old, new))
+            recorded.append(item)
         elif old_count == 0 and new_count == 1:
-            item["status"] = "already"
-            already += 1
+            offset = data.find(new_needle) + prefix_len
+            item.update(status="already", offset=offset, **hashes)
+            recorded.append(item)
         else:
             item["status"] = "skipped-not-found"
             ambiguous = True
 
-    if already == len(_DOCK_TITLE_SPECS):
-        result["status"] = "already"
+    if ambiguous:
+        result["status"] = "skipped-not-found"
         return result
-    if already or ambiguous:
-        result["status"] = "skipped-partial" if already else "skipped-not-found"
+    if not planned:
+        result["status"] = "already"
         return result
     try:
         backup_dir.mkdir(parents=True, exist_ok=True)
         manifest_entries = []
-        for item, _offset, old, _new in planned:
-            orig_file = f"dock-title-{item['title']}.orig.bin"
+        for entry in recorded:
+            old = next(o for n_, _a, o, _nw in _DOCK_TITLE_SPECS if n_ == entry["title"])
+            orig_file = f"dock-title-{entry['title']}.orig.bin"
             (backup_dir / orig_file).write_bytes(old)
-            manifest_entries.append({**item, "orig_file": orig_file})
+            manifest_entries.append({**entry, "orig_file": orig_file})
         manifest = {"exe_path": str(exe),
                     "exe_sha256_before": hashlib.sha256(data).hexdigest(),
                     "entries": manifest_entries}

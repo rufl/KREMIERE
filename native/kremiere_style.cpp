@@ -35,6 +35,8 @@
 #include "QtCore/QSize"
 #include "QtWidgets/QToolBar"
 #include "QtWidgets/QMainWindow"
+#include "QtWidgets/QBoxLayout"
+#include "QtWidgets/QHBoxLayout"
 #include "QtGui/QActionGroup"
 #include "QtCore/QTimer"
 #include "QtCore/QSettings"
@@ -90,13 +92,65 @@ bool premiereModeBarEnabled()
     return settings.value(QStringLiteral("unmanaged/premiereModeBar"), false).toBool();
 }
 
-// Premiere's Tool Bar (Selection / Blade / Hand / Zoom) sits vertically
-// at the left of the timeline. Kdenlive exposes the same tools as native
-// actions (ids vary by version, hence the candidate lists) but only in
-// its hidden extra toolbar / menus; mirror them, icon-only, into a left
-// strip under the mode rail. Proxies forward to the native actions, so
-// check state, shortcuts and tool ownership stay native; a tool whose
-// action does not exist is simply not shown.
+// Premiere's Tool Bar sits vertically at the left of the timeline:
+// Selection / Track Select / Ripple Edit / Blade / Slip / Hand / Zoom
+// (Premiere 26 helpbook order). Kdenlive exposes most of these as
+// native actions (ids vary by version, hence the candidate lists) but
+// only in its timeline toolbar / menus; mirror them, icon-only, into
+// a left strip under the mode rail. spacer_tool is Kdenlive's native
+// ripple-move tool, kept after Slip. Proxies forward to the native
+// actions, so check state, shortcuts and tool ownership stay native;
+// a tool whose action does not exist (Hand/Zoom on 26.08.3) is simply
+// not shown.
+// Premiere's Tool Bar column sits left of the timeline tracks, below
+// the Project panel (Premiere 26 helpbook, interface areas 3/4/7).
+// Anchor on the native timelineToolBar: its largest non-toolbar
+// layout sibling is the track surface. Wrap that surface in a
+// horizontal holder with our vertical strip at its left edge.
+// Guards are strict (vertical box layout, a surface sibling, no
+// double wrap); when the shape is unrecognised the strip falls
+// back to a window LeftToolBarArea dock and migrates here on a
+// later sweep once the timeline widget exists.
+bool placePremiereToolStrip(QMainWindow *window, QToolBar *bar)
+{
+    if (bar->parentWidget()
+        && bar->parentWidget()->objectName() == QStringLiteral("premiereToolsHolder"))
+        return true;
+    auto *anchor = window->findChild<QToolBar *>(QStringLiteral("timelineToolBar"));
+    if (!anchor || anchor == bar)
+        return false;
+    QWidget *host = anchor->parentWidget();
+    auto *box = qobject_cast<QBoxLayout *>(host ? host->layout() : nullptr);
+    if (!box || box->direction() != QBoxLayout::TopToBottom)
+        return false;
+    QWidget *surface = nullptr;
+    int surfaceArea = 0;
+    for (int i = 0; box->count() > i; ++i) {
+        auto *w = box->itemAt(i)->widget();
+        if (!w || w == anchor || w == bar || qobject_cast<QToolBar *>(w))
+            continue;
+        const int area = w->width() * w->height();
+        if (area > surfaceArea) {
+            surfaceArea = area;
+            surface = w;
+        }
+    }
+    if (!surface)
+        return false;
+    auto *holder = new QWidget(host);
+    holder->setObjectName(QStringLiteral("premiereToolsHolder"));
+    auto *row = new QHBoxLayout(holder);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(0);
+    row->addWidget(bar);
+    row->addWidget(surface, 1);
+    if (bar->parentWidget() == window)
+        window->removeToolBar(bar);
+    bar->setParent(holder);
+    bar->setOrientation(Qt::Vertical);
+    return box->replaceWidget(surface, holder) != nullptr;
+}
+
 void ensurePremiereToolStrip(QMainWindow *window)
 {
     auto *bar = window->findChild<QToolBar *>(QStringLiteral("premiereTools"));
@@ -107,20 +161,29 @@ void ensurePremiereToolStrip(QMainWindow *window)
         bar->setFloatable(false);
         bar->setAllowedAreas(Qt::LeftToolBarArea);
         bar->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        bar->setOrientation(Qt::Vertical);
         bar->setStyleSheet(QStringLiteral(
+            "QToolBar { background: #232323; border: 0; }"
             "QToolButton { background: transparent; border: 0; padding: 4px; }"
             "QToolButton:hover { background: #3c3c3c; }"
             "QToolButton:checked { background: #2f6fbd; }"));
-        window->addToolBar(Qt::LeftToolBarArea, bar);
+        if (!placePremiereToolStrip(window, bar))
+            window->addToolBar(Qt::LeftToolBarArea, bar);
     } else {
         bar->show();
+        if (bar->parentWidget() == window)
+            placePremiereToolStrip(window, bar);
     }
-    const QStringList alternatives[4] = {
+    const QStringList alternatives[8] = {
         {QStringLiteral("select_tool"), QStringLiteral("tool_selection")},
+        {QStringLiteral("select_track")},
+        {QStringLiteral("ripple_tool")},
         {QStringLiteral("razor_tool"), QStringLiteral("tool_razor")},
-        {QStringLiteral("tool_hand")},
-        {QStringLiteral("tool_zoom")}};
-    for (int index = 0; index < 4; ++index) {
+        {QStringLiteral("slip_tool")},
+        {QStringLiteral("spacer_tool")},
+        {QStringLiteral("tool_hand"), QStringLiteral("hand_tool")},
+        {QStringLiteral("tool_zoom"), QStringLiteral("zoom_tool")}};
+    for (int index = 0; 8 > index; ++index) {
         const QString objectName = QStringLiteral("premiereTool_%1").arg(index);
         if (bar->findChild<QAction *>(objectName))
             continue;
@@ -148,12 +211,13 @@ void ensurePremiereToolStrip(QMainWindow *window)
             proxy->setEnabled(target->isEnabled());
             proxy->setIcon(target->icon());
         });
-        if (index < bar->actions().size())
+        if (bar->actions().size() > index)
             bar->insertAction(bar->actions().at(index), proxy);
         else
             bar->addAction(proxy);
     }
 }
+
 
 void ensurePremiereModeBar(QMainWindow *window)
 {
@@ -163,8 +227,8 @@ void ensurePremiereModeBar(QMainWindow *window)
     if (!premiereModeBarEnabled()) {
         if (bar)
             bar->hide();
-        if (auto *tools = window->findChild<QToolBar *>(QStringLiteral("premiereTools")))
-            tools->hide();
+        // The Tool Bar strip is core Premiere chrome, not part of the
+        // optional rail: sweepPremiereChrome ensures it separately.
         return;
     }
     if (!bar) {
@@ -260,7 +324,12 @@ void sweepPremiereChrome(QWidget *root)
             tb->hide();
         }
     }
-    ensurePremiereModeBar(qobject_cast<QMainWindow *>(root));
+    auto *mainWindow = qobject_cast<QMainWindow *>(root);
+    for (QWidget *ancestor = root; !mainWindow && ancestor; ancestor = ancestor->parentWidget())
+        mainWindow = qobject_cast<QMainWindow *>(ancestor);
+    ensurePremiereModeBar(mainWindow);
+    if (mainWindow)
+        ensurePremiereToolStrip(mainWindow);
     const auto isModeButton = [](QToolButton *b) {
         if (auto *action = b->defaultAction();
             action && action->objectName() == QStringLiteral("timeline_mode")) {

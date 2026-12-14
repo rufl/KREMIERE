@@ -354,3 +354,47 @@ native C++ widget with no QML or config column surface, and the only
 not a bin column. Adding columns needs an upstream C++ change; a
 visual mockup column is not shipped.
 
+### PDF-guided Tool Bar, dock titles, and tool shortcuts in v1.51.0
+
+The Premiere Pro CC 2026 Help Guide (helpbook) pins the interface
+model used here: eight main areas (layout buttons, Source, Project,
+Toolbar, workspace buttons, Program, Timeline, Audio Meters), the
+Tool Bar in Selection / Track Select / Ripple Edit / Blade / Slip /
+Slide / Pen / Hand / Zoom order, and Effect Controls as the clip
+properties panel.
+
+The vertical Tool Bar strip now mirrors the native actions that
+exist in the 26.08.3 `kdenliveui.rc` in Premiere order:
+`select_tool`, `select_track`, `ripple_tool`, `razor_tool`,
+`slip_tool`, `spacer_tool` (Kdenlive's native ripple-move tool),
+plus Hand/Zoom candidates. Hand and Zoom have no native tool
+actions on this build, so those proxies are simply not shown.
+Placement changed: the strip anchors on the native
+`timelineToolBar` widget and wraps the track surface in a holder
+row, putting the column between the Project dock and the timeline
+tracks exactly where Premiere puts its Tool Bar; unrecognised
+layout shapes fall back to a window `LeftToolBarArea` dock and
+migrate on a later sweep. The strip is core chrome now (always
+shown with the style plugin); the Home/Import/Edit/Export rail
+stays opt-in.
+
+Premiere tool shortcuts added for verified native ids (`ripple_tool`
+B, `slip_tool` Y, `select_track` A), applied only where the action
+id already exists in the user's config, like the existing V/C/H/Z.
+
+Dock title string patches gain four anchored renames:
+`Effect/Composition Stack` -> `Effect Controls`,
+`Undo History` -> `History`, `Subtitles` -> `Captions`, and
+`Audio Mixer` -> `Track Mixer`. Patching is now per-entry
+incremental: titles already renamed by an earlier release are
+recorded in the same manifest, so restore reverts every rename.
+
+Project Bin columns were re-checked against the config keys that
+actually exist (`showratingcolumn`, `showdescriptioncolumn`,
+`showdatecolumn`): Rating/Description/Date are not Premiere's
+Frame Rate/Media Start/Duration, so the columns remain blocked
+with no visual mockup. The unpatched QML files (overlays, meters,
+monitor tool buttons) are palette-driven, and `AudioLevels.qml`
+already renders the green/yellow/red meter gradient, so this
+round needed no QML change. Not a claim of 1:1 parity.
+

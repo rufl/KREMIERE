@@ -759,6 +759,23 @@ full parity is not achieved. Batch outputs and Hub windows do not close live
 interface gaps. Documentation only: no theme values, native Kdenlive code or
 runtime behavior changed; no new GUI acceptance or fidelity score is claimed.
 
+## v1.51.0 - 2026-12-14 - PDF-guided Tool Bar, dock titles, tool shortcuts
+
+Guided by the Premiere Pro CC 2026 Help Guide (helpbook): the
+vertical Tool Bar strip now mirrors the native 26.08.3 tool actions
+in Premiere order (Selection, Track Select, Ripple Edit, Blade,
+Slip, Spacer; Hand/Zoom have no native actions on this build) and
+anchors into the timeline widget left of the track surface,
+between the Project dock and the timeline, with a LeftToolBarArea
+fallback. The strip is always shown with the style plugin; the
+mode rail stays opt-in. Premiere tool keys B/Y/A are added for
+`ripple_tool`/`slip_tool`/`select_track` where those ids exist.
+Dock title patches gain Effect Controls, History, Captions and
+Track Mixer, with per-entry incremental apply/manifest so restore
+reverts renames from any release. Bin metadata columns remain
+blocked (native Rating/Description/Date keys are not Premiere's
+Frame Rate/Media Start/Duration). See `docs/APPEARANCE.md`.
+
 ## v1.46.0 - 2026-12-14 - FilmCraft track-head and dock-title pass
 
 The embedded `TrackHead.qml` patch now exposes the native video target tag in
