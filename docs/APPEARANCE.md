@@ -113,7 +113,7 @@ native Kdenlive/KDE mechanisms (no binary/resource edits, no Adobe assets):
 | Timeline clip bodies | `[unmanaged] videoColor` / `audioColor` / `titleColor` / `imageColor` / `slideshowColor` (alpha-0 = Kdenlive palette-derived default) | Video `#265d68`, audio `#34541d`, title `#721886`, image `#37626b`, slideshow `#71593a` (flat samples from Premiere Pro 2026 timeline bodies, v1.41.0; earlier values were approximations) |
 | Monitor safe guides / effect handles | `[unmanaged] safeColor` / `overlayColor` in `kdenliverc` (kcfg defaults `#ffcc00` / `#00ffff`) | Safe-zone borders `#ffffff`, on-monitor effect overlay handles `#2f6bdf` (Premiere accent blue) since v1.27.0 |
 | Kremiere launcher/Hub windows | Tk `clam` styles in `theme.py` | Same tokens (panel `#1d1d1d`, field `#0e0e0e`, primary `#2f6bdf`) |
-| Icons (since v1.28.0) | User icon theme `kremiere` written to the XDG icons dir (`actions/32`, inheriting `breeze-dark` for unmapped names), selected via `[Icons] Theme` in `kdeglobals` (the shared KDE config next to `kdenliverc`, read by `KIconTheme::initTheme()`) | Adobe Spectrum glyphs (Apache-2.0, `fill` rewritten to `currentColor` so KDE recolors them on dark surfaces) mapped to Kdenlive action names; unmapped tools keep Breeze silhouettes |
+| Icons (since v1.28.0) | User icon theme `kremiere` written to the XDG icons dir (`actions/32`, inheriting `breeze-dark` for unmapped names), selected via `[Icons] Theme` in `kdeglobals` (the shared KDE config next to `kdenliverc`, read by `KIconTheme::initTheme()`) | Adobe Spectrum glyphs (Apache-2.0, fixed to Kremiere dark neutral `#d8d8d8` because Kdenlive 26.08.3's Windows engine can render `currentColor` black) mapped to Kdenlive action names; six authored track-control fallbacks cover missing Breeze names |
 | Widget chrome/metrics (since v1.28.0) | Bundled Qt style plugin `kremiere.dll` (MinGW build, see below) copied to the install `styles` dir (falling back to the profile data `styles` dir, then the launcher passes `QT_PLUGIN_PATH`), selected via `[KDE] widgetStyle=kremiere` in `kdeglobals` (read by `KStyleManager::initStyle()`) | Premiere Darkest palette for all widget roles, Source Sans 3 9pt UI font, 20px toolbar/button icons, 12px scrollbars with rounded sliders, accent-filled checkboxes/radios, accent focus frames |
 | UI font (since v1.28.0) | Bundled Source Sans 3 installed per-user (Windows Fonts + registration, or `~/.local/share/fonts` on Linux) and set as application font by the style plugin's `polish(QApplication)` | Source Sans 3 (SIL OFL 1.1), same family the launcher uses |
 | Embedded QML accents (since v1.29.0, extended v1.33.0) | In-place same-length patch of plain/zstd resource segments inside `kdenlive.exe` (`native_qml_patch.py`, 25 gated files, all patched on 26.08.3), gated on the loose QML file's sha256 and exact token counts; frames always carry a zstd content-size header (FCS-safe since v1.34.0) and the launcher sets `QML_DISABLE_DISK_CACHE=1` while the patch is active so patched resources load instead of stale compiled QML; original segments backed up, restore verifies patched hashes | Selected clip label `#2f6bdf` (main) / `#2456b8` (secondary), on-monitor handle borders and fade handles `#ffffff`, active split-track `#2f6bdf`, clip active-feature badges to accent, monitor timecode/fps/in-out/trim label chromes to accent/dark tints, subtitle edit field to accent/panel greys, ruler effect zones to mediumblue, on-monitor geometry/automask/corner/roto canvas outlines to white, record-arm track tint to accent, keyframe wash to black and curve to accent blue, split-preview line to white, timeline and monitor-ruler playheads to focus blue `#5794ec`, automask mask-point colors to dark/focus accent, geometry-scene stroke-only frames to white, clip fade handles to white and composition handles to accent, composition (transition) body to dark accent, ruler preview-chunk blocks to grey/accent, clip-monitor usage bar to accent and job popup to dark panel, splash alert tints to dark accent/grey, track effect-zone line to white, audio-zoom-bar playhead to white; the missing/deleting-media placeholder border stays red `#ff0000` (status indicator, red in Premiere too) |
@@ -261,3 +261,36 @@ Per the Premiere Pro 26 interface layout (Home/Import/Edit/Export mode header, S
 ### Track patch badges in Premiere blue in v1.45.0
 
 Per Premiere Pro 26 (and FilmCraft's clean-room recreation of it), the timeline track-head patch/target squares (V1, A1, ...) are accent blue with white text. Kdenlive derives that color in C++ from the KDE PositiveText color scheme, which renders mint green under the patched palette. The QML segment patch now overrides `timeline.targetColor`/`targetTextColor` bindings in `TrackHead.qml` with `#2f6fbd`/`#ffffff` (same-length swaps, incremental re-patch of the v1.44 segment). Monitor overlay timecodes stay white: Kdenlive draws them on a colored pill, unlike Premiere's panel-background transport text.
+
+### Track-head labels and dock names in v1.46.0
+
+The FilmCraft reference makes the active target column legible as a second
+track-head badge: Kdenlive's existing target column was blue but blank for
+video targets, so `TrackHead.qml` now shows the native `V1`/`V2`/`A1` tag in
+that column while preserving Kdenlive's audio target-name lookup. The swap is
+byte-neutral and incremental, so the existing expand, target-toggle, active
+track, mute and lock controls remain native.
+
+KDDockWidgets does not expose a supported title property to the style plugin.
+The launcher therefore applies a separate fail-closed, same-length string
+patch to the three anchored native action titles: `Clip Monitor` → `Source`,
+`Project Monitor` → `Program`, and `Project Bin` → `Project`. Shorter text is
+NUL-padded inside the original slots; the action IDs are required UTF-16
+anchors, a manifest records every offset/hash, and restore refuses any changed
+bytes. This updates the dock tabs and their Window-menu labels without
+changing widget IDs or commands.
+
+The monitor timecode remains white on Kdenlive's colored transport pill: the
+Premiere blue text treatment would be low-contrast on that native surface.
+Kdenlive still has no native Import/Edit/Export page header, so the six
+workspace tabs remain the safe functional equivalent. Premiere-style Project
+panel metadata columns (Frame Rate, Media Start, Duration) remain open because
+Kdenlive exposes no matching config surface.
+
+The dark-mode track controls are now high-contrast as well. Kremiere's bundled
+SVG action icons use the fixed dark-theme neutral `#d8d8d8`; six missing
+track-control fallbacks (`go-down`, `go-next`, `unlock`, `tools-wizard`, and
+the video show/hide icons) are supplied as small Kremiere-authored glyphs.
+This changes only the user icon theme, which is already snapshot-backed and
+removed on unpatch; native button hit targets, focus behavior, and handlers are
+unchanged.

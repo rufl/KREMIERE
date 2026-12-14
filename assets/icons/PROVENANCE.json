@@ -3,7 +3,7 @@
   "commit": "0f262f75be7121a8f57d37d2c81e742de8a0c6e0",
   "retrieved": "2026-12-13",
   "license": "Apache License 2.0 (see LICENSE in this directory)",
-  "variant": "S2 workflow icons, 20px _N set; renamed to Kdenlive icon names; fill var(--iconPrimary,#222) replaced with currentColor so KDE icon engine recolors for dark theme (modification marking per Apache-2.0)",
+  "variant": "S2 workflow icons, 20px _N set; renamed to Kdenlive icon names; fill var(--iconPrimary,#222) replaced with Kremiere dark neutral #d8d8d8 because Kdenlive 26.08's Windows icon engine can render currentColor black on dark rows (modification marking per Apache-2.0)",
   "mapping_kdenlive_icon_to_spectrum": {
     "cursor-arrow": "Select",
     "media-playback-start": "Play",
@@ -67,5 +67,13 @@
     "timeline-extract",
     "zone-in",
     "zone-out"
+  ],
+  "kremiere_authored_dark_fallbacks": [
+    "go-down",
+    "go-next",
+    "unlock",
+    "tools-wizard",
+    "kdenlive-show-video",
+    "kdenlive-hide-video"
   ]
 }

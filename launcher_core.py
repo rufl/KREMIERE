@@ -595,6 +595,14 @@ class LauncherService:
                 record["toolbar_handler_menu"] = toolbar_patch
                 if toolbar_patch.get("status") in ("applied", "already"):
                     identity = fingerprint(exe)
+                try:
+                    dock_title_patch = patcher.patch_dock_titles(
+                        exe, backups / "binpatch", enabled=bool(neutral_theme))
+                except Exception:
+                    dock_title_patch = {"status": "error"}
+                record["dock_titles"] = dock_title_patch
+                if dock_title_patch.get("status") in ("applied", "already"):
+                    identity = fingerprint(exe)
                 from workflows import configure_native
                 record["companion_bindings"] = configure_native(Path(profile["rc"]), companion_config or {}, hub_executable, active.get("companion_bindings") if active else None)
                 patcher.patch_shortcuts_xml(data)
@@ -611,6 +619,7 @@ class LauncherService:
                         patcher.restore_exe_menubar(exe, Path(bp["backup_dir"]))
                         patcher.restore_standards_menus(exe, Path(bp["backup_dir"]))
                         patcher.restore_toolbar_handler_menu(exe, Path(bp["backup_dir"]))
+                        patcher.restore_dock_titles(exe, Path(bp["backup_dir"]))
                 except Exception:
                     pass
                 restore_snapshot(current, profile)
@@ -637,11 +646,13 @@ class LauncherService:
         menu_status = str((active or {}).get("exe_menubar", {}).get("status", "")) if active else ""
         std_status = str((active or {}).get("standards_menus", {}).get("status", "")) if active else ""
         tb_status = str((active or {}).get("toolbar_handler_menu", {}).get("status", "")) if active else ""
+        dock_status = str((active or {}).get("dock_titles", {}).get("status", "")) if active else ""
         if (active and active.get("patcher_version") == patcher.PATCHER_VERSION
                 and not qml_status.startswith("blocked")
                 and not menu_status.startswith("blocked")
                 and not std_status.startswith("blocked")
                 and not tb_status.startswith("blocked")
+                and not dock_status.startswith("blocked")
                 and not self.installation_changed(exe)):
             return {"status": "already-current", "record": active}
         prefs = state.get("preferences", {})
@@ -708,8 +719,16 @@ class LauncherService:
                     if _tb_dir else {"status": "noop"})
             except Exception:
                 toolbar_restore = {"status": "failed"}
+            try:
+                _dock_rec = active.get("dock_titles") or {}
+                _dock_dir = _dock_rec.get("backup_dir") or bp.get("backup_dir")
+                dock_restore = (patcher.restore_dock_titles(
+                    Path(active["executable"]["path"]), Path(_dock_dir))
+                    if _dock_dir else {"status": "noop"})
+            except Exception:
+                dock_restore = {"status": "failed"}
             state.pop("active")
-            state["last_unpatch"] = {"created_utc": utc_now(), "safety_snapshot": str(safety), "native_cleanup": cleanup_result, "native_qml_patch": binpatch_result, "exe_menubar": menu_restore, "standards_menus": standards_restore, "toolbar_handler_menu": toolbar_restore}
+            state["last_unpatch"] = {"created_utc": utc_now(), "safety_snapshot": str(safety), "native_cleanup": cleanup_result, "native_qml_patch": binpatch_result, "exe_menubar": menu_restore, "standards_menus": standards_restore, "toolbar_handler_menu": toolbar_restore, "dock_titles": dock_restore}
             self.save_state(state)
             return str(safety)
         finally:

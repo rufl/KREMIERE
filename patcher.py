@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""KREMIERE: restructure Kdenlive (config layer only) to match Adobe Premiere Pro.
+"""KREMIERE: restructure Kdenlive to match Adobe Premiere Pro conventions.
 
-Writes only user-level config: KXMLGUI menu overrides, shortcut remaps,
-workspace layout JSON, and a theme overlay. No binary/resource edits.
-Stdlib only. Idempotent; backs up before patching; rollback restores.
+Writes user-level config plus narrowly gated, reversible native resource/string
+patches: KXMLGUI menu overrides, shortcut remaps, workspace layout JSON, theme
+overlay, embedded QML accents and dock action labels. Stdlib only. Idempotent;
+backs up before patching; rollback restores.
 """
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-PATCHER_VERSION = "1.45.0"
+PATCHER_VERSION = "1.46.0"
 MARKER_ATTR = "kremiere_premiere"
 
 # Premiere Pro defaults -> Kdenlive action ids that already exist in a user's
@@ -1089,6 +1090,171 @@ def restore_toolbar_handler_menu(executable, backup_dir):
     except OSError:
         result["status"] = "blocked-not-writable"
         return result
+    result["status"] = "restored"
+    return result
+
+
+# ---------- Native dock action titles (kdenlive.exe string table) ----------
+# KDDockWidgets paints its tab titles from the native action strings; the
+# dock objects expose no supported title property through the style plugin.
+# These are deliberately narrow, length-neutral replacements in Kdenlive's
+# action table. The UTF-16 action id immediately before each title is the
+# fail-closed anchor, and NUL padding makes the shorter Premiere names
+# terminate cleanly without moving any executable bytes.
+DOCK_TITLE_MANIFEST_NAME = "dock-title-manifest.json"
+_DOCK_TITLE_SPECS = (
+    ("source_monitor", "clipmonitor", b"Clip Monitor", b"Source" + b"\x00" * 6),
+    ("program_monitor", "projectmonitor", b"Project Monitor", b"Program" + b"\x00" * 8),
+    ("project_bin", "project_bin", b"Project Bin", b"Project" + b"\x00" * 4),
+)
+
+
+def _dock_title_anchor(action_id, title):
+    # Kdenlive stores the action id as a UTF-16 string followed by an
+    # additional NUL before the adjacent Latin-1 title string.
+    return action_id.encode("utf-16le") + b"\x00\x00" + title
+
+
+def _load_dock_title_manifest(backup_dir):
+    path = pathlib.Path(backup_dir) / DOCK_TITLE_MANIFEST_NAME
+    if not path.is_file():
+        return None
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def patch_dock_titles(executable, backup_dir, enabled=True):
+    """Rename native dock action strings to Source/Program/Project.
+
+    Only the three action-id/title pairs above are accepted. A mixed or
+    ambiguous state is refused without writing, which protects installations
+    whose executable was replaced or whose translation table changed.
+    """
+    exe = pathlib.Path(executable).resolve()
+    backup_dir = pathlib.Path(backup_dir)
+    result = {"status": "noop", "backup_dir": str(backup_dir), "entries": []}
+    if not enabled:
+        result["status"] = "disabled"
+        return result
+    if not exe.is_file() or exe.suffix.lower() != ".exe":
+        result["status"] = "skipped-not-found"
+        return result
+    try:
+        data = exe.read_bytes()
+    except OSError:
+        result["status"] = "skipped-not-found"
+        return result
+
+    planned = []
+    already = 0
+    ambiguous = False
+    for name, action_id, old, new in _DOCK_TITLE_SPECS:
+        item = {"title": name, "status": "pending"}
+        result["entries"].append(item)
+        old_needle = _dock_title_anchor(action_id, old)
+        new_needle = _dock_title_anchor(action_id, new)
+        old_count = data.count(old_needle)
+        new_count = data.count(new_needle)
+        if old_count == 1 and new_count == 0:
+            prefix_len = len(action_id.encode("utf-16le")) + 2
+            offset = data.find(old_needle) + prefix_len
+            item.update(status="patched", offset=offset, length=len(old),
+                        old_sha256=hashlib.sha256(old).hexdigest(),
+                        patched_sha256=hashlib.sha256(new).hexdigest(),
+                        old_hex=old.hex(), new_hex=new.hex())
+            planned.append((item, offset, old, new))
+        elif old_count == 0 and new_count == 1:
+            item["status"] = "already"
+            already += 1
+        else:
+            item["status"] = "skipped-not-found"
+            ambiguous = True
+
+    if already == len(_DOCK_TITLE_SPECS):
+        result["status"] = "already"
+        return result
+    if already or ambiguous:
+        result["status"] = "skipped-partial" if already else "skipped-not-found"
+        return result
+    try:
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        manifest_entries = []
+        for item, _offset, old, _new in planned:
+            orig_file = f"dock-title-{item['title']}.orig.bin"
+            (backup_dir / orig_file).write_bytes(old)
+            manifest_entries.append({**item, "orig_file": orig_file})
+        manifest = {"exe_path": str(exe),
+                    "exe_sha256_before": hashlib.sha256(data).hexdigest(),
+                    "entries": manifest_entries}
+        (backup_dir / DOCK_TITLE_MANIFEST_NAME).write_text(
+            json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    except OSError:
+        result["status"] = "blocked-backup-unwritable"
+        return result
+
+    new_data = bytearray(data)
+    for _item, offset, _old, new in planned:
+        new_data[offset:offset + len(new)] = new
+    try:
+        from native_qml_patch import _write_exe
+        _write_exe(exe, bytes(new_data))
+    except OSError:
+        result["status"] = "blocked-not-writable"
+        return result
+    result["status"] = "applied"
+    return result
+
+
+def restore_dock_titles(executable, backup_dir):
+    """Restore dock title bytes only when every patched string still matches."""
+    exe = pathlib.Path(executable).resolve()
+    backup_dir = pathlib.Path(backup_dir)
+    result = {"status": "noop", "backup_dir": str(backup_dir), "entries": []}
+    manifest = _load_dock_title_manifest(backup_dir)
+    if manifest is None or not exe.is_file():
+        return result
+    try:
+        data = bytearray(exe.read_bytes())
+    except OSError:
+        result["status"] = "refused-manifest-unreadable"
+        return result
+    planned = []
+    for entry in manifest.get("entries", []):
+        item = {"title": entry.get("title"), "status": "pending"}
+        result["entries"].append(item)
+        try:
+            offset = int(entry["offset"])
+            orig = (backup_dir / str(entry["orig_file"])).read_bytes()
+            new = bytes.fromhex(str(entry["new_hex"]))
+        except (OSError, KeyError, TypeError, ValueError):
+            item["status"] = "refused-manifest-unreadable"
+            continue
+        if hashlib.sha256(orig).hexdigest() != entry.get("old_sha256"):
+            item["status"] = "refused-backup-corrupt"
+            continue
+        if hashlib.sha256(new).hexdigest() != entry.get("patched_sha256"):
+            item["status"] = "refused-manifest-unreadable"
+            continue
+        if bytes(data[offset:offset + len(new)]) != new:
+            item["status"] = "refused-segment-changed"
+            continue
+        item["status"] = "restored"
+        planned.append((offset, orig))
+    if any(item["status"] != "restored" for item in result["entries"]):
+        result["status"] = "refused"
+        return result
+    for offset, orig in planned:
+        data[offset:offset + len(orig)] = orig
+    try:
+        from native_qml_patch import _write_exe
+        _write_exe(exe, bytes(data))
+    except OSError:
+        result["status"] = "blocked-not-writable"
+        return result
+    (backup_dir / DOCK_TITLE_MANIFEST_NAME).unlink(missing_ok=True)
     result["status"] = "restored"
     return result
 

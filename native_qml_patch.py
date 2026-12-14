@@ -201,7 +201,22 @@ QML_PATCHES = {
                   (b"trackLed.color: timeline.targetTextColor",
                    b'trackLed.color: "#ffffff"' + b" " * 15, 1),
                   (b"color: trackHeadRoot.timeline.targetTextColor",
-                   b'color: "#ffffff"' + b" " * 29, 1)],
+                   b'color: "#ffffff"' + b" " * 29, 1),
+                  # v1.46.0: show the video target tag in the target
+                  # column when it is active, matching Premiere/FilmCraft's
+                  # patch + target column treatment. Audio target names
+                  # retain their native lookup; only video targets use the
+                  # existing track tag. The shortened property spelling
+                  # plus trailing QML whitespace keeps this byte-neutral.
+                  (b"trackTarget.text: trackHeadRoot.isAudio ? timeline.audioTargetName(trackHeadRoot.trackId) : ''",
+                   b"trackTarget.text: trackHeadRoot.isAudio ? timeline.audioTargetName(trackId) : trackTag" + b" " * 8, 2),
+                  # Inert comment compression tuning: the changed target
+                  # expression is byte-neutral but zstd's fixed resource slot
+                  # is five bytes tighter than the new frame. Repeating an
+                  # existing comment keeps the QML length and runtime logic
+                  # unchanged while producing an exact slot fit.
+                  (b"// Used to pass modifier state to expand button",
+                   b"//" + b"x" * 45, 2)],
     },
     "KeyframeView.qml": {
         "sha256": "3126fb9229b3a28bf09008e4c50e6f993ca4ad58c3b1a15a47f4a5e5c8b9d830",
@@ -597,6 +612,7 @@ def _is_patched_variant(segment, kind, loose, spec, zstd):
     for old, new, _count in spec["swaps"]:
         restored = restored.replace(new, old)
     return restored == loose
+
 
 def apply_qml_patch(exe, backup_dir, loose_dir=None, enabled=True, zstd=None):
     """Patch embedded QML accent colors in ``exe`` (see module docstring).

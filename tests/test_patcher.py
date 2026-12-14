@@ -756,6 +756,27 @@ class CycleTest(unittest.TestCase):
         self.assertEqual(patcher.restore_toolbar_handler_menu(exe, backup)["status"],
                          "refused-segment-changed")
 
+    def test_patch_dock_titles_roundtrip_restore_and_idempotent(self):
+        tmp = pathlib.Path(tempfile.mkdtemp())
+        exe = tmp / "kdenlive.exe"
+        backup = tmp / "backup"
+        stock = b"MZ" + b"".join(
+            patcher._dock_title_anchor(action, old)
+            for _name, action, old, _new in patcher._DOCK_TITLE_SPECS
+        ) + b"TAIL"
+        exe.write_bytes(stock)
+        result = patcher.patch_dock_titles(exe, backup)
+        self.assertEqual(result["status"], "applied")
+        self.assertTrue((backup / patcher.DOCK_TITLE_MANIFEST_NAME).is_file())
+        patched = exe.read_bytes()
+        self.assertEqual(len(patched), len(stock))
+        for _name, action, _old, new in patcher._DOCK_TITLE_SPECS:
+            self.assertIn(patcher._dock_title_anchor(action, new), patched)
+        self.assertEqual(patcher.patch_dock_titles(exe, backup)["status"], "already")
+        self.assertEqual(patcher.restore_dock_titles(exe, backup)["status"], "restored")
+        self.assertEqual(exe.read_bytes(), stock)
+        self.assertEqual(patcher.restore_dock_titles(exe, backup)["status"], "noop")
+
 
     def test_shortcut_review_blocks_conflict_chains_and_keeps_custom_bindings(self):
         bindings={"select_tool":"X","razor_tool":"V","my_plugin":"C"}

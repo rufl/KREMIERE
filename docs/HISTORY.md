@@ -759,6 +759,27 @@ full parity is not achieved. Batch outputs and Hub windows do not close live
 interface gaps. Documentation only: no theme values, native Kdenlive code or
 runtime behavior changed; no new GUI acceptance or fidelity score is claimed.
 
+## v1.46.0 - 2026-12-14 - FilmCraft track-head and dock-title pass
+
+The embedded `TrackHead.qml` patch now exposes the native video target tag in
+the active target column, preserving audio target-name lookup and all native
+track controls. A new reversible executable string patch renames the three
+anchored dock action labels to `Source`, `Program` and `Project`; it is
+length-neutral, NUL-padded, manifest-backed and refuses mixed or changed
+binary states. Launcher apply/latest/unpatch transaction records now include
+the dock-title patch. The pass intentionally leaves monitor timecode on its
+native white-on-pill surface, keeps the workspace tabs as the functional
+Import/Edit/Export equivalent, and documents the still-unavailable Project
+panel metadata columns.
+
+The same pass fixes dark-mode glyph contrast in the managed Kremiere icon
+theme: bundled SVGs use the explicit `#d8d8d8` dark-chrome neutral because
+Kdenlive 26.08.3's Windows icon engine can render `currentColor` black on
+timeline rows. Six small authored fallback glyphs cover the missing track
+controls (`go-down`, `go-next`, `unlock`, `tools-wizard`, and video show/hide).
+The icon theme remains per-user and snapshot-backed; Kdenlive button behavior
+is unchanged.
+
 ## v1.37.0 - 2026-12-13 - Menu submenus; style-plugin dialog round 2
 
 Menubar spec gains nested submenus using native Kdenlive capsule names

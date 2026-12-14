@@ -628,6 +628,24 @@ class NativePaletteTest(unittest.TestCase):
 
 
 class LauncherAssetsTest(unittest.TestCase):
+    def test_icon_assets_are_dark_mode_safe_and_cover_track_controls(self):
+        assets = Path(__file__).resolve().parents[1] / "assets/icons"
+        svg_names = {p.name for p in assets.glob("*.svg")}
+        required = {
+            "go-down.svg", "go-next.svg", "lock.svg", "unlock.svg",
+            "tools-wizard.svg", "audio-volume-high.svg", "audio-off.svg",
+            "kdenlive-show-video.svg", "kdenlive-hide-video.svg",
+        }
+        self.assertTrue(required <= svg_names)
+        for path in assets.glob("*.svg"):
+            self.assertNotIn("currentColor", path.read_text(encoding="utf-8"), path.name)
+        provenance = json.loads((assets / "PROVENANCE.json").read_text(encoding="utf-8"))
+        self.assertEqual(
+            set(provenance["kremiere_authored_dark_fallbacks"]),
+            {"go-down", "go-next", "unlock", "tools-wizard",
+             "kdenlive-show-video", "kdenlive-hide-video"},
+        )
+
     def test_font_matches_provenance_and_keeps_original_license(self):
         import base64, hashlib
         assets=Path(__file__).resolve().parents[1] / "assets/fonts"
