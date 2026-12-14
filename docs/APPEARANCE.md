@@ -273,9 +273,8 @@ before a target is selected, while locked/disabled rows retain the native
 capability gate.
 The Timeline minimum header width is widened so the native name area remains
 available beside the controls at the default layout width. The visual
-patch-before-target order remains open: the current safe resource patch keeps
-Kdenlive's target-first QML hierarchy because cross-parent anchor reordering
-hid the target cell in live verification.
+patch-before-target order was closed in v1.50.0 (below) with x-binding
+geometry rewrites instead of anchor reparenting.
 The target assignment, rename field, expand/resizer, mute, lock, and effect
 handlers remain Kdenlive QML handlers. Live v1.48.0 checks covered target-cell
 hit testing, mute/unmute, lock/unlock, expand/collapse, row resizing, and
@@ -314,3 +313,44 @@ the video show/hide icons) are supplied as small Kremiere-authored glyphs.
 This changes only the user icon theme, which is already snapshot-backed and
 removed on unpatch; native button hit targets, focus behavior, and handlers are
 unchanged.
+
+### Left rail, tool strip, and patch-first track header in v1.50.0
+
+The optional `[unmanaged] premiereModeBar` bar moves from a horizontal
+top toolbar to a vertical left rail (`Qt::LeftToolBarArea`, text-only,
+accent left border on the active page), matching the left-side
+navigation preference. Home (Assembly, `load_layout1`) and Edit
+(Editing, `load_layout2`) are now an exclusive `QActionGroup` synced
+from the native workspace actions (`triggered`/`changed`), defaulting
+to Edit until a native action reports checked; Import (`add_clip`) and
+Export (`project_render`) remain uncheckable commands because they open
+dialogs, not pages. Under the rail, the same opt-in adds Premiere's
+left Tool Bar as icon-only proxies for the native Selection, Blade,
+Hand and Zoom tool actions (`select_tool`/`tool_selection`,
+`razor_tool`/`tool_razor`, `tool_hand`, `tool_zoom` — whichever ids the
+running build exposes), with native icons, tooltips and check state.
+The rebuilt `assets/native/kremiere.dll` (MinGW, Qt 6.12 headers) is
+the only binary changed by this section; disabling the preference hides
+both bars and touches no menus or shortcuts.
+
+The `TrackHead.qml` segment patch now also reorders the header to
+Premiere's patch / target / name / controls order. Cross-node anchors
+hid the target cell in an earlier attempt, so the rewrites are plain
+same-length geometry: column left margin 0, patch badge anchored at
+the column left, target positioned by an `x: trackLed.width` binding
+after it, expand chevron by `x: trackLed.width+trackTarget.width`
+after both, and the collapsed/expanded name fields shifted past all
+three badges. No click handler, state, color or visibility swap from
+v1.45-v1.49 changes. The rewrites recompress over the 4506-byte zstd
+slot, so inert comment text (the commented-out `TextFieldStyle`
+block, dead border comments, SPDX author/email lines) is x-filled —
+QML comments only, zero runtime effect — and the frame fits the slot
+exactly again, keeping apply/restore hash-verified.
+
+Project Bin metadata columns (Frame Rate, Media Start, Duration) were
+re-investigated and remain blocked with evidence: the bin view is a
+native C++ widget with no QML or config column surface, and the only
+`Frame Rate:` string in `kdenlive.exe` is the encoder settings label,
+not a bin column. Adding columns needs an upstream C++ change; a
+visual mockup column is not shipped.
+

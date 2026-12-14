@@ -35,7 +35,7 @@
 #include "QtCore/QSize"
 #include "QtWidgets/QToolBar"
 #include "QtWidgets/QMainWindow"
-#include "QtGui/QAction"
+#include "QtGui/QActionGroup"
 #include "QtCore/QTimer"
 #include "QtCore/QSettings"
 #include "QtCore/QStandardPaths"
@@ -90,6 +90,71 @@ bool premiereModeBarEnabled()
     return settings.value(QStringLiteral("unmanaged/premiereModeBar"), false).toBool();
 }
 
+// Premiere's Tool Bar (Selection / Blade / Hand / Zoom) sits vertically
+// at the left of the timeline. Kdenlive exposes the same tools as native
+// actions (ids vary by version, hence the candidate lists) but only in
+// its hidden extra toolbar / menus; mirror them, icon-only, into a left
+// strip under the mode rail. Proxies forward to the native actions, so
+// check state, shortcuts and tool ownership stay native; a tool whose
+// action does not exist is simply not shown.
+void ensurePremiereToolStrip(QMainWindow *window)
+{
+    auto *bar = window->findChild<QToolBar *>(QStringLiteral("premiereTools"));
+    if (!bar) {
+        bar = new QToolBar(QStringLiteral("Premiere Tool Bar"), window);
+        bar->setObjectName(QStringLiteral("premiereTools"));
+        bar->setMovable(false);
+        bar->setFloatable(false);
+        bar->setAllowedAreas(Qt::LeftToolBarArea);
+        bar->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        bar->setStyleSheet(QStringLiteral(
+            "QToolButton { background: transparent; border: 0; padding: 4px; }"
+            "QToolButton:hover { background: #3c3c3c; }"
+            "QToolButton:checked { background: #2f6fbd; }"));
+        window->addToolBar(Qt::LeftToolBarArea, bar);
+    } else {
+        bar->show();
+    }
+    const QStringList alternatives[4] = {
+        {QStringLiteral("select_tool"), QStringLiteral("tool_selection")},
+        {QStringLiteral("razor_tool"), QStringLiteral("tool_razor")},
+        {QStringLiteral("tool_hand")},
+        {QStringLiteral("tool_zoom")}};
+    for (int index = 0; index < 4; ++index) {
+        const QString objectName = QStringLiteral("premiereTool_%1").arg(index);
+        if (bar->findChild<QAction *>(objectName))
+            continue;
+        QAction *target = nullptr;
+        for (const QString &id : alternatives[index]) {
+            target = nativeAction(window, id);
+            if (target)
+                break;
+        }
+        if (!target)
+            continue;
+        auto *proxy = new QAction(target->text().remove(QLatin1Char('&')), bar);
+        proxy->setObjectName(objectName);
+        proxy->setIcon(target->icon());
+        proxy->setToolTip(target->toolTip().isEmpty() ? target->text() : target->toolTip());
+        proxy->setCheckable(target->isCheckable());
+        proxy->setChecked(target->isChecked());
+        proxy->setEnabled(target->isEnabled());
+        QObject::connect(proxy, &QAction::triggered, bar, [target] {
+            if (target->isEnabled())
+                target->trigger();
+        });
+        QObject::connect(target, &QAction::changed, bar, [target, proxy] {
+            proxy->setChecked(target->isChecked());
+            proxy->setEnabled(target->isEnabled());
+            proxy->setIcon(target->icon());
+        });
+        if (index < bar->actions().size())
+            bar->insertAction(bar->actions().at(index), proxy);
+        else
+            bar->addAction(proxy);
+    }
+}
+
 void ensurePremiereModeBar(QMainWindow *window)
 {
     if (!window)
@@ -98,30 +163,38 @@ void ensurePremiereModeBar(QMainWindow *window)
     if (!premiereModeBarEnabled()) {
         if (bar)
             bar->hide();
+        if (auto *tools = window->findChild<QToolBar *>(QStringLiteral("premiereTools")))
+            tools->hide();
         return;
     }
     if (!bar) {
-        bar = new QToolBar(QStringLiteral("Premiere Mode Bar"), window);
+        bar = new QToolBar(QStringLiteral("Premiere Mode Rail"), window);
         bar->setObjectName(QStringLiteral("premiereModeBar"));
         bar->setMovable(false);
         bar->setFloatable(false);
-        bar->setAllowedAreas(Qt::TopToolBarArea);
+        bar->setAllowedAreas(Qt::LeftToolBarArea);
         bar->setToolButtonStyle(Qt::ToolButtonTextOnly);
         bar->setStyleSheet(QStringLiteral(
             "QToolButton { color: #d1d1d1; background: transparent; border: 0; "
-            "padding: 5px 13px; margin: 0; }"
+            "border-left: 2px solid transparent; padding: 8px 10px; margin: 0; }"
             "QToolButton:hover { background: #3c3c3c; color: #ffffff; }"
-            "QToolButton:checked { color: #ffffff; border-bottom: 2px solid #2f6fbd; }"));
-        window->addToolBar(Qt::TopToolBarArea, bar);
+            "QToolButton:checked { color: #ffffff; background: #2a2a2a; "
+            "border-left: 2px solid #2f6fbd; font-weight: 600; }"));
+        window->addToolBar(Qt::LeftToolBarArea, bar);
     } else {
         bar->show();
     }
-
-    // These are proxy actions: the visible mode buttons never replace or
-    // rename Kdenlive's real actions. Every click is forwarded to the native
-    // action so shortcuts, enablement and undo/redo ownership stay native.
-    const auto addProxy = [bar, window](const QString &label, const QString &id,
-                                        const QString &tip, bool selected = false) {
+    auto *group = bar->findChild<QActionGroup *>(QStringLiteral("premiereWorkspaceGroup"));
+    if (!group) {
+        group = new QActionGroup(bar);
+        group->setObjectName(QStringLiteral("premiereWorkspaceGroup"));
+        group->setExclusive(true);
+    }
+    // Proxy actions: clicks forward to native actions; Home/Edit are
+    // exclusive workspace pages, Import/Export stay plain commands (they
+    // open dialogs, they are not open pages).
+    const auto addProxy = [bar, window, group](const QString &label, const QString &id,
+                                        const QString &tip, bool workspace = false) {
         if (bar->findChild<QAction *>(QStringLiteral("premiereMode_%1").arg(id)))
             return;
         QAction *target = nativeAction(window, id);
@@ -130,9 +203,11 @@ void ensurePremiereModeBar(QMainWindow *window)
         auto *proxy = new QAction(label, bar);
         proxy->setObjectName(QStringLiteral("premiereMode_%1").arg(id));
         proxy->setToolTip(tip);
-        proxy->setCheckable(selected);
-        proxy->setChecked(selected);
+        proxy->setCheckable(workspace);
+        proxy->setChecked(workspace && target->isChecked());
         proxy->setEnabled(target->isEnabled());
+        if (workspace)
+            group->addAction(proxy);
         QObject::connect(proxy, &QAction::triggered, bar, [target, proxy] {
             if (target->isEnabled()) {
                 target->trigger();
@@ -142,27 +217,37 @@ void ensurePremiereModeBar(QMainWindow *window)
         });
         QObject::connect(target, &QAction::changed, bar, [target, proxy] {
             proxy->setEnabled(target->isEnabled());
+            if (target->isCheckable() && target->isChecked())
+                proxy->setChecked(true);
         });
-        // Workspace actions are created lazily. Home can therefore arrive
-        // after Import during the first sweep; insert it before the current
-        // first page so the visible order remains Home, Import, Edit, Export.
+        if (workspace)
+            QObject::connect(target, &QAction::triggered, bar, [proxy] {
+                proxy->setChecked(true);
+            });
         if (id == QStringLiteral("load_layout1") && !bar->actions().isEmpty())
             bar->insertAction(bar->actions().constFirst(), proxy);
         else
             bar->addAction(proxy);
     };
-
-    // Kdenlive has no Home page. Its existing Assembly workspace is the only
-    // safe navigation equivalent, so Home loads that native workspace rather
-    // than inventing a new project/navigation state.
+    // Kdenlive has no Home page. Its Assembly workspace is the only safe
+    // navigation equivalent, so Home loads that native workspace.
     addProxy(QStringLiteral("Home"), QStringLiteral("load_layout1"),
-             QStringLiteral("Open the Assembly workspace"));
+             QStringLiteral("Open the Assembly workspace"), true);
     addProxy(QStringLiteral("Import"), QStringLiteral("add_clip"),
-             QStringLiteral("Import media"));
+             QStringLiteral("Import media (opens the import dialog)"));
     addProxy(QStringLiteral("Edit"), QStringLiteral("load_layout2"),
              QStringLiteral("Open the Editing workspace"), true);
     addProxy(QStringLiteral("Export"), QStringLiteral("project_render"),
-             QStringLiteral("Export Media"));
+             QStringLiteral("Export Media (opens the export dialog)"));
+    // Until a native workspace action reports checked, default the rail
+    // to Edit (the workspace this bar is normally enabled in).
+    if (auto *home = bar->findChild<QAction *>(QStringLiteral("premiereMode_load_layout1"))) {
+        if (auto *edit = bar->findChild<QAction *>(QStringLiteral("premiereMode_load_layout2"))) {
+            if (!home->isChecked() && !edit->isChecked())
+                edit->setChecked(true);
+        }
+    }
+    ensurePremiereToolStrip(window);
 }
 
 void sweepPremiereChrome(QWidget *root)

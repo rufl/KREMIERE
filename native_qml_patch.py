@@ -224,6 +224,57 @@ QML_PATCHES = {
                   # click semantics are otherwise unchanged.
                   (b"        visible: trackHeadRoot.isAudio ? trackHeadRoot.timeline.hasAudioTarget > 0 : trackHeadRoot.timeline.hasVideoTarget",
                    b"        visible:!trackHeadRoot.isLocked&&!trackHeadRoot.isDisabled||timeline.hasVideoTarget||timeline.hasAudioTarget" + b" " * 6, 1),
+                  # v1.50.0: Premiere/FilmCraft header order is patch,
+                  # target, then name/controls. Kdenlive puts the target
+                  # cell first and the active-track (patch) badge after
+                  # the expand chevron. Same-length x/anchor rewrites move
+                  # the badges without touching any click handler or state:
+                  # column margin 0, patch badge at column left, target via
+                  # x AFTER the patch, expand chevron via x after both --
+                  # cross-node anchors hid the cell in an earlier attempt,
+                  # plain x bindings cannot loop. The mini (collapsed)
+                  # name and the expanded name field are shifted past all
+                  # three badges to match.
+                  (b"        anchors.leftMargin: trackTarget.width\r\n",
+                   b"        anchors.leftMargin: 0" + b" " * 16 + b"\r\n", 1),
+                  (b"            anchors.left: parent.left\r\n"
+                   b"            width: trackHeadRoot.collapsedHeight\r\n"
+                   b"            height: trackHeadRoot.collapsedHeight\r\n",
+                   b"x:trackLed.width+trackTarget.width" + b" " * 3 + b"\r\n"
+                   b"            width: trackHeadRoot.collapsedHeight\r\n"
+                   b"            height: trackHeadRoot.collapsedHeight\r\n", 1),
+                  (b"            anchors.left: expandButton.right\r\n",
+                   b"            anchors.left:parent.left" + b" " * 8 + b"\r\n", 1),
+                  (b"        anchors.bottom: parent.bottom\r\n"
+                   b"        anchors.margins: 1\r\n",
+                   b"        anchors.bottom: parent.bottom\r\n"
+                   b"x:trackLed.width" + b" " * 10 + b"\r\n", 1),
+                  (b"            anchors.left: trackLed.right\r\n"
+                   b"            anchors.top: parent.top\r\n"
+                   b"            anchors.leftMargin: 2\r\n",
+                   b"x:expandButton.x+expandButton.width+2" + b" " * 38 + b"\r\n"
+                   b"            anchors.top: parent.top\r\n", 1),
+                  (b"            anchors.left: trackHeadColumn.left\r\n"
+                   b"            anchors.right: trackHeadColumn.right\r\n"
+                   b"            anchors.margins: 2\r\n"
+                   b"            anchors.rightMargin: 2\r\n",
+                   b"anchors.left:trackHeadColumn.left\r\n"
+                   b"anchors.right:trackHeadColumn.right\r\n"
+                   b"anchors.leftMargin:trackLed.width+trackTarget.width\r\n"
+                   b"            anchors.rightMargin: 2" + b" " * 5 + b"\r\n", 1),
+                  # v1.50.0 inert tuning: the geometry rewrites above
+                  # recompress ~45 bytes over the 4506-byte slot. The
+                  # commented-out TextFieldStyle block and one dead
+                  # border comment are x-filled (QML comments, zero
+                  # runtime effect) to buy the frame back under slot.
+                  (b"/*style: TextFieldStyle {\r\n                        padding.top:0\r\n                        padding.bottom: 0\r\n                        background: Rectangle {\r\n                            radius: 2\r\n                            color: activePalette.window\r\n                            anchors.fill: parent\r\n                        }\r\n                    }*/",
+                   b"/*xxxxxx xxxxxxxxxxxxxx x\r\n                        xxxxxxxxxxxxx\r\n                        xxxxxxxxxxxxxxx x\r\n                        xxxxxxxxxxx xxxxxxxxx x\r\n                            xxxxxxx x\r\n                            xxxxxx xxxxxxxxxxxxxxxxxxxx\r\n                            xxxxxxxxxxxxx xxxxxx\r\n                        x\r\n                    x*/", 1),
+                  (b"//border.color: selected? 'red' : 'transparent'",
+                   b"//" + b"x" * 45, 1),
+                  (b"2013-2016 Meltytech LLC", b"x" * 23, 1),
+                  (b"2013-2016 Dan Dennedy \x3cdan@dennedy.org\x3e", b"x" * 39, 1),
+                  (b"//border.width: selected? 1 : 0", b"//" + b"x" * 29, 1),
+                  (b"// Collapse / expand all tracks", b"//" + b"x" * 29, 1),
                   # The original visibility binding made this guard
                   # redundant. With the normal-track target column kept
                   # visible, direct assignment is needed for the first click

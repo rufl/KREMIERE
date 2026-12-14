@@ -780,6 +780,25 @@ controls (`go-down`, `go-next`, `unlock`, `tools-wizard`, and video show/hide).
 The icon theme remains per-user and snapshot-backed; Kdenlive button behavior
 is unchanged.
 
+## v1.50.0 - 2026-12-14 - Left rail, tool strip, and patch-first track header
+
+The optional Home / Import / Edit / Export bar moves from the top
+toolbar to a vertical left rail in the rebuilt native style plugin.
+Home (Assembly) and Edit (Editing) are an exclusive, native-synced
+workspace pair; Import and Export stay commands that open their
+dialogs. The same opt-in now adds Premiere's left Tool Bar as
+icon-only proxies for the native Selection, Blade, Hand and Zoom
+tool actions when the running build exposes them.
+
+The embedded `TrackHead.qml` patch reorders the timeline header to
+Premiere's patch / target / name / controls order using same-length
+x-binding geometry (no handler, state or color changes from
+v1.45-v1.49), with inert comment x-fill keeping the recompressed
+frame inside its 4506-byte zstd slot. Project Bin metadata columns
+were re-investigated and stay blocked: the bin is a native C++ widget
+with no QML/config column surface. Not a claim of 1:1 parity; see
+`APPEARANCE.md` for the remaining gaps.
+
 ## v1.47.5–v1.49.0 - 2026-12-14 - Timeline and workspace polish
 
 The optional Home / Import / Edit / Export mode bar now creates proxies for
