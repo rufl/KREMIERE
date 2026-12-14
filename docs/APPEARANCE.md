@@ -262,17 +262,23 @@ Per the Premiere Pro 26 interface layout (Home/Import/Edit/Export mode header, S
 
 Per Premiere Pro 26 (and FilmCraft's clean-room recreation of it), the timeline track-head patch/target squares (V1, A1, ...) are accent blue with white text. Kdenlive derives that color in C++ from the KDE PositiveText color scheme, which renders mint green under the patched palette. The QML segment patch now overrides `timeline.targetColor`/`targetTextColor` bindings in `TrackHead.qml` with `#2f6fbd`/`#ffffff` (same-length swaps, incremental re-patch of the v1.44 segment). Monitor overlay timecodes stay white: Kdenlive draws them on a colored pill, unlike Premiere's panel-background transport text.
 
-### Track-head columns, optional mode bar, and dock names in v1.47.4
+### Track-head columns, optional mode bar, and dock names in v1.48.0
 
 The FilmCraft reference makes the track head read as three columns. The
 incremental `TrackHead.qml` patch now exposes that structure as target badge,
 patch/active badge, and the native track-name field. Both badges use Premiere
 blue/white tokens; the normal-track target cell stays visible before a target
 is selected, while locked/disabled rows retain the native capability gate.
+The Timeline minimum header width is widened so the native name area remains
+available beside the controls at the default layout width. The visual
+patch-before-target order remains open: the current safe resource patch keeps
+Kdenlive's target-first QML hierarchy because cross-parent anchor reordering
+hid the target cell in live verification.
 The target assignment, rename field, expand/resizer, mute, lock, and effect
-handlers remain Kdenlive QML handlers. Live v1.47.4 checks covered target-cell
+handlers remain Kdenlive QML handlers. Live v1.48.0 checks covered target-cell
 hit testing, mute/unmute, lock/unlock, expand/collapse, row resizing, and
 renaming a track to `Video 2`.
+The accepted live capture is [editor-v1480-safe.png](screenshots/v1.43-editor/editor-v1480-safe.png).
 
 The optional Premiere-style Home / Import / Edit / Export bar is created by
 the native style plugin only when `[unmanaged] premiereModeBar = true` (the

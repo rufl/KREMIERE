@@ -254,7 +254,11 @@ QML_PATCHES = {
                    b'playhead.color = "#5794ec"               ', 1),
                   # v1.42.0: no active-track row tint (Premiere
                   # targeted track shows only in its header badge).
-                  (b"highlight.b, 0.2)", b"highlight.b, 0.0)", 1)],
+                  (b"highlight.b, 0.2)", b"highlight.b, 0.0)", 1),
+                  # v1.48.0: reserve enough header width for the
+                  # target, patch, name, and control columns together.
+                  (b"readonly property int minHeaderWidth: 6 * collapsedHeight",
+                   b"readonly property int minHeaderWidth: 8 * collapsedHeight", 1)],
     },
     # v1.32.0 additions: straggler literal audit -- automask point
     # colors, geometry-scene stroke-only frames, clip fade/composition
