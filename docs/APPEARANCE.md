@@ -262,13 +262,15 @@ Per the Premiere Pro 26 interface layout (Home/Import/Edit/Export mode header, S
 
 Per Premiere Pro 26 (and FilmCraft's clean-room recreation of it), the timeline track-head patch/target squares (V1, A1, ...) are accent blue with white text. Kdenlive derives that color in C++ from the KDE PositiveText color scheme, which renders mint green under the patched palette. The QML segment patch now overrides `timeline.targetColor`/`targetTextColor` bindings in `TrackHead.qml` with `#2f6fbd`/`#ffffff` (same-length swaps, incremental re-patch of the v1.44 segment). Monitor overlay timecodes stay white: Kdenlive draws them on a colored pill, unlike Premiere's panel-background transport text.
 
-### Track-head columns, optional mode bar, and dock names in v1.48.0
+### Track-head badges, optional mode bar, and dock names in v1.49.0
 
 The FilmCraft reference makes the track head read as three columns. The
-incremental `TrackHead.qml` patch now exposes that structure as target badge,
-patch/active badge, and the native track-name field. Both badges use Premiere
-blue/white tokens; the normal-track target cell stays visible before a target
-is selected, while locked/disabled rows retain the native capability gate.
+incremental `TrackHead.qml` patch exposes target badge, active-track badge,
+and the native track-name field. Target uses brighter blue `#5794ec` and
+active-track uses `#2f6fbd`, both with white text, making the two existing
+native click roles visually distinct. Normal-track target cells stay visible
+before a target is selected, while locked/disabled rows retain the native
+capability gate.
 The Timeline minimum header width is widened so the native name area remains
 available beside the controls at the default layout width. The visual
 patch-before-target order remains open: the current safe resource patch keeps

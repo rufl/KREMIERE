@@ -192,10 +192,10 @@ QML_PATCHES = {
         "sha256": "ed42e923a968ce2127b94bee9071b1b0ba997e253b0875faac81cc4b42decce6",
         "swaps": [(b"Qt.rgba(1, 0, 0, 0.16)", b'"#2f6bdf29"' + b" " * 11, 2),
                   # v1.45.0: Premiere track patch/target badges are
-                  # accent blue with white text; Kdenlive derives them
-                  # from the KDE PositiveText scheme (mint green).
+                  # blue with white text; Kdenlive derives them from
+                  # KDE PositiveText (mint green).
                   (b"trackTarget.bgColor: timeline.targetColor",
-                   b'trackTarget.bgColor: "#2f6fbd"' + b" " * 11, 1),
+                   b'trackTarget.bgColor: "#5794ec"' + b" " * 11, 1),
                   (b"trackLed.bgColor: timeline.targetColor",
                    b'trackLed.bgColor: "#2f6fbd"' + b" " * 11, 1),
                   (b"trackLed.color: timeline.targetTextColor",
@@ -237,7 +237,9 @@ QML_PATCHES = {
                   # existing comment keeps the QML length and runtime logic
                   # unchanged while producing an exact slot fit.
                   (b"// Used to pass modifier state to expand button",
-                   b"//" + b"x" * 45, 2)],
+                   b"//" + b"x" * 45, 2),
+                  (b"            // Ensure trackheight is large enough to have the vu-meter visible",
+                   b"            //" + b"x" * 64, 1)],
     },
     "KeyframeView.qml": {
         "sha256": "3126fb9229b3a28bf09008e4c50e6f993ca4ad58c3b1a15a47f4a5e5c8b9d830",
