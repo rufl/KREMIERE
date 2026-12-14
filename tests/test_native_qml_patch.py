@@ -132,7 +132,28 @@ class NativeQmlPatchTest(unittest.TestCase):
         provider = _kdenlive_zstd()
         if provider is None:
             self.skipTest("no libzstd provider available")
-        frame = provider.compress(FAKE_CONTENT, level=19)
+
+        # Compressed sizes can vary by libzstd version. Find a small valid
+        # source segment whose patched form can fit its original resource
+        # slot, then exercise the complete apply/already/restore transaction.
+        prefix = (b"import QtQuick\nRectangle {\n"
+                  b"    border.color: \"#ff0000\"\n"
+                  b"    // ")
+        fixture = patched = frame = None
+        for filler_len in range(32, 2049):
+            candidate = prefix + b"x" * filler_len + b"\n}\n"
+            candidate_patched = candidate.replace(b"#ff0000", b"#ffffff")
+            candidate_frame = provider.compress(candidate, level=19)
+            if nqp._segment_for("zstd", candidate_patched,
+                                len(candidate_frame), provider) is not None:
+                fixture, patched, frame = candidate, candidate_patched, candidate_frame
+                break
+        self.assertIsNotNone(fixture, "could not build a provider-compatible zstd fixture")
+        nqp.QML_PATCHES[FAKE_NAME] = {
+            "sha256": hashlib.sha256(fixture).hexdigest(),
+            "swaps": [(b"#ff0000", b"#ffffff", 1)],
+        }
+        (self.loose_dir / FAKE_NAME).write_bytes(fixture)
         original = b"PKHDR" + frame + b"SUFFIX"
         self.exe.write_bytes(original)
         result = nqp.apply_qml_patch(self.exe, self.backup,
@@ -141,9 +162,9 @@ class NativeQmlPatchTest(unittest.TestCase):
         self.assertEqual(self._entry(result)["kind"], "zstd")
         segment = self.exe.read_bytes()[5:5 + len(frame)]
         got = provider.decompress_frame(segment + bytes(64), 0,
-                                        len(FAKE_PATCHED))
+                                        len(patched))
         self.assertIsNotNone(got)
-        self.assertEqual(got[0], FAKE_PATCHED)
+        self.assertEqual(got[0], patched)
         again = nqp.apply_qml_patch(self.exe, self.backup,
                                     loose_dir=self.loose_dir, zstd=provider)
         self.assertEqual(again["status"], "already")
