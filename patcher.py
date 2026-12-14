@@ -14,11 +14,14 @@ import json
 import os
 import pathlib
 import shutil
+import copy
+import hashlib
+import re
 import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-PATCHER_VERSION = "1.42.1"
+PATCHER_VERSION = "1.43.0"
 MARKER_ATTR = "kremiere_premiere"
 
 # Premiere Pro defaults -> Kdenlive action ids that already exist in a user's
@@ -408,22 +411,15 @@ def native_menu_source(executable):
     if exe.suffix.lower() != ".exe" or not exe.is_file():
         return None
 
-    from native_qml_patch import ZSTD_MAGIC, _Zstd
+    from native_qml_patch import _Zstd
     data = exe.read_bytes()
     codec = _Zstd(exe.parent)
     if not codec.available:
         return None
-    offset = data.find(ZSTD_MAGIC, 4)
-    while offset >= 0:
-        size = int.from_bytes(data[offset - 4:offset], "big")
-        if 0 < size <= 131072 and offset + size <= len(data):
-            frame = codec.decompress_frame(data[offset:offset + size], 0, 131072)
-            if frame and frame[1] == size and b'<kpartgui name="kdenlive"' in frame[0]:
-                root = ET.fromstring(frame[0])
-                if root.tag == "kpartgui" and root.find("MenuBar") is not None:
-                    return ET.ElementTree(root)
-        offset = data.find(ZSTD_MAGIC, offset + 4)
-    return None
+    located = _menubar_segment(data, codec)
+    if located is None:
+        return None
+    return ET.ElementTree(located[3])
 
 
 def default_menu_executable():
@@ -484,7 +480,100 @@ def refine_native_menus(tree):
                 menu.remove(item)
         while len(menu) and menu[-1].tag == "Separator":
             menu.remove(menu[-1])
-    # Put Premiere menus first. Retain the remaining native and custom menus.
+    # Premiere has no Media/Tool/Monitor/Settings top-level menus.
+    # Relocate their contents instead of dropping them: subtree
+    # moves preserve the container names Kdenlive C++ resolves via
+    # factory()->container() (generators, monitor_config, ...).
+    # Unknown user-customized top-level menus are retained.
+    def _bar_menu(menu_name):
+        return bar.find(f"Menu[@name='{menu_name}']")
+
+    def _reparent_as_submenu(src_name, dst_name, label):
+        src = _bar_menu(src_name)
+        dst = _bar_menu(dst_name)
+        if src is None or dst is None or src.get("deleted") == "true":
+            return
+        bar.remove(src)
+        text = src.find("text")
+        if text is None:
+            text = ET.Element("text")
+            src.insert(0, text)
+        text.text = label
+        dst.append(src)
+
+    def _append_unique(dst_name, items):
+        dst = _bar_menu(dst_name)
+        if dst is None or not items:
+            return
+        present = {c.get("name") for c in dst
+                   if c.tag in ("Action", "ActionList", "Menu")}
+        fresh = [i for i in items if i.get("name") not in present]
+        if not fresh:
+            return
+        if len(dst) and dst[-1].tag != "Separator":
+            dst.append(ET.Element("Separator"))
+        for item in fresh:
+            dst.append(item)
+
+    media = _bar_menu("go")
+    if media is not None:
+        file_items, clip_items = [], []
+        for item in list(media):
+            if item.tag == "Separator":
+                continue
+            if item.get("name") in ("add_media", "project_adjust_profile",
+                                    "project_clean"):
+                file_items.append(item)
+            else:
+                clip_items.append(item)
+        bar.remove(media)
+        _append_unique("file", file_items)
+        _append_unique("clip", clip_items)
+    file_menu = _bar_menu("file")
+    if file_menu is not None:
+        quit_action = file_menu.find("Action[@name='file_quit']")
+        if quit_action is not None:
+            file_menu.remove(quit_action)
+            if len(file_menu) and file_menu[-1].tag != "Separator":
+                file_menu.append(ET.Element("Separator"))
+            file_menu.append(quit_action)
+    _reparent_as_submenu("monitor", "view", "Monitor")
+    _reparent_as_submenu("tool", "edit", "Tools")
+    # Keep the name "settings": KDE standards merge still finds the
+    # container and plugs options_configure (Preferences) into it.
+    _reparent_as_submenu("settings", "edit", "Preferences")
+    # One Premiere placement per action: drop later duplicates created
+    # where stock submenus and templates both carry the same action.
+    # Keep the copy closest to the Premiere location (preferred top
+    # menu, then top-menu priority, then shallowest).
+    _top_priority = {name: i for i, name in enumerate(
+        ("file", "edit", "clip", "sequence", "markers", "graphics",
+         "view", "window", "help"))}
+    _prefer_top = {"normal_mode": "sequence", "overwrite_mode": "sequence",
+                   "insert_mode": "sequence", "add_subtitle": "graphics"}
+    _occurrences = {}
+    _order = [0]
+    def _collect(menu, top_name, depth):
+        for child in menu:
+            if child.tag == "Action" and child.get("name"):
+                _order[0] += 1
+                _occurrences.setdefault(child.get("name"), []).append(
+                    (top_name, depth, _order[0], menu, child))
+            elif child.tag == "Menu":
+                _collect(child, top_name, depth + 1)
+    for _top in bar.findall("Menu"):
+        _collect(_top, _top.get("name"), 1)
+    for _name, _hits in _occurrences.items():
+        if len(_hits) < 2:
+            continue
+        def _score(hit, _name=_name):
+            return (0 if hit[0] == _prefer_top.get(_name, hit[0]) else 1,
+                    _top_priority.get(hit[0], 99), hit[1], hit[2])
+        _keep = min(_hits, key=_score)
+        for _hit in _hits:
+            if _hit is not _keep:
+                _hit[3].remove(_hit[4])
+    # Put Premiere menus first. Retain unknown custom menus.
     ordered = [bar.find(f"Menu[@name='{name}']") for name in PREMIERE_ORDER]
     bar[:] = ordered[:-1] + [item for item in bar if item not in ordered] + ordered[-1:]
     properties = next((node for node in root.findall("ActionProperties")
@@ -493,6 +582,7 @@ def refine_native_menus(tree):
         properties = ET.SubElement(root, "ActionProperties")
     for name, label in (("load_layouts", "All Workspaces"), ("save_layout", "Save as New Workspace..."),
                         ("manage_layout", "Edit Workspaces..."), ("project_render", "Media..."),
+                        ("options_configure", "Preferences..."),
                         ("add_clip", "Import...")):
         action = properties.find(f"Action[@name='{name}']")
         if action is None:
@@ -538,6 +628,469 @@ def patch_menubar(gui, force, executable=None):
     p = gui / "menubar.xml"
     write_xml(build_menubar_tree(), p)
     return p, True, "created menubar.xml"
+
+
+# ---------- Embedded menu definition (exe segment) ----------
+# KXMLGUI unions the profile kdenliveui.rc over the exe resource rc,
+# so removing top-level menus requires patching the resource segment
+# itself (same zstd slot mechanics as the QML binpatch).
+
+MENU_MANIFEST_NAME = "menu-manifest.json"
+MENU_ORIG_NAME = "kdenliveui.orig.bin"
+
+
+def _menubar_segment(data, codec):
+    from native_qml_patch import ZSTD_MAGIC
+    offset = data.find(ZSTD_MAGIC, 4)
+    while offset >= 0:
+        size = int.from_bytes(data[offset - 4:offset], "big")
+        if 0 < size <= 131072 and offset + size <= len(data):
+            frame = codec.decompress_frame(data[offset:offset + size], 0, 131072)
+            # Patched segments pad to the slot with a skippable frame:
+            # consumed frame may be shorter than the prefixed size.
+            tail = data[offset + frame[1]:offset + size] if frame and frame[1] <= size else b"x"
+            if frame and frame[1] <= size and b'<kpartgui name="kdenlive"' in frame[0] \
+                    and (not tail or tail.startswith(b"\x5e\x2a\x4d\x18")):
+                try:
+                    root = ET.fromstring(frame[0])
+                except ET.ParseError:
+                    root = None
+                if root is not None and root.tag == "kpartgui" and root.find("MenuBar") is not None:
+                    return offset, size, frame[0], root
+        offset = data.find(ZSTD_MAGIC, offset + 4)
+    return None
+
+
+_TOP_TITLES = {"file": "File", "edit": "Edit", "clip": "Clip",
+               "sequence": "Sequence", "markers": "Markers",
+               "graphics": "Graphics", "view": "View", "window": "Window",
+               "help": "Help"}
+
+
+def _menubar_compact_bytes(root):
+    """Serialized form that must fit the stock compressed slot.
+
+    Slot budget forces plain top-menu titles (no & mnemonics):
+    a missing <text> renders as a literal "No text" menu title.
+    Submenu separators and the options_configure AP rename are
+    dropped here; the profile rc re-adds the rename via AP merge.
+    Top-level separators are kept."""
+    root = copy.deepcopy(root)
+    root.attrib.pop("translationDomain", None)
+    root.attrib.pop("version", None)
+    bar = root.find("MenuBar")
+    if bar is not None:
+        for menu in bar.findall("Menu"):
+            text = menu.find("text")
+            if text is None:
+                text = ET.Element("text")
+                menu.insert(0, text)
+            title = _TOP_TITLES.get(menu.get("name"))
+            if title is None:
+                title = (text.text or "").replace("&amp;", "").replace("&", "")
+                if not title:
+                    title = (menu.get("name") or "").replace("_", " ").title()
+            text.text = title
+            # Submenu separators dropped (slot budget); top-level kept.
+            for sub in menu.iter("Menu"):
+                if sub is menu:
+                    continue
+                for child in list(sub):
+                    if child.tag == "Separator":
+                        sub.remove(child)
+        # Leading/trailing/doubled top-level separators carry no meaning.
+        for menu in bar.findall("Menu"):
+            kids = list(menu)
+            while kids and kids[0].tag == "Separator":
+                menu.remove(kids[0]); kids.pop(0)
+            while kids and kids[-1].tag == "Separator":
+                menu.remove(kids[-1]); kids.pop()
+            prev = None
+            for child in list(menu):
+                if child.tag == "Separator" and prev == "Separator":
+                    menu.remove(child)
+                else:
+                    prev = child.tag
+    props = next((x for x in root.findall("ActionProperties")
+                  if x.get("scheme", "Default") == "Default"), None)
+    if props is not None:
+        action = props.find("Action[@name='options_configure']")
+        if action is not None:
+            props.remove(action)
+    raw = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    raw = re.sub(rb">\s+<", b"><", raw).strip()
+    raw = raw.replace(b" />", b"/>")
+    raw = re.sub(rb"^<\?xml[^>]*\?>", b"", raw)
+    raw = re.sub(rb"<!DOCTYPE[^>]*>", b"", raw)
+    return raw + b"\n"
+
+
+def _load_menu_manifest(backup_dir):
+    path = pathlib.Path(backup_dir) / MENU_MANIFEST_NAME
+    if not path.is_file():
+        return None
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def patch_exe_menubar(executable, backup_dir, enabled=True):
+    """Rewrite the exe-embedded kdenliveui.rc segment in place.
+
+    Backup (manifest + original segment) is written before the exe.
+    Statuses mirror the QML binpatch: applied/already/blocked-*/
+    skipped-*."""
+    exe = pathlib.Path(executable).resolve()
+    backup_dir = pathlib.Path(backup_dir)
+    result = {"status": "noop", "backup_dir": str(backup_dir)}
+    if not enabled:
+        result["status"] = "disabled"
+        return result
+    if not exe.is_file() or exe.suffix.lower() != ".exe":
+        result["status"] = "skipped-not-exe"
+        return result
+    from native_qml_patch import _Zstd, _segment_for, _sha256, _write_exe
+    codec = _Zstd(exe.parent)
+    if not codec.available:
+        result["status"] = "skipped-zstd-unavailable"
+        return result
+    data = exe.read_bytes()
+    located = _menubar_segment(data, codec)
+    if located is None:
+        result["status"] = "skipped-not-found"
+        return result
+    offset, slot_len, raw, root = located
+    current = bytes(data[offset:offset + slot_len])
+    existing = _load_menu_manifest(backup_dir)
+    if existing and existing.get("patched_sha256") == _sha256(current):
+        result.update(status="already", offset=offset, slot_len=slot_len)
+        return result
+    tree = ET.ElementTree(copy.deepcopy(root))
+    refine_native_menus(tree)
+    patched = _menubar_compact_bytes(tree.getroot())
+    if patched == raw:
+        result.update(status="already", offset=offset, slot_len=slot_len)
+        return result
+    new_segment = _segment_for("zstd", patched, slot_len, codec)
+    if new_segment is None:
+        result["status"] = "skipped-too-large"
+        return result
+    reuse_orig = None
+    if existing and existing.get("offset") == offset:
+        orig_file = backup_dir / str(existing.get("orig_file", ""))
+        if orig_file.is_file() and _sha256(orig_file.read_bytes()) == existing.get("orig_sha256"):
+            reuse_orig = orig_file.read_bytes()
+    orig_segment = reuse_orig if reuse_orig is not None else current
+    manifest = {"exe_path": str(exe), "offset": offset, "slot_len": slot_len,
+                "kind": "zstd", "orig_sha256": _sha256(orig_segment),
+                "patched_sha256": _sha256(new_segment),
+                "orig_file": MENU_ORIG_NAME,
+                "exe_sha256_before": _sha256(data)}
+    try:
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        if reuse_orig is None:
+            (backup_dir / MENU_ORIG_NAME).write_bytes(orig_segment)
+        (backup_dir / MENU_MANIFEST_NAME).write_text(
+            json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    except OSError:
+        result["status"] = "blocked-backup-unwritable"
+        return result
+    new_data = data[:offset] + new_segment + data[offset + slot_len:]
+    try:
+        _write_exe(exe, new_data)
+    except OSError:
+        result["status"] = "blocked-not-writable"
+        return result
+    result.update(status="applied", offset=offset, slot_len=slot_len,
+                  patched_sha256=manifest["patched_sha256"])
+    return result
+
+
+def restore_exe_menubar(executable, backup_dir):
+    """Write the original menu segment back; refuse on any drift
+    from the recorded patched segment (e.g. Kdenlive updated)."""
+    exe = pathlib.Path(executable).resolve()
+    backup_dir = pathlib.Path(backup_dir)
+    result = {"status": "noop", "backup_dir": str(backup_dir)}
+    manifest = _load_menu_manifest(backup_dir)
+    if manifest is None or not exe.is_file():
+        return result
+    from native_qml_patch import _sha256, _write_exe
+    try:
+        offset, slot_len = int(manifest["offset"]), int(manifest["slot_len"])
+        orig_file = backup_dir / str(manifest["orig_file"])
+        orig_segment = orig_file.read_bytes()
+        data = exe.read_bytes()
+    except (OSError, KeyError, TypeError, ValueError):
+        result["status"] = "refused-manifest-unreadable"
+        return result
+    if _sha256(orig_segment) != manifest.get("orig_sha256"):
+        result["status"] = "refused-backup-corrupt"
+        return result
+    if _sha256(bytes(data[offset:offset + slot_len])) != manifest.get("patched_sha256"):
+        result["status"] = "refused-segment-changed"
+        return result
+    try:
+        _write_exe(exe, data[:offset] + orig_segment + data[offset + slot_len:])
+    except OSError:
+        result["status"] = "blocked-not-writable"
+        return result
+    result["status"] = "restored"
+    return result
+
+# ---------- KDE standards menus (libKF6XmlGui ui_standards.rc segment) ----------
+STANDARDS_MANIFEST_NAME = "standards-manifest.json"
+STANDARDS_ORIG_NAME = "ui_standards.orig.bin"
+
+
+def _standards_segment(data, codec):
+    from native_qml_patch import ZSTD_MAGIC
+    offset = data.find(ZSTD_MAGIC, 4)
+    while offset >= 0:
+        size = int.from_bytes(data[offset - 4:offset], "big")
+        if 0 < size <= 131072 and offset + size <= len(data):
+            frame = codec.decompress_frame(data[offset:offset + size + 65536], 0, 131072)
+            if frame and frame[1] <= size and b"MenuBar" in frame[0]:
+                try:
+                    root = ET.fromstring(frame[0])
+                except ET.ParseError:
+                    root = None
+                if root is not None and root.tag in ("kpartgui", "gui"):
+                    bar = root.find("MenuBar")
+                    names = {m.get("name") for m in bar.findall("Menu")} if bar is not None else set()
+                    if {"game", "move", "bookmarks", "tools"} <= names:
+                        return offset, size, frame[0], root
+        offset = data.find(ZSTD_MAGIC, offset + 4)
+    return None
+
+
+def _standards_dll(executable):
+    parent = pathlib.Path(executable).resolve().parent
+    for cand in sorted(parent.glob("libKF6XmlGui.*")):
+        if cand.is_file() and cand.suffix.lower() not in (".pdb", ".exp", ".lib"):
+            return cand
+    return None
+
+
+def _standards_compact_bytes(root):
+    root = copy.deepcopy(root)
+    bar = root.find("MenuBar")
+    if bar is not None:
+        for name in ("go", "settings"):
+            menu = bar.find(f"Menu[@name='{name}']")
+            if menu is not None:
+                bar.remove(menu)
+    raw = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    raw = re.sub(rb">\s+<", b"><", raw).strip()
+    raw = raw.replace(b" />", b"/>")
+    raw = re.sub(rb"^<\?xml[^>]*\?>", b"", raw)
+    raw = re.sub(rb"<!DOCTYPE[^>]*>", b"", raw)
+    return raw + b"\n"
+
+
+def _load_standards_manifest(backup_dir):
+    path = pathlib.Path(backup_dir) / STANDARDS_MANIFEST_NAME
+    if not path.is_file():
+        return None
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def patch_standards_menus(executable, backup_dir, enabled=True):
+    """Remove go/settings from KF6 ui_standards.rc embedded in
+    libKF6XmlGui (KXMLGUI re-merges them over kdenliveui.rc).
+    Same slot/manifest mechanics as patch_exe_menubar."""
+    exe = pathlib.Path(executable).resolve()
+    backup_dir = pathlib.Path(backup_dir)
+    result = {"status": "noop", "backup_dir": str(backup_dir)}
+    if not enabled:
+        result["status"] = "disabled"
+        return result
+    dll = _standards_dll(exe)
+    if dll is None:
+        result["status"] = "skipped-not-found"
+        return result
+    from native_qml_patch import _Zstd, _segment_for, _sha256, _write_exe
+    codec = _Zstd(dll.parent)
+    if not codec.available:
+        result["status"] = "skipped-zstd-unavailable"
+        return result
+    data = dll.read_bytes()
+    located = _standards_segment(data, codec)
+    if located is None:
+        result["status"] = "skipped-not-found"
+        return result
+    offset, slot_len, raw, root = located
+    current = bytes(data[offset:offset + slot_len])
+    existing = _load_standards_manifest(backup_dir)
+    if existing and existing.get("patched_sha256") == _sha256(current):
+        result.update(status="already", offset=offset, slot_len=slot_len)
+        return result
+    patched = _standards_compact_bytes(root)
+    if patched == raw:
+        result.update(status="already", offset=offset, slot_len=slot_len)
+        return result
+    new_segment = _segment_for("zstd", patched, slot_len, codec)
+    if new_segment is None:
+        result["status"] = "skipped-too-large"
+        return result
+    reuse_orig = None
+    if existing and existing.get("offset") == offset:
+        orig_file = backup_dir / str(existing.get("orig_file", ""))
+        if orig_file.is_file() and _sha256(orig_file.read_bytes()) == existing.get("orig_sha256"):
+            reuse_orig = orig_file.read_bytes()
+    orig_segment = reuse_orig if reuse_orig is not None else current
+    manifest = {"dll_path": str(dll), "offset": offset, "slot_len": slot_len,
+                "kind": "zstd", "orig_sha256": _sha256(orig_segment),
+                "patched_sha256": _sha256(new_segment),
+                "orig_file": STANDARDS_ORIG_NAME,
+                "dll_sha256_before": _sha256(data)}
+    try:
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        if reuse_orig is None:
+            (backup_dir / STANDARDS_ORIG_NAME).write_bytes(orig_segment)
+        (backup_dir / STANDARDS_MANIFEST_NAME).write_text(
+            json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    except OSError:
+        result["status"] = "blocked-backup-unwritable"
+        return result
+    try:
+        _write_exe(dll, data[:offset] + new_segment + data[offset + slot_len:])
+    except OSError:
+        result["status"] = "blocked-not-writable"
+        return result
+    result.update(status="applied", offset=offset, slot_len=slot_len,
+                  patched_sha256=manifest["patched_sha256"])
+    return result
+
+
+def restore_standards_menus(executable, backup_dir):
+    exe = pathlib.Path(executable).resolve()
+    backup_dir = pathlib.Path(backup_dir)
+    result = {"status": "noop", "backup_dir": str(backup_dir)}
+    manifest = _load_standards_manifest(backup_dir)
+    if manifest is None:
+        return result
+    dll = pathlib.Path(str(manifest.get("dll_path", "")))
+    if not dll.is_file():
+        dll = _standards_dll(exe)
+    if dll is None or not dll.is_file():
+        return result
+    from native_qml_patch import _sha256, _write_exe
+    try:
+        offset, slot_len = int(manifest["offset"]), int(manifest["slot_len"])
+        orig_segment = (backup_dir / str(manifest["orig_file"])).read_bytes()
+        data = dll.read_bytes()
+    except (OSError, KeyError, TypeError, ValueError):
+        result["status"] = "refused-manifest-unreadable"
+        return result
+    if _sha256(orig_segment) != manifest.get("orig_sha256"):
+        result["status"] = "refused-backup-corrupt"
+        return result
+    if _sha256(bytes(data[offset:offset + slot_len])) != manifest.get("patched_sha256"):
+        result["status"] = "refused-segment-changed"
+        return result
+    try:
+        _write_exe(dll, data[:offset] + orig_segment + data[offset + slot_len:])
+    except OSError:
+        result["status"] = "blocked-not-writable"
+        return result
+    result["status"] = "restored"
+    return result
+
+# ---------- KDE ToolBarHandler client (libKF6XmlGui string) ----------
+# ToolBarHandler is its own XMLGUI client whose generated doc is a
+# bare <Menu name="settings"> with no <text>. It builds before the
+# main client, so with the standards settings menu removed it
+# renders as a literal "No text" top-level menu holding only
+# "Toolbars Shown". Length-neutral string rewrite marks that menu
+# deleted="true"; the builder then creates no container for it.
+TOOLBAR_HANDLER_MANIFEST_NAME = "toolbar-handler-manifest.json"
+_TOOLBAR_HANDLER_ORIG = b'<Menu name="settings">        <ActionList name="%1" />'
+_TOOLBAR_HANDLER_PATCHED = b'<Menu  deleted="true">        <ActionList name="%1" />'
+
+
+def patch_toolbar_handler_menu(executable, backup_dir, enabled=True):
+    exe = pathlib.Path(executable).resolve()
+    backup_dir = pathlib.Path(backup_dir)
+    result = {"status": "noop", "backup_dir": str(backup_dir)}
+    if not enabled:
+        result["status"] = "disabled"
+        return result
+    dll = _standards_dll(exe)
+    if dll is None:
+        result["status"] = "skipped-not-found"
+        return result
+    from native_qml_patch import _write_exe
+    try:
+        data = dll.read_bytes()
+    except OSError:
+        result["status"] = "skipped-not-found"
+        return result
+    if _TOOLBAR_HANDLER_PATCHED in data and _TOOLBAR_HANDLER_ORIG not in data:
+        result.update(status="already", offset=data.find(_TOOLBAR_HANDLER_PATCHED))
+        return result
+    if data.count(_TOOLBAR_HANDLER_ORIG) != 1:
+        result["status"] = "skipped-not-found"
+        return result
+    offset = data.find(_TOOLBAR_HANDLER_ORIG)
+    manifest = {"dll_path": str(dll), "offset": offset,
+                "orig": _TOOLBAR_HANDLER_ORIG.decode("ascii"),
+                "patched": _TOOLBAR_HANDLER_PATCHED.decode("ascii")}
+    try:
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        (backup_dir / TOOLBAR_HANDLER_MANIFEST_NAME).write_text(
+            json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    except OSError:
+        result["status"] = "blocked-backup-unwritable"
+        return result
+    patched = data[:offset] + _TOOLBAR_HANDLER_PATCHED + data[offset + len(_TOOLBAR_HANDLER_ORIG):]
+    try:
+        _write_exe(dll, patched)
+    except OSError:
+        result["status"] = "blocked-not-writable"
+        return result
+    result.update(status="applied", offset=offset)
+    return result
+
+
+def restore_toolbar_handler_menu(executable, backup_dir):
+    exe = pathlib.Path(executable).resolve()
+    backup_dir = pathlib.Path(backup_dir)
+    result = {"status": "noop", "backup_dir": str(backup_dir)}
+    path = backup_dir / TOOLBAR_HANDLER_MANIFEST_NAME
+    if not path.is_file():
+        return result
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        offset = int(manifest["offset"])
+        orig = str(manifest["orig"]).encode("ascii")
+        patched = str(manifest["patched"]).encode("ascii")
+        dll = pathlib.Path(str(manifest.get("dll_path", "")))
+        if not dll.is_file():
+            dll = _standards_dll(exe)
+        data = dll.read_bytes()
+    except (OSError, KeyError, TypeError, ValueError, UnicodeEncodeError):
+        result["status"] = "refused-manifest-unreadable"
+        return result
+    if dll is None or not dll.is_file():
+        return result
+    if data[offset:offset + len(patched)] != patched:
+        result["status"] = "refused-segment-changed"
+        return result
+    from native_qml_patch import _write_exe
+    try:
+        _write_exe(dll, data[:offset] + orig + data[offset + len(patched):])
+    except OSError:
+        result["status"] = "blocked-not-writable"
+        return result
+    result["status"] = "restored"
+    return result
 
 
 # ---------- Shortcuts ----------

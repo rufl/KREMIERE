@@ -19,6 +19,7 @@
 #include "QtWidgets/QTabBar"
 #include "QtWidgets/QTabWidget"
 #include "QtWidgets/QPushButton"
+#include "QtWidgets/QToolButton"
 #include "QtWidgets/QStyleOption"
 #include "QtGui/QPalette"
 #include "QtGui/QPainter"
@@ -131,6 +132,26 @@ public:
             if (input->windowTitle() == QStringLiteral("Save Layout") && input->labelText() == QStringLiteral("Layout name:")) {
                 input->setWindowTitle(QStringLiteral("Save as New Workspace"));
                 input->setLabelText(QStringLiteral("Workspace name:"));
+            }
+        }
+        // Premiere dialog titles (gated on exact stock titles).
+        if (widget->inherits("KConfigDialog")
+            && widget->windowTitle() == QStringLiteral("Configure")) {
+            widget->setWindowTitle(QStringLiteral("Preferences"));
+        }
+        if (widget->inherits("KShortcutsDialog")
+            && widget->windowTitle() == QStringLiteral("Configure Shortcuts")) {
+            widget->setWindowTitle(QStringLiteral("Keyboard Shortcuts"));
+        }
+        if (widget->windowTitle() == QStringLiteral("Create New Sequence")) {
+            widget->setWindowTitle(QStringLiteral("New Sequence"));
+        }
+        // Premiere timeline has no editing-mode combo; modes remain
+        // in Sequence > Editing Mode and via their shortcuts.
+        if (auto *button = qobject_cast<QToolButton *>(widget)) {
+            if (auto *action = button->defaultAction();
+                action && action->objectName() == QStringLiteral("timeline_mode")) {
+                button->hide();
             }
         }
         if (qobject_cast<QAbstractButton *>(widget) != nullptr

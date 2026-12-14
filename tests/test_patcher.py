@@ -603,6 +603,159 @@ class CycleTest(unittest.TestCase):
         # Prefer the real native menu if a previous release left an inert sibling.
         ET.SubElement(native,"Menubar")
         self.assertEqual(patcher.find_menubar(native).tag,"MenuBar")
+    def test_refine_dissolves_non_premiere_top_level_menus(self):
+        native=ET.fromstring('<kpartgui name="kdenlive" version="250"><MenuBar>'
+            '<Menu name="file"><text>&amp;File</text><Action name="file_new"/><Action name="file_quit"/></Menu>'
+            '<Menu name="edit"><text>Edit</text><Action name="edit_undo"/></Menu>'
+            '<Menu name="view"><text>View</text><Action name="fullscreen"/></Menu>'
+            '<Menu name="go"><text>Media</text><Menu name="add_media"><text>Add Media</text><Menu name="generators"><text>Generators</text></Menu></Menu><Action name="delete_clip"/><Action name="project_clean"/><Menu name="extract_audio"><text>Extract Audio</text></Menu></Menu>'
+            '<Menu name="tool"><text>Tool</text><Action name="razor_tool"/></Menu>'
+            '<Menu name="monitor"><text>Monitor</text><Menu name="monitor_config"><text>Monitor Config</text></Menu></Menu>'
+            '<Menu name="settings"><Action name="manage_cache"/></Menu>'
+            '<Menu name="help"><text>&amp;Help</text></Menu>'
+            '<Menu name="plugin"><text>Mine</text><Action name="plugin_custom"/></Menu>'
+            '</MenuBar></kpartgui>')
+        patcher.refine_native_menus(ET.ElementTree(native))
+        bar=native.find("MenuBar")
+        top=[m.get("name") for m in bar.findall("Menu")]
+        # Premiere order first, unknown custom menu retained, help last;
+        # no Media/Tool/Monitor/Settings top-level menus.
+        self.assertEqual(top, patcher.PREMIERE_ORDER[:-1]+["plugin"]+["help"])
+        edit=bar.find("Menu[@name='edit']")
+        self.assertEqual(edit.find("Menu[@name='settings']/text").text,"Preferences")
+        self.assertIsNotNone(edit.find("Menu[@name='tool']/Action[@name='razor_tool']"))
+        view=bar.find("Menu[@name='view']")
+        self.assertEqual(view.find("Menu[@name='monitor']/text").text,"Monitor")
+        self.assertIsNotNone(view.find("Menu[@name='monitor']/Menu[@name='monitor_config']"))
+        filem=bar.find("Menu[@name='file']")
+        self.assertIsNotNone(filem.find("Menu[@name='add_media']/Menu[@name='generators']"))
+        self.assertIsNotNone(filem.find("Action[@name='project_clean']"))
+        self.assertEqual([c.get("name") for c in filem if c.tag=="Action"][-1],"file_quit")
+        clip=bar.find("Menu[@name='clip']")
+        self.assertIsNotNone(clip.find("Action[@name='delete_clip']"))
+        self.assertIsNotNone(clip.find("Menu[@name='extract_audio']"))
+        names=[c.get("name") for c in clip if c.tag=="Action"]
+        self.assertEqual(len(names),len(set(names)))
+    def test_patch_exe_menubar_roundtrip_restore_and_idempotent(self):
+        import native_qml_patch as nqp
+        tmp = pathlib.Path(tempfile.mkdtemp())
+        bindir = tmp / "bin"; bindir.mkdir()
+        import shutil
+        import os
+        real_exe = shutil.which("kdenlive") or str(
+            pathlib.Path(os.environ.get("ProgramFiles", "C:/Program Files"))
+            / "Kdenlive/bin/kdenlive.exe")
+        if pathlib.Path(real_exe).is_file():
+            dll = pathlib.Path(real_exe).parent / "libzstd.dll"
+            if dll.is_file():
+                shutil.copy2(dll, bindir / "libzstd.dll")
+        _x = 42; _pad = bytearray()
+        for _i in range(4000):
+            _x ^= (_x << 13) & 0xFFFFFFFF; _x ^= _x >> 17; _x ^= (_x << 5) & 0xFFFFFFFF
+            _pad.append(65 + _x % 26)
+        codec = nqp._Zstd(bindir)
+        if not codec.available:
+            self.skipTest("zstd provider unavailable")
+        stock = (b'<kpartgui name="kdenlive" version="250"><MenuBar>'
+            b'<Menu name="file"><text>&amp;File</text><Action name="file_new"/><Action name="file_quit"/></Menu>'
+            b'<Menu name="edit"><text>Edit</text><Action name="edit_undo"/></Menu>'
+            b'<Menu name="view"><text>View</text><Action name="fullscreen"/></Menu>'
+            b'<Menu name="go"><text>Media</text><Menu name="add_media"><text>Add Media</text></Menu><Action name="delete_clip"/></Menu>'
+            b'<Menu name="tool"><text>Tool</text><Action name="razor_tool"/></Menu>'
+            b'<Menu name="monitor"><text>Monitor</text></Menu>'
+            b'<Menu name="settings"><Action name="manage_cache"/></Menu>'
+            b'<Menu name="help"><text>' + bytes(_pad) + b'</text></Menu>'
+            b'</MenuBar></kpartgui>')
+        # Level-1 frame: slot larger than the refined level-19 segment.
+        frame = codec.compress(stock, level=1)
+        exe = bindir / "kdenlive.exe"
+        original = b"MZ" + bytes(10) + len(frame).to_bytes(4, "big") + frame + b"TAIL"
+        exe.write_bytes(original)
+        backup = tmp / "backup"
+        result = patcher.patch_exe_menubar(exe, backup)
+        self.assertEqual(result["status"], "applied")
+        self.assertTrue((backup / patcher.MENU_MANIFEST_NAME).is_file())
+        self.assertTrue((backup / patcher.MENU_ORIG_NAME).is_file())
+        offset, slot_len, _raw, root = patcher._menubar_segment(exe.read_bytes(), codec)
+        top = [m.get("name") for m in root.find("MenuBar").findall("Menu")]
+        self.assertEqual(top, patcher.PREMIERE_ORDER)
+        self.assertEqual(patcher.patch_exe_menubar(exe, backup)["status"], "already")
+        self.assertEqual(patcher.restore_exe_menubar(exe, backup)["status"], "restored")
+        self.assertEqual(exe.read_bytes(), original)
+        self.assertEqual(patcher.restore_exe_menubar(exe, backup)["status"],
+                         "refused-segment-changed")
+
+    def test_patch_standards_menus_roundtrip_restore_and_idempotent(self):
+        import native_qml_patch as nqp
+        tmp = pathlib.Path(tempfile.mkdtemp())
+        bindir = tmp / "bin"; bindir.mkdir()
+        import shutil
+        import os
+        real_exe = shutil.which("kdenlive") or str(
+            pathlib.Path(os.environ.get("ProgramFiles", "C:/Program Files"))
+            / "Kdenlive/bin/kdenlive.exe")
+        if pathlib.Path(real_exe).is_file():
+            dll = pathlib.Path(real_exe).parent / "libzstd.dll"
+            if dll.is_file():
+                shutil.copy2(dll, bindir / "libzstd.dll")
+        codec = nqp._Zstd(bindir)
+        if not codec.available:
+            self.skipTest("zstd provider unavailable")
+        stock = (b'<gui version="1"><MenuBar>'
+            b'<Menu name="file"><text>&amp;File</text></Menu>'
+            b'<Menu name="game"><text>Game</text></Menu>'
+            b'<Menu name="move"><text>Move</text></Menu>'
+            b'<Menu name="bookmarks"><text>Bookmarks</text></Menu>'
+            b'<Menu name="tools"><text>Tools</text></Menu>'
+            b'<Menu name="go"><text>&amp;Go</text><ActionList name="go_actions"/></Menu>'
+            b'<Menu name="settings"><text>&amp;Settings</text><Action name="options_configure"/></Menu>'
+            b'<Menu name="help"><text>Help</text></Menu>'
+            b'</MenuBar></gui>')
+        frame = codec.compress(stock, level=1)
+        seg = nqp._segment_for("zstd", stock, len(frame) + 64, codec)
+        self.assertIsNotNone(seg)
+        dll_path = bindir / "libKF6XmlGui.dll"
+        original = b"MZ" + bytes(10) + len(seg).to_bytes(4, "big") + seg + b"TAIL"
+        dll_path.write_bytes(original)
+        exe = bindir / "kdenlive.exe"
+        exe.write_bytes(b"MZ")
+        backup = tmp / "backup"
+        result = patcher.patch_standards_menus(exe, backup)
+        self.assertEqual(result["status"], "applied")
+        self.assertTrue((backup / patcher.STANDARDS_MANIFEST_NAME).is_file())
+        self.assertTrue((backup / patcher.STANDARDS_ORIG_NAME).is_file())
+        _off, _slot, _raw, root = patcher._standards_segment(dll_path.read_bytes(), codec)
+        top = [m.get("name") for m in root.find("MenuBar").findall("Menu")]
+        self.assertNotIn("go", top)
+        self.assertNotIn("settings", top)
+        self.assertIn("game", top)
+        self.assertEqual(patcher.patch_standards_menus(exe, backup)["status"], "already")
+        self.assertEqual(patcher.restore_standards_menus(exe, backup)["status"], "restored")
+        self.assertEqual(dll_path.read_bytes(), original)
+        self.assertEqual(patcher.restore_standards_menus(exe, backup)["status"],
+                         "refused-segment-changed")
+
+    def test_patch_toolbar_handler_menu_roundtrip_restore_and_idempotent(self):
+        tmp = pathlib.Path(tempfile.mkdtemp())
+        bindir = tmp / "bin"; bindir.mkdir()
+        dll = bindir / "libKF6XmlGui.dll"
+        original = b"MZ" + patcher._TOOLBAR_HANDLER_ORIG + b"\x00TAIL"
+        dll.write_bytes(original)
+        exe = bindir / "kdenlive.exe"; exe.write_bytes(b"MZ")
+        backup = tmp / "backup"
+        result = patcher.patch_toolbar_handler_menu(exe, backup)
+        self.assertEqual(result["status"], "applied")
+        self.assertTrue((backup / patcher.TOOLBAR_HANDLER_MANIFEST_NAME).is_file())
+        patched = dll.read_bytes()
+        self.assertEqual(len(patched), len(original))
+        self.assertIn(patcher._TOOLBAR_HANDLER_PATCHED, patched)
+        self.assertNotIn(patcher._TOOLBAR_HANDLER_ORIG, patched)
+        self.assertEqual(patcher.patch_toolbar_handler_menu(exe, backup)["status"], "already")
+        self.assertEqual(patcher.restore_toolbar_handler_menu(exe, backup)["status"], "restored")
+        self.assertEqual(dll.read_bytes(), original)
+        self.assertEqual(patcher.restore_toolbar_handler_menu(exe, backup)["status"],
+                         "refused-segment-changed")
+
 
     def test_shortcut_review_blocks_conflict_chains_and_keeps_custom_bindings(self):
         bindings={"select_tool":"X","razor_tool":"V","my_plugin":"C"}

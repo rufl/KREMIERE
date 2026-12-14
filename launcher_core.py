@@ -569,6 +569,32 @@ class LauncherService:
                 if binpatch.get("status") in ("applied", "already"):
                     identity = fingerprint(exe)
                     record["executable"] = identity
+                try:
+                    menubar_patch = patcher.patch_exe_menubar(
+                        exe, backups / "binpatch", enabled=bool(neutral_theme))
+                except Exception:
+                    menubar_patch = {"status": "error"}
+                record["exe_menubar"] = menubar_patch
+                if menubar_patch.get("status") in ("applied", "already"):
+                    identity = fingerprint(exe)
+                    record["executable"] = identity
+                try:
+                    standards_patch = patcher.patch_standards_menus(
+                        exe, backups / "binpatch", enabled=bool(neutral_theme))
+                except Exception:
+                    standards_patch = {"status": "error"}
+                record["standards_menus"] = standards_patch
+                if standards_patch.get("status") in ("applied", "already"):
+                    identity = fingerprint(exe)
+                    record["executable"] = identity
+                try:
+                    toolbar_patch = patcher.patch_toolbar_handler_menu(
+                        exe, backups / "binpatch", enabled=bool(neutral_theme))
+                except Exception:
+                    toolbar_patch = {"status": "error"}
+                record["toolbar_handler_menu"] = toolbar_patch
+                if toolbar_patch.get("status") in ("applied", "already"):
+                    identity = fingerprint(exe)
                 from workflows import configure_native
                 record["companion_bindings"] = configure_native(Path(profile["rc"]), companion_config or {}, hub_executable, active.get("companion_bindings") if active else None)
                 patcher.patch_shortcuts_xml(data)
@@ -582,6 +608,9 @@ class LauncherService:
                     if bp.get("status") == "applied" and bp.get("backup_dir"):
                         from native_qml_patch import restore_qml_patch
                         restore_qml_patch(exe, Path(bp["backup_dir"]))
+                        patcher.restore_exe_menubar(exe, Path(bp["backup_dir"]))
+                        patcher.restore_standards_menus(exe, Path(bp["backup_dir"]))
+                        patcher.restore_toolbar_handler_menu(exe, Path(bp["backup_dir"]))
                 except Exception:
                     pass
                 restore_snapshot(current, profile)
@@ -605,8 +634,14 @@ class LauncherService:
         profile = profile or (active or {}).get("profile") or native_profile()
         exe = Path(executable)
         qml_status = str((active or {}).get("native_qml_patch", {}).get("status", "")) if active else ""
+        menu_status = str((active or {}).get("exe_menubar", {}).get("status", "")) if active else ""
+        std_status = str((active or {}).get("standards_menus", {}).get("status", "")) if active else ""
+        tb_status = str((active or {}).get("toolbar_handler_menu", {}).get("status", "")) if active else ""
         if (active and active.get("patcher_version") == patcher.PATCHER_VERSION
                 and not qml_status.startswith("blocked")
+                and not menu_status.startswith("blocked")
+                and not std_status.startswith("blocked")
+                and not tb_status.startswith("blocked")
                 and not self.installation_changed(exe)):
             return {"status": "already-current", "record": active}
         prefs = state.get("preferences", {})
@@ -649,8 +684,32 @@ class LauncherService:
                     binpatch_result = {"status": "noop"}
             except Exception:
                 binpatch_result = {"status": "failed"}
+            try:
+                _menu_rec = active.get("exe_menubar") or {}
+                _menu_dir = _menu_rec.get("backup_dir") or bp.get("backup_dir")
+                menu_restore = (patcher.restore_exe_menubar(
+                    Path(active["executable"]["path"]), Path(_menu_dir))
+                    if _menu_dir else {"status": "noop"})
+            except Exception:
+                menu_restore = {"status": "failed"}
+            try:
+                _std_rec = active.get("standards_menus") or {}
+                _std_dir = _std_rec.get("backup_dir") or bp.get("backup_dir")
+                standards_restore = (patcher.restore_standards_menus(
+                    Path(active["executable"]["path"]), Path(_std_dir))
+                    if _std_dir else {"status": "noop"})
+            except Exception:
+                standards_restore = {"status": "failed"}
+            try:
+                _tb_rec = active.get("toolbar_handler_menu") or {}
+                _tb_dir = _tb_rec.get("backup_dir") or bp.get("backup_dir")
+                toolbar_restore = (patcher.restore_toolbar_handler_menu(
+                    Path(active["executable"]["path"]), Path(_tb_dir))
+                    if _tb_dir else {"status": "noop"})
+            except Exception:
+                toolbar_restore = {"status": "failed"}
             state.pop("active")
-            state["last_unpatch"] = {"created_utc": utc_now(), "safety_snapshot": str(safety), "native_cleanup": cleanup_result, "native_qml_patch": binpatch_result}
+            state["last_unpatch"] = {"created_utc": utc_now(), "safety_snapshot": str(safety), "native_cleanup": cleanup_result, "native_qml_patch": binpatch_result, "exe_menubar": menu_restore, "standards_menus": standards_restore, "toolbar_handler_menu": toolbar_restore}
             self.save_state(state)
             return str(safety)
         finally:
