@@ -262,14 +262,26 @@ Per the Premiere Pro 26 interface layout (Home/Import/Edit/Export mode header, S
 
 Per Premiere Pro 26 (and FilmCraft's clean-room recreation of it), the timeline track-head patch/target squares (V1, A1, ...) are accent blue with white text. Kdenlive derives that color in C++ from the KDE PositiveText color scheme, which renders mint green under the patched palette. The QML segment patch now overrides `timeline.targetColor`/`targetTextColor` bindings in `TrackHead.qml` with `#2f6fbd`/`#ffffff` (same-length swaps, incremental re-patch of the v1.44 segment). Monitor overlay timecodes stay white: Kdenlive draws them on a colored pill, unlike Premiere's panel-background transport text.
 
-### Track-head labels and dock names in v1.46.0
+### Track-head columns, optional mode bar, and dock names in v1.47.4
 
-The FilmCraft reference makes the active target column legible as a second
-track-head badge: Kdenlive's existing target column was blue but blank for
-video targets, so `TrackHead.qml` now shows the native `V1`/`V2`/`A1` tag in
-that column while preserving Kdenlive's audio target-name lookup. The swap is
-byte-neutral and incremental, so the existing expand, target-toggle, active
-track, mute and lock controls remain native.
+The FilmCraft reference makes the track head read as three columns. The
+incremental `TrackHead.qml` patch now exposes that structure as target badge,
+patch/active badge, and the native track-name field. Both badges use Premiere
+blue/white tokens; the normal-track target cell stays visible before a target
+is selected, while locked/disabled rows retain the native capability gate.
+The target assignment, rename field, expand/resizer, mute, lock, and effect
+handlers remain Kdenlive QML handlers. Live v1.47.4 checks covered target-cell
+hit testing, mute/unmute, lock/unlock, expand/collapse, row resizing, and
+renaming a track to `Video 2`.
+
+The optional Premiere-style Home / Import / Edit / Export bar is created by
+the native style plugin only when `[unmanaged] premiereModeBar = true` (the
+launcher exposes this as a checkbox). It uses proxy actions rather than
+replacing Kdenlive actions: Home loads the native Assembly workspace
+(`load_layout1`), Import uses `add_clip`, Edit uses `load_layout2`, and Export
+uses `project_render`. The bar is populated again during the deferred window
+sweeps so dynamic workspace actions are not lost during startup. Turning the
+checkbox off hides it without touching XMLGUI menus or shortcuts.
 
 KDDockWidgets does not expose a supported title property to the style plugin.
 The launcher therefore applies a separate fail-closed, same-length string

@@ -79,6 +79,7 @@ class LauncherApp:
         self.full_copy = tk.BooleanVar(value=self.settings.get("full_backup", sys.platform == "win32"))
         self.breeze = tk.BooleanVar(value=self.settings.get("breeze", True))
         self.neutral_theme = tk.BooleanVar(value=self.settings.get("neutral_theme", True))
+        self.mode_bar = tk.BooleanVar(value=self.settings.get("premiere_mode_bar", True))
         self.auto_updates = tk.BooleanVar(value=self.settings.get("auto_updates", True))
         self.advanced = tk.BooleanVar(value=False)
         self.status = tk.StringVar(value="Detecting Kdenlive…" if auto_start else "Ready")
@@ -129,6 +130,7 @@ class LauncherApp:
         ttk.Checkbutton(outer, text="Keep a full installation copy as well as a settings backup", variable=self.full_copy).pack(anchor="w", pady=(10, 4))
         ttk.Checkbutton(outer, text="Use Kdenlive’s native Breeze icons with dark-theme colors", variable=self.breeze).pack(anchor="w")
         ttk.Checkbutton(outer, text="Dark skin: native color scheme, monitor surround and timeline clip colors (your own colors are kept)", variable=self.neutral_theme).pack(anchor="w", pady=(4, 0))
+        ttk.Checkbutton(outer, text="Optional Premiere mode bar: Home / Import / Edit / Export (reuses native Kdenlive actions)", variable=self.mode_bar).pack(anchor="w", pady=(4, 0))
         ttk.Checkbutton(outer, text="Check for Kdenlive and Kremiere updates when this launcher opens", variable=self.auto_updates).pack(anchor="w", pady=(4, 8))
         ttk.Checkbutton(outer, text="Show configuration and backup paths", variable=self.advanced, command=self.toggle_advanced).pack(anchor="w")
         self.path_frame=ttk.Frame(outer)
@@ -259,7 +261,7 @@ class LauncherApp:
         self.refresh_patch_status(); self.root.after(100, self.poll)
 
     def preferences(self):
-        return {"backups": self.backups.get(), "screen_size": self.size.get(), "full_backup": self.full_copy.get(), "breeze": self.breeze.get(), "neutral_theme": self.neutral_theme.get(), "auto_updates": self.auto_updates.get(), "workspace": self.workspace.get()}
+        return {"backups": self.backups.get(), "screen_size": self.size.get(), "full_backup": self.full_copy.get(), "breeze": self.breeze.get(), "neutral_theme": self.neutral_theme.get(), "premiere_mode_bar": self.mode_bar.get(), "auto_updates": self.auto_updates.get(), "workspace": self.workspace.get()}
 
     def refresh_patch_status(self):
         active=self.service.state.get("active")
@@ -331,8 +333,9 @@ class LauncherApp:
         hub=str(Path(sys.executable).resolve()) if getattr(sys, "frozen", False) else None
         workspace=self.workspace.get()
         neutral_theme=self.neutral_theme.get()
+        mode_bar=self.mode_bar.get()
         def task():
-            record=self.service.patch(exe, profile, screen_size=size, full_backup=full, breeze=breeze, backups=backups, workspace=workspace, companion_config=companions, hub_executable=hub, neutral_theme=neutral_theme)
+            record=self.service.patch(exe, profile, screen_size=size, full_backup=full, breeze=breeze, backups=backups, workspace=workspace, companion_config=companions, hub_executable=hub, neutral_theme=neutral_theme, mode_bar=mode_bar)
             self.service.update_metadata(preferences=preferences)
             return record
         def done(record):

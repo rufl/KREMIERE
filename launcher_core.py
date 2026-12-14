@@ -405,7 +405,7 @@ def restore_snapshot(dest, profile):
             target.unlink()
 
 
-def patch_preferences(rc, breeze, editing_layout=None):
+def patch_preferences(rc, breeze, editing_layout=None, mode_bar=True):
     parser = configparser.ConfigParser(interpolation=None, strict=False)
     parser.optionxform = str
     parser.read(rc, encoding="utf-8")
@@ -426,6 +426,11 @@ def patch_preferences(rc, breeze, editing_layout=None):
         preferences["unmanaged"]["layoutsOrder"] = ",".join(ids + retained)
     preferences["startup"] = {"force_breeze": "true" if breeze else "false",
                               "use_dark_breeze": "true" if breeze else "false"}
+    # The native style plugin reads this KConfig key and creates a small,
+    # optional Premiere-like mode bar from existing Kdenlive actions. It is
+    # deliberately off when the native dark theme is disabled, because the
+    # bar is part of the Kremiere widget chrome rather than the XMLGUI menu.
+    preferences.setdefault("unmanaged", {})["premiereModeBar"] = "true" if mode_bar else "false"
     for group, values in preferences.items():
         if not parser.has_section(group):
             parser.add_section(group)
@@ -504,7 +509,8 @@ class LauncherService:
         _MUTATION_LOCK.release()
 
     def patch(self, executable, profile, screen_size=(1920, 1080), full_backup=True, breeze=True, backups=None,
-              workspace="premiere_editing", companion_config=None, hub_executable=None, neutral_theme=True):
+              workspace="premiere_editing", companion_config=None, hub_executable=None, neutral_theme=True,
+              mode_bar=True):
         self._enter_operation()
         try:
             self._closed()
@@ -534,7 +540,8 @@ class LauncherService:
             baseline = extend_baseline(active["baseline"], current, profile, backups) if active else str(current)
             record = {"profile": profile, "baseline": baseline, "last_snapshot": str(current),
                       "executable": identity, "kdenlive_version": version, "patcher_version": patcher.PATCHER_VERSION,
-                      "installation_copy": install_copy, "workspace": workspace, "neutral_theme":neutral_theme, "status": "patching", "patched_utc": utc_now()}
+                      "installation_copy": install_copy, "workspace": workspace, "neutral_theme":neutral_theme,
+                      "premiere_mode_bar": bool(mode_bar and neutral_theme), "status": "patching", "patched_utc": utc_now()}
             state["active"] = record
             self.save_state(state)
             try:
@@ -544,7 +551,9 @@ class LauncherService:
                 settings.read(profile["rc"],encoding="utf-8")
                 record["shortcut_review"]=patcher.shortcut_plan(dict(settings.items("Shortcuts")) if settings.has_section("Shortcuts") else {})
                 patcher.patch_menubar(gui, force=False, executable=exe)
-                patch_preferences(Path(profile["rc"]), breeze, patcher.build_kddock_layout(workspace, screen_size=screen_size))
+                patch_preferences(Path(profile["rc"]), breeze,
+                                  patcher.build_kddock_layout(workspace, screen_size=screen_size),
+                                  mode_bar=bool(mode_bar and neutral_theme))
                 from native_appearance import apply_palette
                 apply_palette(Path(profile["rc"]), profile, neutral_theme, baseline_scheme(baseline,profile))
                 patcher.patch_skin_display(Path(profile["rc"]), neutral_theme, baseline_skin_values(baseline,profile))
@@ -667,7 +676,9 @@ class LauncherService:
                             breeze=prefs.get("breeze", True), backups=prefs.get("backups"),
                             workspace=prefs.get("workspace") or (active or {}).get("workspace", "premiere_editing"),
                             companion_config=companions, hub_executable=hub,
-                            neutral_theme=prefs.get("neutral_theme", True))
+                            neutral_theme=prefs.get("neutral_theme", True),
+                            mode_bar=prefs.get("premiere_mode_bar",
+                                              (active or {}).get("premiere_mode_bar", True)))
         return {"status": "applied", "record": record}
 
     def unpatch(self):

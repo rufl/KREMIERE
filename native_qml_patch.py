@@ -210,6 +210,27 @@ QML_PATCHES = {
                   # plus trailing QML whitespace keeps this byte-neutral.
                   (b"trackTarget.text: trackHeadRoot.isAudio ? timeline.audioTargetName(trackHeadRoot.trackId) : ''",
                    b"trackTarget.text: trackHeadRoot.isAudio ? timeline.audioTargetName(trackId) : trackTag" + b" " * 8, 2),
+                  # v1.47.0: keep the target column legible even when a
+                  # track is not the active target. The patch column remains
+                  # the active-track badge; this makes the target column a
+                  # real second badge with the same native click target.
+                  (b"                trackTarget.bgColor: activePalette.base\r\n"
+                   b"                trackTarget.text: ''",
+                   b"                trackTarget.bgColor:activePalette.base\r\n"
+                   b"            trackTarget.text:trackTag", 1),
+                  # Keep the second column present for normal tracks even
+                  # before a target is selected. Locked/disabled rows retain
+                  # the native capability gate; the target MouseArea and its
+                  # click semantics are otherwise unchanged.
+                  (b"        visible: trackHeadRoot.isAudio ? trackHeadRoot.timeline.hasAudioTarget > 0 : trackHeadRoot.timeline.hasVideoTarget",
+                   b"        visible:!trackHeadRoot.isLocked&&!trackHeadRoot.isDisabled||timeline.hasVideoTarget||timeline.hasAudioTarget" + b" " * 6, 1),
+                  # The original visibility binding made this guard
+                  # redundant. With the normal-track target column kept
+                  # visible, direct assignment is needed for the first click
+                  # to select a video target; the second click still clears
+                  # the active target through the preceding branch.
+                  (b"                        } else if (trackHeadRoot.timeline.hasVideoTarget) {",
+                   b"                        } else {" + b" " * 43, 1),
                   # Inert comment compression tuning: the changed target
                   # expression is byte-neutral but zstd's fixed resource slot
                   # is five bytes tighter than the new frame. Repeating an
