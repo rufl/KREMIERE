@@ -759,6 +759,19 @@ full parity is not achieved. Batch outputs and Hub windows do not close live
 interface gaps. Documentation only: no theme values, native Kdenlive code or
 runtime behavior changed; no new GUI acceptance or fidelity score is claimed.
 
+## v1.55.0 - 2026-12-15 - Tool Bar is a narrow vertical icon column
+
+The v1.54.0 QToolBar strip, laid out as a normal widget inside
+the timeline holder, expanded its buttons to fill the holder
+height: the visible tool icons appeared scattered across a
+wide column instead of a vertical rail. The strip is now a
+plain fixed-width (40px) QWidget column with a vertical layout:
+32x32 icon-only QToolButtons stacked top-aligned left of the
+timeline tracks, in Premiere 26 Tool Bar order, with the
+trailing stretch absorbing the remaining height. Fallback
+theme icons (go-next, transform-move-horizontal) cover the two
+tools whose native actions may carry no icon.
+
 ## v1.54.0 - 2026-12-15 - Tool Bar strip is icon-only, labels removed
 
 Per user direction to follow the Premiere 26 design, the

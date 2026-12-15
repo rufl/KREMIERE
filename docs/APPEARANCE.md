@@ -434,3 +434,12 @@ the 26.08.3 rc defines no icon elements for the tool actions
 and Kdenlive assigns their icons in code. Hover tooltips carry
 the tool names and shortcuts.
 
+### Vertical Tool Bar column layout in v1.55.0
+
+User report: the v1.54.0 strip showed its icons scattered
+horizontally/vertically sparse instead of a vertical rail.
+Root cause: a QToolBar used as a plain layout widget expands
+its buttons to fill the available height. The strip is now a
+fixed-width 40px QWidget with a QVBoxLayout; each tool is a
+32x32 icon-only QToolButton (default action = the proxy), top
+aligned with a trailing stretch, left of the timeline tracks.

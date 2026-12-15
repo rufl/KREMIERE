@@ -37,6 +37,9 @@
 #include "QtWidgets/QMainWindow"
 #include "QtWidgets/QBoxLayout"
 #include "QtWidgets/QHBoxLayout"
+#include "QtWidgets/QVBoxLayout"
+#include "QtWidgets/QSizePolicy"
+#include "QtGui/QIcon"
 #include "QtGui/QActionGroup"
 #include "QtCore/QTimer"
 #include "QtCore/QSettings"
@@ -112,7 +115,7 @@ bool premiereModeBarEnabled()
 // hidden and retries on the next sweep. It never docks at the
 // window's absolute left: Premiere's Tool Bar belongs to the
 // timeline panel, left of its tracks.
-bool placePremiereToolStrip(QMainWindow *window, QToolBar *bar)
+bool placePremiereToolStrip(QMainWindow *window, QWidget *bar)
 {
     QWidget *holder = window->findChild<QWidget *>(QStringLiteral("premiereToolsHolder"));
     auto *anchor = window->findChild<QToolBar *>(QStringLiteral("timelineToolBar"));
@@ -148,8 +151,6 @@ bool placePremiereToolStrip(QMainWindow *window, QToolBar *bar)
     const int surfaceIndex = box->indexOf(surface);
     if (0 > surfaceIndex)
         return false;
-    if (bar->parentWidget() == window)
-        window->removeToolBar(bar);
     holder = new QWidget(host);
     holder->setObjectName(QStringLiteral("premiereToolsHolder"));
     auto *row = new QHBoxLayout(holder);
@@ -157,25 +158,29 @@ bool placePremiereToolStrip(QMainWindow *window, QToolBar *bar)
     row->setSpacing(0);
     row->addWidget(bar);
     row->addWidget(surface, 1);
-    bar->setOrientation(Qt::Vertical);
     box->insertWidget(surfaceIndex, holder);
     return box->indexOf(holder) >= 0;
 }
 
 void ensurePremiereToolStrip(QMainWindow *window)
 {
-    auto *bar = window->findChild<QToolBar *>(QStringLiteral("premiereTools"));
+    auto *bar = window->findChild<QWidget *>(QStringLiteral("premiereTools"));
     if (!bar) {
-        bar = new QToolBar(QStringLiteral("Premiere Tool Bar"), window);
+        // Plain fixed-width column, not a QToolBar: a toolbar laid
+        // out as a normal widget expands its buttons to fill the
+        // holder height, scattering the tool icons. Premiere's
+        // Tool Bar is a narrow top-aligned icon column.
+        bar = new QWidget(window);
         bar->setObjectName(QStringLiteral("premiereTools"));
-        bar->setMovable(false);
-        bar->setFloatable(false);
-        bar->setAllowedAreas(Qt::NoToolBarArea);
-        bar->setToolButtonStyle(Qt::ToolButtonIconOnly);
-        bar->setOrientation(Qt::Vertical);
+        bar->setFixedWidth(40);
+        bar->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+        auto *col = new QVBoxLayout(bar);
+        col->setContentsMargins(2, 2, 2, 2);
+        col->setSpacing(2);
+        col->addStretch(1);
         bar->setStyleSheet(QStringLiteral(
-            "QToolBar { background: #232323; border: 0; }"
-            "QToolButton { background: transparent; border: 0; padding: 4px; }"
+            "QWidget { background: #232323; }"
+            "QToolButton { background: transparent; border: 0; padding: 4px; color: #d1d1d1; }"
             "QToolButton:hover { background: #3c3c3c; }"
             "QToolButton:checked { background: #2f6fbd; }"));
         if (!placePremiereToolStrip(window, bar))
@@ -212,7 +217,12 @@ void ensurePremiereToolStrip(QMainWindow *window)
             continue;
         auto *proxy = new QAction(target->text().remove(QLatin1Char('&')), bar);
         proxy->setObjectName(objectName);
-        proxy->setIcon(target->icon());
+        QIcon icon = target->icon();
+        if (icon.isNull() && index == 1)
+            icon = QIcon::fromTheme(QStringLiteral("go-next"));
+        else if (icon.isNull() && index == 5)
+            icon = QIcon::fromTheme(QStringLiteral("transform-move-horizontal"));
+        proxy->setIcon(icon);
         proxy->setToolTip(target->toolTip().isEmpty() ? target->text() : target->toolTip());
         proxy->setCheckable(target->isCheckable());
         proxy->setChecked(target->isChecked());
@@ -224,12 +234,19 @@ void ensurePremiereToolStrip(QMainWindow *window)
         QObject::connect(target, &QAction::changed, bar, [target, proxy] {
             proxy->setChecked(target->isChecked());
             proxy->setEnabled(target->isEnabled());
-            proxy->setIcon(target->icon());
+            if (!target->icon().isNull())
+                proxy->setIcon(target->icon());
         });
-        if (bar->actions().size() > index)
-            bar->insertAction(bar->actions().at(index), proxy);
-        else
-            bar->addAction(proxy);
+        auto *button = new QToolButton(bar);
+        button->setObjectName(QStringLiteral("premiereToolButton_%1").arg(index));
+        button->setDefaultAction(proxy);
+        button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        button->setFixedSize(32, 32);
+        button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        if (auto *col = qobject_cast<QVBoxLayout *>(bar->layout())) {
+            const int stretchAt = col->count() - 1;
+            col->insertWidget(index < stretchAt ? index : stretchAt, button);
+        }
     }
 }
 
