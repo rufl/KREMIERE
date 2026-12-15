@@ -6,6 +6,7 @@ UI and UX:** appearance, layout, controls and editing interactions. The
 user-confirmed reference is **Premiere Pro 26, Darkest, Editing workspace**.
 
 The current v1.55.0 patcher implements part of that requirement;
+The current v1.56.0 patcher implements part of that requirement;
 full 1:1 parity is **not achieved**. Native Kdenlive UI changes are in scope
 where configuration cannot produce the required result. See the
 [visual and interaction acceptance contract](docs/APPEARANCE.md#11-gui-ui-and-ux-requirement).
