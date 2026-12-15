@@ -466,3 +466,13 @@ toolbar from the main window, hides each tool action's
 button through QToolBar::widgetForAction, re-hides on
 native tool-action changes (single-shot deferred), and applies
 the light-monochrome pass to the section's remaining buttons.
+
+### Horizontal timelineToolBar removed in v1.58.0
+
+User report after v1.57.0: the horizontal row above the
+timeline still showed the duplicate tools (the strip's light
+recolor had applied, proving the sweep ran, but
+widgetForAction returned null because Kdenlive adds those
+buttons as widgets). Per explicit user direction the entire
+timelineToolBar is hidden on every sweep and on native
+tool-action changes; only the vertical Tool Bar remains.

@@ -181,9 +181,9 @@ QIcon lightIcon(const QIcon &source)
 
 void ensurePremiereToolStrip(QMainWindow *window)
 {
-    // Vertical Tool Bar only: hide the native tool buttons in
-    // the horizontal timelineToolBar above the tracks (its
-    // timecode/mode controls stay, recolored light below).
+    // Vertical Tool Bar only: hide the whole horizontal
+    // timelineToolBar above the tracks (per user direction;
+    // its timecode/mode controls go with it).
     // Processed from the main window (not the polished widget,
     // which may not be an ancestor of the toolbar) and re-run
     // and re-hidden when a native tool action changes.
@@ -195,19 +195,9 @@ void ensurePremiereToolStrip(QMainWindow *window)
             QStringLiteral("tool_hand"), QStringLiteral("hand_tool"),
             QStringLiteral("tool_zoom"), QStringLiteral("zoom_tool")};
         QPointer<QToolBar> barPtr = timelineBar;
-        auto hideTools = [window, barPtr, toolIds] {
-            if (!barPtr)
-                return;
-            for (const QString &id : toolIds) {
-                if (auto *action = nativeAction(window, id)) {
-                    if (auto *button = barPtr->widgetForAction(action))
-                        button->hide();
-                }
-            }
-            for (QToolButton *b : barPtr->findChildren<QToolButton *>()) {
-                if (b->isVisible() && !b->icon().isNull())
-                    b->setIcon(lightIcon(b->icon()));
-            }
+        auto hideTools = [barPtr] {
+            if (barPtr)
+                barPtr->hide();
         };
         hideTools();
         for (const QString &id : toolIds) {

@@ -759,6 +759,16 @@ full parity is not achieved. Batch outputs and Hub windows do not close live
 interface gaps. Documentation only: no theme values, native Kdenlive code or
 runtime behavior changed; no new GUI acceptance or fidelity score is claimed.
 
+## v1.58.0 - 2026-12-15 - Horizontal timeline toolbar removed
+
+The v1.57.0 per-button hide via widgetForAction did not work:
+Kdenlive adds its timeline tool buttons as widgets, outside
+the toolbar action map, so widgetForAction returned null.
+Per user direction the whole horizontal timelineToolBar
+above the tracks is now hidden (its timecode/mode controls
+go with it); only the vertical Tool Bar left of the tracks
+remains. Re-hidden on native tool-action changes.
+
 ## v1.57.0 - 2026-12-15 - Horizontal timeline tools actually hidden; light icons there too
 
 The v1.56.0 sweep searched for timelineToolBar from the
