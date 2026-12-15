@@ -759,6 +759,16 @@ full parity is not achieved. Batch outputs and Hub windows do not close live
 interface gaps. Documentation only: no theme values, native Kdenlive code or
 runtime behavior changed; no new GUI acceptance or fidelity score is claimed.
 
+## v1.54.0 - 2026-12-15 - Tool Bar strip is icon-only, labels removed
+
+Per user direction to follow the Premiere 26 design, the
+vertical Tool Bar strip renders icons only (no text labels
+under the tools, superseding the v1.53.0 label rendering).
+Proxies keep copying the native action icons and re-sync on
+the native changed signal (the 26.08.3 rc carries no icon
+elements for the tool actions; Kdenlive assigns their icons
+in code at runtime). Tooltips remain on hover.
+
 ## v1.53.0 - 2026-12-14 - Rail back on top; Tool Bar anchored to the timeline
 
 User correction: the Home/Import/Edit/Export rail belongs on the

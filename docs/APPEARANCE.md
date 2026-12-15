@@ -423,3 +423,14 @@ order that could swallow the track surface out of the layout,
 and strip buttons show their labels under their icons so a
 tool whose native action has no icon remains visible.
 
+### Icon-only Tool Bar strip in v1.54.0
+
+Following the Premiere 26 Tool Bar design (user direction),
+the vertical strip left of the timeline tracks shows icons
+only, without text labels (this supersedes the v1.53.0
+"labels under icons" rendering). Each proxy copies its native
+action's icon and re-syncs when that action changes, because
+the 26.08.3 rc defines no icon elements for the tool actions
+and Kdenlive assigns their icons in code. Hover tooltips carry
+the tool names and shortcuts.
+

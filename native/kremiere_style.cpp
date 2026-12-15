@@ -171,7 +171,7 @@ void ensurePremiereToolStrip(QMainWindow *window)
         bar->setMovable(false);
         bar->setFloatable(false);
         bar->setAllowedAreas(Qt::NoToolBarArea);
-        bar->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+        bar->setToolButtonStyle(Qt::ToolButtonIconOnly);
         bar->setOrientation(Qt::Vertical);
         bar->setStyleSheet(QStringLiteral(
             "QToolBar { background: #232323; border: 0; }"
