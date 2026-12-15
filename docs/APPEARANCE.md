@@ -454,3 +454,15 @@ whose actions are the eight tools (timecode/mode controls in
 that toolbar stay), and every strip proxy icon is recolored
 through an alpha-preserving light-monochrome pass (#d9d9d9)
 on creation and on native icon changes.
+
+### Timeline toolbar processing from the main window in v1.57.0
+
+User report: duplicate tool icons still visible above the
+timeline, and illegible icons in that section. Root cause of
+the v1.56.0 miss: the hide ran in the chrome sweep searching
+from the polished widget root, frequently not an ancestor of
+timelineToolBar. ensurePremiereToolStrip now resolves the
+toolbar from the main window, hides each tool action's
+button through QToolBar::widgetForAction, re-hides on
+native tool-action changes (single-shot deferred), and applies
+the light-monochrome pass to the section's remaining buttons.

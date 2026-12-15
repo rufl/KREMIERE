@@ -41,6 +41,7 @@
 #include "QtWidgets/QSizePolicy"
 #include "QtGui/QIcon"
 #include "QtGui/QPixmap"
+#include "QtCore/QPointer"
 #include "QtGui/QActionGroup"
 #include "QtCore/QTimer"
 #include "QtCore/QSettings"
@@ -180,6 +181,44 @@ QIcon lightIcon(const QIcon &source)
 
 void ensurePremiereToolStrip(QMainWindow *window)
 {
+    // Vertical Tool Bar only: hide the native tool buttons in
+    // the horizontal timelineToolBar above the tracks (its
+    // timecode/mode controls stay, recolored light below).
+    // Processed from the main window (not the polished widget,
+    // which may not be an ancestor of the toolbar) and re-run
+    // and re-hidden when a native tool action changes.
+    if (auto *timelineBar = window->findChild<QToolBar *>(QStringLiteral("timelineToolBar"))) {
+        const QStringList toolIds = {QStringLiteral("select_tool"), QStringLiteral("tool_selection"),
+            QStringLiteral("select_track"), QStringLiteral("ripple_tool"),
+            QStringLiteral("razor_tool"), QStringLiteral("tool_razor"),
+            QStringLiteral("slip_tool"), QStringLiteral("spacer_tool"),
+            QStringLiteral("tool_hand"), QStringLiteral("hand_tool"),
+            QStringLiteral("tool_zoom"), QStringLiteral("zoom_tool")};
+        QPointer<QToolBar> barPtr = timelineBar;
+        auto hideTools = [window, barPtr, toolIds] {
+            if (!barPtr)
+                return;
+            for (const QString &id : toolIds) {
+                if (auto *action = nativeAction(window, id)) {
+                    if (auto *button = barPtr->widgetForAction(action))
+                        button->hide();
+                }
+            }
+            for (QToolButton *b : barPtr->findChildren<QToolButton *>()) {
+                if (b->isVisible() && !b->icon().isNull())
+                    b->setIcon(lightIcon(b->icon()));
+            }
+        };
+        hideTools();
+        for (const QString &id : toolIds) {
+            auto *action = nativeAction(window, id);
+            if (action && !action->property("premiereToolButtonHidden").toBool()) {
+                action->setProperty("premiereToolButtonHidden", true);
+                QObject::connect(action, &QAction::changed, timelineBar,
+                                 [hideTools] { QTimer::singleShot(0, hideTools); });
+            }
+        }
+    }
     auto *bar = window->findChild<QWidget *>(QStringLiteral("premiereTools"));
     if (!bar) {
         // Plain fixed-width column, not a QToolBar: a toolbar laid
@@ -388,24 +427,6 @@ void sweepPremiereChrome(QWidget *root)
         if (tb->objectName() == QStringLiteral("mainToolBar")
             || tb->objectName() == QStringLiteral("extraToolBar")) {
             tb->hide();
-        }
-    }
-    // Only the vertical Tool Bar remains: hide the native tool
-    // buttons from the horizontal timelineToolBar above the
-    // tracks (its timecode/mode controls stay). Re-hidden every
-    // sweep in case the toolbar rebuilds its buttons.
-    if (auto *timelineBar = root->findChild<QToolBar *>(QStringLiteral("timelineToolBar"))) {
-        const QStringList toolIds = {QStringLiteral("select_tool"), QStringLiteral("tool_selection"),
-            QStringLiteral("select_track"), QStringLiteral("ripple_tool"),
-            QStringLiteral("razor_tool"), QStringLiteral("tool_razor"),
-            QStringLiteral("slip_tool"), QStringLiteral("spacer_tool"),
-            QStringLiteral("tool_hand"), QStringLiteral("hand_tool"),
-            QStringLiteral("tool_zoom"), QStringLiteral("zoom_tool")};
-        for (QToolButton *b : timelineBar->findChildren<QToolButton *>()) {
-            if (auto *action = b->defaultAction();
-                action && toolIds.contains(action->objectName())) {
-                b->hide();
-            }
         }
     }
     auto *mainWindow = qobject_cast<QMainWindow *>(root);
