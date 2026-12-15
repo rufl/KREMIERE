@@ -759,6 +759,16 @@ full parity is not achieved. Batch outputs and Hub windows do not close live
 interface gaps. Documentation only: no theme values, native Kdenlive code or
 runtime behavior changed; no new GUI acceptance or fidelity score is claimed.
 
+## v1.56.0 - 2026-12-15 - Vertical Tool Bar only; light tool icons
+
+The native horizontal timelineToolBar above the tracks
+duplicated the vertical Tool Bar tools, so its tool buttons
+(select/track/ripple/blade/slip/spacer/hand/zoom) are now
+hidden on every sweep; the toolbar's timecode and mode
+controls remain. Vertical strip icons are recolored to a
+light monochrome (#d9d9d9) preserving the glyph alpha, because
+the native dark glyphs were illegible on the dark panel.
+
 ## v1.55.0 - 2026-12-15 - Tool Bar is a narrow vertical icon column
 
 The v1.54.0 QToolBar strip, laid out as a normal widget inside

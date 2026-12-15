@@ -40,6 +40,7 @@
 #include "QtWidgets/QVBoxLayout"
 #include "QtWidgets/QSizePolicy"
 #include "QtGui/QIcon"
+#include "QtGui/QPixmap"
 #include "QtGui/QActionGroup"
 #include "QtCore/QTimer"
 #include "QtCore/QSettings"
@@ -162,6 +163,21 @@ bool placePremiereToolStrip(QMainWindow *window, QWidget *bar)
     return box->indexOf(holder) >= 0;
 }
 
+QIcon lightIcon(const QIcon &source)
+{
+    if (source.isNull())
+        return source;
+    const QPixmap glyph = source.pixmap(32, 32);
+    QPixmap out(glyph.size());
+    out.fill(Qt::transparent);
+    QPainter painter(&out);
+    painter.drawPixmap(0, 0, glyph);
+    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+    painter.fillRect(out.rect(), QColor(217, 217, 217));
+    painter.end();
+    return QIcon(out);
+}
+
 void ensurePremiereToolStrip(QMainWindow *window)
 {
     auto *bar = window->findChild<QWidget *>(QStringLiteral("premiereTools"));
@@ -222,7 +238,7 @@ void ensurePremiereToolStrip(QMainWindow *window)
             icon = QIcon::fromTheme(QStringLiteral("go-next"));
         else if (icon.isNull() && index == 5)
             icon = QIcon::fromTheme(QStringLiteral("transform-move-horizontal"));
-        proxy->setIcon(icon);
+        proxy->setIcon(lightIcon(icon));
         proxy->setToolTip(target->toolTip().isEmpty() ? target->text() : target->toolTip());
         proxy->setCheckable(target->isCheckable());
         proxy->setChecked(target->isChecked());
@@ -235,7 +251,7 @@ void ensurePremiereToolStrip(QMainWindow *window)
             proxy->setChecked(target->isChecked());
             proxy->setEnabled(target->isEnabled());
             if (!target->icon().isNull())
-                proxy->setIcon(target->icon());
+                proxy->setIcon(lightIcon(target->icon()));
         });
         auto *button = new QToolButton(bar);
         button->setObjectName(QStringLiteral("premiereToolButton_%1").arg(index));
@@ -372,6 +388,24 @@ void sweepPremiereChrome(QWidget *root)
         if (tb->objectName() == QStringLiteral("mainToolBar")
             || tb->objectName() == QStringLiteral("extraToolBar")) {
             tb->hide();
+        }
+    }
+    // Only the vertical Tool Bar remains: hide the native tool
+    // buttons from the horizontal timelineToolBar above the
+    // tracks (its timecode/mode controls stay). Re-hidden every
+    // sweep in case the toolbar rebuilds its buttons.
+    if (auto *timelineBar = root->findChild<QToolBar *>(QStringLiteral("timelineToolBar"))) {
+        const QStringList toolIds = {QStringLiteral("select_tool"), QStringLiteral("tool_selection"),
+            QStringLiteral("select_track"), QStringLiteral("ripple_tool"),
+            QStringLiteral("razor_tool"), QStringLiteral("tool_razor"),
+            QStringLiteral("slip_tool"), QStringLiteral("spacer_tool"),
+            QStringLiteral("tool_hand"), QStringLiteral("hand_tool"),
+            QStringLiteral("tool_zoom"), QStringLiteral("zoom_tool")};
+        for (QToolButton *b : timelineBar->findChildren<QToolButton *>()) {
+            if (auto *action = b->defaultAction();
+                action && toolIds.contains(action->objectName())) {
+                b->hide();
+            }
         }
     }
     auto *mainWindow = qobject_cast<QMainWindow *>(root);

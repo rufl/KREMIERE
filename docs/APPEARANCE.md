@@ -443,3 +443,14 @@ its buttons to fill the available height. The strip is now a
 fixed-width 40px QWidget with a QVBoxLayout; each tool is a
 32x32 icon-only QToolButton (default action = the proxy), top
 aligned with a trailing stretch, left of the timeline tracks.
+
+### Vertical-only Tool Bar and light icons in v1.56.0
+
+User report: both a horizontal tool row above the timeline
+(native timelineToolBar buttons) and the vertical strip were
+visible, and the dark native glyphs were illegible on the
+dark panel. The sweep now hides the timelineToolBar buttons
+whose actions are the eight tools (timecode/mode controls in
+that toolbar stay), and every strip proxy icon is recolored
+through an alpha-preserving light-monochrome pass (#d9d9d9)
+on creation and on native icon changes.
