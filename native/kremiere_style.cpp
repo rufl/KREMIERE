@@ -181,8 +181,8 @@ QIcon lightIcon(const QIcon &source)
 
 void ensurePremiereToolStrip(QMainWindow *window)
 {
-    // Vertical Tool Bar only: hide the whole horizontal
-    // timelineToolBar above the tracks (per user direction;
+    // Vertical Tool Bar only: hide only the duplicated tool buttons;
+    // timecode/mode area stays visible (user requested keep them).
     // its timecode/mode controls go with it).
     // Processed from the main window (not the polished widget,
     // which may not be an ancestor of the toolbar) and re-run
@@ -196,8 +196,14 @@ void ensurePremiereToolStrip(QMainWindow *window)
             QStringLiteral("tool_zoom"), QStringLiteral("zoom_tool")};
         QPointer<QToolBar> barPtr = timelineBar;
         auto hideTools = [barPtr] {
-            if (barPtr)
-                barPtr->hide();
+            if (!barPtr) return;
+            for (QToolButton *b : barPtr->findChildren<QToolButton *>()) {
+                if (auto *action = b->defaultAction()) {
+                    if (action->objectName() == QStringLiteral("select_tool") || action->objectName() == QStringLiteral("tool_selection") || action->objectName() == QStringLiteral("select_track") || action->objectName() == QStringLiteral("ripple_tool") || action->objectName() == QStringLiteral("tool_razor") || action->objectName() == QStringLiteral("slip_tool") || action->objectName() == QStringLiteral("spacer_tool") || action->objectName() == QStringLiteral("tool_hand") || action->objectName() == QStringLiteral("hand_tool") || action->objectName() == QStringLiteral("tool_zoom")) {
+                        b->hide();
+                    }
+                }
+            }
         };
         hideTools();
         for (const QString &id : toolIds) {
