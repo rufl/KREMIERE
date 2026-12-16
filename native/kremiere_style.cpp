@@ -198,10 +198,42 @@ void ensurePremiereToolStrip(QMainWindow *window)
         auto hideTools = [barPtr] {
             if (!barPtr) return;
             for (QToolButton *b : barPtr->findChildren<QToolButton *>()) {
+                bool shouldHide = false;
                 if (auto *action = b->defaultAction()) {
-                    if (action->objectName() == QStringLiteral("select_tool") || action->objectName() == QStringLiteral("tool_selection") || action->objectName() == QStringLiteral("select_track") || action->objectName() == QStringLiteral("ripple_tool") || action->objectName() == QStringLiteral("tool_razor") || action->objectName() == QStringLiteral("slip_tool") || action->objectName() == QStringLiteral("spacer_tool") || action->objectName() == QStringLiteral("tool_hand") || action->objectName() == QStringLiteral("hand_tool") || action->objectName() == QStringLiteral("tool_zoom")) {
-                        b->hide();
+                    const QString actionObjName = action->objectName();
+                    // Check action object name first
+                    shouldHide = actionObjName == QStringLiteral("select_tool")
+                                || actionObjName == QStringLiteral("tool_selection")
+                                || actionObjName == QStringLiteral("select_track")
+                                || actionObjName == QStringLiteral("ripple_tool")
+                                || actionObjName == QStringLiteral("tool_razor")
+                                || actionObjName == QStringLiteral("slip_tool")
+                                || actionObjName == QStringLiteral("spacer_tool")
+                                || actionObjName == QStringLiteral("tool_hand")
+                                || actionObjName == QStringLiteral("hand_tool")
+                                || actionObjName == QStringLiteral("tool_zoom");
+                    // Fall back to QToolButton's own objectName if action check didn't match
+                    if (!shouldHide && b->objectName() != QString()) {
+                        shouldHide = b->objectName() == QStringLiteral("select_tool")
+                                    || b->objectName() == QStringLiteral("tool_selection")
+                                    || b->objectName() == QStringLiteral("select_track")
+                                    || b->objectName() == QStringLiteral("ripple_tool")
+                                    || b->objectName() == QStringLiteral("tool_razor")
+                                    || b->objectName() == QStringLiteral("slip_tool")
+                                    || b->objectName() == QStringLiteral("spacer_tool")
+                                    || b->objectName() == QStringLiteral("tool_hand")
+                                    || b->objectName() == QStringLiteral("hand_tool")
+                                    || b->objectName() == QStringLiteral("tool_zoom");
                     }
+                    // Also fall back to QToolButton text as last resort (excludes Normal Mode/timecode)
+                    if (!shouldHide && !b->text().isEmpty() && b->text() != QStringLiteral("Normal Mode")) {
+                        shouldHide = b->text() == QStringLiteral("select_tool")
+                                    || b->text() == QStringLiteral("tool_selection")
+                                    || b->text() == QStringLiteral("select_track");
+                    }
+                }
+                if (shouldHide) {
+                    b->hide();
                 }
             }
         };
